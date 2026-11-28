@@ -29,6 +29,10 @@ from langchain.agents.middleware.todo import TodoListMiddleware
 from langchain.agents.middleware.tool_call_limit import ToolCallLimitMiddleware
 from langchain.agents.middleware.tool_emulator import LLMToolEmulator
 from langchain.agents.middleware.tool_error import ToolErrorMiddleware
+from langchain.agents.middleware.tool_loop_detection import (
+    ToolLoopDetectedError,
+    ToolLoopDetectionMiddleware,
+)
 from langchain.agents.middleware.tool_retry import ToolRetryMiddleware
 from langchain.agents.middleware.tool_selection import LLMToolSelectorMiddleware
 from langchain.agents.middleware.types import (
@@ -91,6 +95,8 @@ __all__ = [
     "ToolCallLimitMiddleware",
     "ToolCallRequest",
     "ToolErrorMiddleware",
+    "ToolLoopDetectedError",
+    "ToolLoopDetectionMiddleware",
     "ToolRetryMiddleware",
     "TracePolicy",
     "TriggerClause",
