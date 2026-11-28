@@ -99,3 +99,31 @@ def test_metadata_versions() -> None:
     versions = llm.metadata["lc_versions"]
     assert "langchain-core" in versions
     assert "langchain-ollama" in versions
+
+
+def test_stop_is_kept_with_explicit_options() -> None:
+    """Test that `stop` reaches the options object when options are provided."""
+    llm = OllamaLLM(model=MODEL_NAME)
+    params = llm._generate_params("Hello", stop=["5"], options={"num_predict": 200})
+
+    assert params["options"].stop == ["5"]
+    assert params["options"].num_predict == 200
+
+
+def test_default_stop_is_kept_with_explicit_options() -> None:
+    """Test that a constructor-level `stop` survives explicit options."""
+    llm = OllamaLLM(model=MODEL_NAME, stop=["END"])
+    params = llm._generate_params("Hello", options={"temperature": 0.2})
+
+    assert params["options"].stop == ["END"]
+    assert params["options"].temperature == 0.2
+
+
+def test_explicit_options_stop_is_not_overwritten() -> None:
+    """Test that a `stop` inside explicit options takes precedence."""
+    llm = OllamaLLM(model=MODEL_NAME)
+    params = llm._generate_params(
+        "Hello", stop=["5"], options={"stop": ["END"], "num_predict": 200}
+    )
+
+    assert params["options"].stop == ["END"]

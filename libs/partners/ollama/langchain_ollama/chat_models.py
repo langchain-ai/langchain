@@ -792,6 +792,14 @@ class ChatOllama(BaseChatModel):
                 }.items()
                 if v is not None
             }
+        elif stop is not None:
+            # Explicit options are passed through unchanged, but `stop` is a
+            # standard invocation argument rather than an Ollama option the
+            # caller chose to override. Keep it unless the caller set it too.
+            if isinstance(options_dict, dict) and "stop" not in options_dict:
+                options_dict = {**options_dict, "stop": stop}
+            elif hasattr(options_dict, "stop") and options_dict.stop is None:
+                options_dict = options_dict.model_copy(update={"stop": stop})
 
         format_param = self._resolve_format_param(
             kwargs.pop("format", self.format),

@@ -411,6 +411,86 @@ def test_explicit_options_dict_preserved() -> None:
         assert options == {"temperature": 0.5, "custom_param": None}
 
 
+def test_stop_is_kept_with_explicit_options() -> None:
+    """Test that `stop` reaches the client when explicit options are provided."""
+    response = [
+        {
+            "model": "test-model",
+            "created_at": "2025-01-01T00:00:00.000000000Z",
+            "done": True,
+            "done_reason": "stop",
+            "message": {"role": "assistant", "content": "Hello!"},
+        }
+    ]
+
+    with patch("langchain_ollama.chat_models.Client") as mock_client_class:
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        mock_client.chat.return_value = response
+
+        llm = ChatOllama(model="test-model")
+        llm.invoke(
+            [HumanMessage("Hello")],
+            stop=["5"],
+            options={"num_predict": 200},
+        )
+
+        options = mock_client.chat.call_args[1]["options"]
+        assert options == {"num_predict": 200, "stop": ["5"]}
+
+
+def test_default_stop_is_kept_with_explicit_options() -> None:
+    """Test that a constructor-level `stop` survives explicit options."""
+    response = [
+        {
+            "model": "test-model",
+            "created_at": "2025-01-01T00:00:00.000000000Z",
+            "done": True,
+            "done_reason": "stop",
+            "message": {"role": "assistant", "content": "Hello!"},
+        }
+    ]
+
+    with patch("langchain_ollama.chat_models.Client") as mock_client_class:
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        mock_client.chat.return_value = response
+
+        llm = ChatOllama(model="test-model", stop=["END"])
+        llm.invoke([HumanMessage("Hello")], options={"num_predict": 200})
+
+        options = mock_client.chat.call_args[1]["options"]
+        assert options == {"num_predict": 200, "stop": ["END"]}
+
+
+def test_explicit_options_stop_is_not_overwritten() -> None:
+    """Test that a `stop` inside explicit options takes precedence."""
+    response = [
+        {
+            "model": "test-model",
+            "created_at": "2025-01-01T00:00:00.000000000Z",
+            "done": True,
+            "done_reason": "stop",
+            "message": {"role": "assistant", "content": "Hello!"},
+        }
+    ]
+
+    with patch("langchain_ollama.chat_models.Client") as mock_client_class:
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        mock_client.chat.return_value = response
+
+        llm = ChatOllama(model="test-model")
+        llm.invoke(
+            [HumanMessage("Hello")],
+            stop=["5"],
+            options={"stop": ["END"]},
+        )
+
+        options = mock_client.chat.call_args[1]["options"]
+        assert options == {"stop": ["END"]}
+
+
 def test_reasoning_param_passed_to_client() -> None:
     """Test that the reasoning parameter is correctly passed to the Ollama client."""
     with patch("langchain_ollama.chat_models.Client") as mock_client_class:
