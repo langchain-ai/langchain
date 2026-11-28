@@ -1173,3 +1173,62 @@ def test_multimodal_message_content_has_no_leading_newline() -> None:
     ollama_messages = model._convert_messages_to_ollama_messages([message])
 
     assert ollama_messages[0]["content"] == "Extract all text from this image."
+
+
+_REASONING_MESSAGES = [
+    AIMessage(
+        content=[
+            {
+                "type": "thinking",
+                "thinking": "Let me think.",
+                "signature": "abc123",
+            },
+            {"type": "text", "text": "Here is the answer."},
+        ]
+    ),
+    AIMessage(
+        content=[
+            {"type": "redacted_thinking", "data": "encrypted-data"},
+            {"type": "text", "text": "Here is the answer."},
+        ]
+    ),
+    AIMessage(
+        content=[
+            {"type": "reasoning", "reasoning": "Let me think."},
+            {"type": "text", "text": "Here is the answer."},
+        ]
+    ),
+    AIMessage(
+        content=[
+            {
+                "type": "reasoning",
+                "id": "rs_123",
+                "summary": [{"type": "summary_text", "text": "Let me think."}],
+            },
+            {"type": "text", "text": "Here is the answer."},
+        ]
+    ),
+]
+
+
+@pytest.mark.parametrize("message", _REASONING_MESSAGES)
+def test_reasoning_blocks_not_sent(message: AIMessage) -> None:
+    """Reasoning blocks from another provider are dropped, not raised on.
+
+    Regression test for https://github.com/langchain-ai/langchain/issues/42150.
+    """
+    sent = str(
+        ChatOllama(model=MODEL_NAME)._convert_messages_to_ollama_messages([message])
+    )
+    assert "Here is the answer." in sent
+    assert "thinking" not in sent
+    assert "reasoning" not in sent
+
+
+def test_reasoning_only_message_converts_to_empty_content() -> None:
+    """A message of only reasoning blocks converts to empty content."""
+    message = AIMessage(content=[{"type": "thinking", "thinking": "Let me think."}])
+    ollama_messages = ChatOllama(model=MODEL_NAME)._convert_messages_to_ollama_messages(
+        [message]
+    )
+    assert ollama_messages[0]["content"] == ""
