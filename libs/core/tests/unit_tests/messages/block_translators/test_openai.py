@@ -256,6 +256,58 @@ def test_convert_to_v1_from_responses_chunk() -> None:
     assert full.content_blocks == expected_content_blocks
 
 
+def test_convert_to_v1_from_responses_reasoning_text() -> None:
+    # Raw reasoning in `content` (e.g. vLLM), not `summary`.
+    message = AIMessage(
+        [
+            {
+                "type": "reasoning",
+                "id": "rs_123",
+                "summary": [],
+                "content": [{"type": "reasoning_text", "text": "foo bar"}],
+            }
+        ],
+        response_metadata={"model_provider": "openai"},
+    )
+    assert message.content_blocks == [
+        {"type": "reasoning", "id": "rs_123", "reasoning": "foo bar"}
+    ]
+
+    chunks = [
+        AIMessageChunk(
+            content=[{"type": "reasoning", "id": "rs_123", "summary": [], "index": 0}],
+            response_metadata={"model_provider": "openai"},
+        ),
+        *(
+            AIMessageChunk(
+                content=[
+                    {
+                        "type": "reasoning",
+                        "content": [
+                            {"type": "reasoning_text", "text": text, "index": 0}
+                        ],
+                        "index": 0,
+                    }
+                ],
+                response_metadata={"model_provider": "openai"},
+            )
+            for text in ("foo ", "bar")
+        ),
+    ]
+    full: AIMessageChunk | None = None
+    for chunk in chunks:
+        full = chunk if full is None else full + chunk
+    assert isinstance(full, AIMessageChunk)
+    assert full.content_blocks == [
+        {
+            "type": "reasoning",
+            "id": "rs_123",
+            "reasoning": "foo bar",
+            "index": "lc_rs_305f30",
+        }
+    ]
+
+
 def test_convert_to_v1_from_openai_input() -> None:
     message = HumanMessage(
         content=[

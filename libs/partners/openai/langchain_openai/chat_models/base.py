@@ -5939,6 +5939,21 @@ def _convert_responses_chunk_to_generation_chunk(
                 "type": "reasoning",
             }
         )
+    elif chunk.type == "response.reasoning_text.delta":
+        _advance(chunk.output_index)
+        content.append(
+            {
+                "content": [
+                    {
+                        "index": chunk.content_index,
+                        "type": "reasoning_text",
+                        "text": chunk.delta,
+                    }
+                ],
+                "index": current_index,
+                "type": "reasoning",
+            }
+        )
     else:
         return current_index, current_output_index, current_sub_index, None
 

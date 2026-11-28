@@ -29,6 +29,7 @@ from openai.types.responses import (
     ResponseReasoningSummaryPartDoneEvent,
     ResponseReasoningSummaryTextDeltaEvent,
     ResponseReasoningSummaryTextDoneEvent,
+    ResponseReasoningTextDeltaEvent,
     ResponseTextConfig,
     ResponseTextDeltaEvent,
     ResponseTextDoneEvent,
@@ -846,6 +847,50 @@ def test_responses_reasoning_done_without_encrypted_content_emits_no_chunk() -> 
         assert generation_chunk is None, (
             f"expected no chunk for encrypted_content={encrypted_content!r}"
         )
+
+
+@pytest.mark.parametrize("output_version", ["responses/v1", "v1"])
+def test_responses_stream_reasoning_text(output_version: str) -> None:
+    """Raw reasoning streamed as `reasoning_text` deltas (e.g. by vLLM) is kept."""
+    stream = [
+        ResponseOutputItemAddedEvent(
+            item=ResponseReasoningItem(
+                id="rs_123", summary=[], type="reasoning", status=None
+            ),
+            output_index=0,
+            sequence_number=1,
+            type="response.output_item.added",
+        ),
+        *(
+            ResponseReasoningTextDeltaEvent(
+                content_index=0,
+                delta=delta,
+                item_id="rs_123",
+                output_index=0,
+                sequence_number=i,
+                type="response.reasoning_text.delta",
+            )
+            for i, delta in enumerate(["foo ", "bar"], start=2)
+        ),
+    ]
+    llm = ChatOpenAI(model=MODEL, use_responses_api=True, output_version=output_version)
+    mock_client = MagicMock()
+
+    def mock_create(*args: Any, **kwargs: Any) -> MockSyncContextManager:
+        return MockSyncContextManager(stream)
+
+    mock_client.responses.create = mock_create
+
+    full: BaseMessageChunk | None = None
+    with patch.object(llm, "root_client", mock_client):
+        for chunk in llm.stream("test"):
+            full = chunk if full is None else full + chunk
+    assert isinstance(full, AIMessageChunk)
+
+    reasoning = [b for b in full.content_blocks if b["type"] == "reasoning"]
+    assert len(reasoning) == 1
+    assert reasoning[0].get("id") == "rs_123"
+    assert reasoning[0].get("reasoning") == "foo bar"
 
 
 _OUTPUT_INDEX_DRIFT_TEXT = '{"news_items": []}'
