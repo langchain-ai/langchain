@@ -990,6 +990,36 @@ def test_convert_to_openai_messages_single_message() -> None:
     assert result == {"role": "assistant", "content": "Hello", "id": "resp_123"}
 
 
+@pytest.mark.parametrize(
+    "audio",
+    [
+        {"id": "audio_123"},
+        {"id": "audio_123", "data": "YQ==", "transcript": "hello", "expires_at": 123},
+    ],
+)
+def test_convert_to_openai_messages_assistant_audio(audio: dict[str, Any]) -> None:
+    messages = convert_to_messages(
+        [{"role": "assistant", "content": "", "audio": audio}]
+    )
+    assert convert_to_openai_messages(messages) == [
+        {"role": "assistant", "content": "", "audio": {"id": "audio_123"}}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("role", "audio"),
+    [
+        ("assistant", {"transcript": "hello"}),
+        ("assistant", {"id": None}),
+        ("assistant", None),
+        ("user", {"id": "audio_123"}),
+    ],
+)
+def test_convert_to_openai_messages_omits_unusable_audio(role: str, audio: Any) -> None:
+    messages = convert_to_messages([{"role": role, "content": "hello", "audio": audio}])
+    assert convert_to_openai_messages(messages) == [{"role": role, "content": "hello"}]
+
+
 def test_convert_to_openai_messages_multiple_messages() -> None:
     messages = [
         SystemMessage(content="System message"),
