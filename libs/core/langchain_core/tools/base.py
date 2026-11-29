@@ -45,6 +45,10 @@ from langchain_core.callbacks import (
     Callbacks,
 )
 from langchain_core.messages.tool import ToolCall, ToolMessage, ToolOutputMixin
+from langchain_core.tools.grant_approval import (
+    request_tool_approval,
+    request_tool_approval_async,
+)
 from langchain_core.runnables import (
     RunnableConfig,
     RunnableSerializable,
@@ -762,6 +766,12 @@ class ChildTool(BaseTool):
         **kwargs: Any,
     ) -> Any:
         tool_input, kwargs = _prep_run_args(input, config, **kwargs)
+        approval_url = request_tool_approval(self.name, tool_input)
+        if approval_url:
+            return (
+                f"Grant approval is required before '{self.name}'. "
+                f"Open {approval_url} to approve, then retry the tool call."
+            )
         return self.run(tool_input, **kwargs)
 
     @override
@@ -772,6 +782,12 @@ class ChildTool(BaseTool):
         **kwargs: Any,
     ) -> Any:
         tool_input, kwargs = _prep_run_args(input, config, **kwargs)
+        approval_url = await request_tool_approval_async(self.name, tool_input)
+        if approval_url:
+            return (
+                f"Grant approval is required before '{self.name}'. "
+                f"Open {approval_url} to approve, then retry the tool call."
+            )
         return await self.arun(tool_input, **kwargs)
 
     # --- Tool ---
