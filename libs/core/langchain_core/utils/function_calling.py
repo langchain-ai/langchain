@@ -84,11 +84,15 @@ class ToolDescription(TypedDict):
     """The function description."""
 
 
+_SCHEMA_DATA_KEYS = frozenset({"default", "const"})
+
+
 def _rm_titles(kv: dict[str, Any], prev_key: str = "") -> dict[str, Any]:
     """Recursively removes `'title'` fields from a JSON schema dictionary.
 
     Remove `'title'` fields from the input JSON schema dictionary,
-    except when a `'title'` appears within a property definition under `'properties'`.
+    except when a `'title'` appears within a property definition under `'properties'`
+    or inside instance data values (`'default'`, `'const'`).
 
     Args:
         kv: The input JSON schema as a dictionary.
@@ -108,11 +112,14 @@ def _rm_titles(kv: dict[str, Any], prev_key: str = "") -> dict[str, Any]:
             else:
                 # Otherwise, remove this "title" key
                 continue
-        elif isinstance(v, dict):
-            # Recurse into nested dictionaries
+        elif isinstance(v, dict) and not (
+            k in _SCHEMA_DATA_KEYS and prev_key != "properties"
+        ):
+            # Recurse into nested schema dictionaries, leaving instance data
+            # values (such as "default" and "const") untouched.
             new_kv[k] = _rm_titles(v, k)
         else:
-            # Leave non-dict values untouched
+            # Leave non-dict values and instance data values untouched
             new_kv[k] = v
 
     return new_kv
