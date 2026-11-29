@@ -792,6 +792,10 @@ class ChatOllama(BaseChatModel):
                 }.items()
                 if v is not None
             }
+        else:
+            options_dict = dict(options_dict)
+            if stop is not None and "stop" not in options_dict:
+                options_dict["stop"] = stop
 
         format_param = self._resolve_format_param(
             kwargs.pop("format", self.format),

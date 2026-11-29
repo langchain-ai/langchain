@@ -411,6 +411,29 @@ def test_explicit_options_dict_preserved() -> None:
         assert options == {"temperature": 0.5, "custom_param": None}
 
 
+def test_stop_preserved_when_explicit_options_passed() -> None:
+    """Test that stop is not dropped when explicit options dict is passed."""
+    msgs = [HumanMessage("Hello")]
+
+    # Call-level stop with explicit options
+    caller_options = {"num_predict": 200}
+    chat = ChatOllama(model="test-model")
+    params = chat._chat_params(msgs, stop=["5"], options=caller_options)
+    assert params["options"] == {"num_predict": 200, "stop": ["5"]}
+    assert caller_options == {"num_predict": 200}
+
+    # Instance-level stop with explicit options
+    chat_with_stop = ChatOllama(model="test-model", stop=["END"])
+    params = chat_with_stop._chat_params(msgs, options={"num_predict": 200})
+    assert params["options"] == {"num_predict": 200, "stop": ["END"]}
+
+    # Explicit options["stop"] takes precedence over call-level stop
+    params = chat._chat_params(
+        msgs, stop=["5"], options={"num_predict": 200, "stop": ["9"]}
+    )
+    assert params["options"] == {"num_predict": 200, "stop": ["9"]}
+
+
 def test_reasoning_param_passed_to_client() -> None:
     """Test that the reasoning parameter is correctly passed to the Ollama client."""
     with patch("langchain_ollama.chat_models.Client") as mock_client_class:

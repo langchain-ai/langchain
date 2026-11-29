@@ -99,3 +99,24 @@ def test_metadata_versions() -> None:
     versions = llm.metadata["lc_versions"]
     assert "langchain-core" in versions
     assert "langchain-ollama" in versions
+
+
+def test_ollama_llm_stop_preserved_when_explicit_options_passed() -> None:
+    """Test that OllamaLLM preserves stop when explicit options dict is passed."""
+    caller_options = {"num_predict": 200}
+    llm = OllamaLLM(model="test-model")
+    params = llm._generate_params("Count to 10", stop=["5"], options=caller_options)
+    assert params["options"].stop == ["5"]
+    assert params["options"].num_predict == 200
+    assert caller_options == {"num_predict": 200}
+
+    # Instance-level stop with explicit options
+    llm_with_stop = OllamaLLM(model="test-model", stop=["END"])
+    params = llm_with_stop._generate_params("Count to 10", options={"num_predict": 200})
+    assert params["options"].stop == ["END"]
+
+    # Explicit options["stop"] takes precedence over call-level stop
+    params = llm._generate_params(
+        "Count to 10", stop=["5"], options={"num_predict": 200, "stop": ["9"]}
+    )
+    assert params["options"].stop == ["9"]
