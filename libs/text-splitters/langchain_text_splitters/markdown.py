@@ -393,9 +393,10 @@ class ExperimentalMarkdownSyntaxTextSplitter:
 
         while raw_lines:
             raw_line = raw_lines.pop(0)
-            header_match = self._match_header(raw_line)
-            code_match = self._match_code(raw_line)
-            horz_match = self._match_horz(raw_line)
+            match_line = self._normalize_line_ending(raw_line)
+            header_match = self._match_header(match_line)
+            code_match = self._match_code(match_line)
+            horz_match = self._match_horz(match_line)
             if header_match:
                 self._complete_chunk_doc()
 
@@ -444,9 +445,20 @@ class ExperimentalMarkdownSyntaxTextSplitter:
         while raw_lines:
             raw_line = raw_lines.pop(0)
             chunk += raw_line
-            if self._match_code(raw_line):
+            if self._match_code(self._normalize_line_ending(raw_line)):
                 return chunk
         return ""
+
+    @staticmethod
+    def _normalize_line_ending(line: str) -> str:
+        """Return `line` with a CRLF ending converted to LF.
+
+        This is used for syntax matching only; chunk content keeps the original
+        line endings of the input text.
+        """
+        if line.endswith("\r\n"):
+            return line[:-2] + "\n"
+        return line
 
     def _complete_chunk_doc(self) -> None:
         chunk_content = self.current_chunk.page_content

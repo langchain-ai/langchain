@@ -1922,6 +1922,43 @@ def test_experimental_markdown_syntax_text_splitter() -> None:
     assert output == expected_output
 
 
+def test_experimental_markdown_syntax_text_splitter_crlf_parity() -> None:
+    """Test that CRLF input produces the same chunks and metadata as LF input."""
+    lf_output = ExperimentalMarkdownSyntaxTextSplitter().split_text(
+        EXPERIMENTAL_MARKDOWN_DOCUMENT
+    )
+    crlf_output = ExperimentalMarkdownSyntaxTextSplitter().split_text(
+        EXPERIMENTAL_MARKDOWN_DOCUMENT.replace("\n", "\r\n")
+    )
+
+    assert [chunk.page_content for chunk in crlf_output] == [
+        chunk.page_content.replace("\n", "\r\n") for chunk in lf_output
+    ]
+    assert [chunk.metadata for chunk in crlf_output] == [
+        chunk.metadata for chunk in lf_output
+    ]
+
+
+def test_experimental_markdown_syntax_text_splitter_crlf_repro() -> None:
+    """Test the issue #42177 repro: horizontal rules and code language on CRLF."""
+    markdown_splitter = ExperimentalMarkdownSyntaxTextSplitter()
+    output = markdown_splitter.split_text(
+        "# Setup\r\nBefore.\r\n\r\n---\r\n\r\nAfter.\r\n\r\n"
+        "```python\r\nprint(1)\r\n```\r\n"
+    )
+
+    expected_output = [
+        Document(page_content="Before.\r\n\r\n", metadata={"Header 1": "Setup"}),
+        Document(page_content="\r\nAfter.\r\n\r\n", metadata={"Header 1": "Setup"}),
+        Document(
+            page_content="```python\r\nprint(1)\r\n```\r\n",
+            metadata={"Code": "python", "Header 1": "Setup"},
+        ),
+    ]
+
+    assert output == expected_output
+
+
 def test_experimental_markdown_syntax_text_splitter_header_configuration() -> None:
     """Test experimental markdown syntax splitter."""
     headers_to_split_on = [("#", "Encabezamiento 1")]
