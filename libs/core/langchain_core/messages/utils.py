@@ -813,6 +813,12 @@ def convert_to_messages(
 
     if isinstance(messages, PromptValue):
         return messages.to_messages()
+    # Guard against passing a plain string -- iterating gives one message per char
+    if isinstance(messages, (str, bytes)):
+        raise TypeError(
+            f"Expected an iterable of messages, got {type(messages).__name__}. "
+            "Wrap the string in a list, e.g. convert_to_messages(['hello'])."
+        )
     return [_convert_to_message(m) for m in messages]
 
 
