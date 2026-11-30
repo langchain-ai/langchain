@@ -106,9 +106,7 @@ class HTMLHeaderTextSplitter:
 
     Example:
         ```python
-        from langchain_text_splitters.html_header_text_splitter import (
-            HTMLHeaderTextSplitter,
-        )
+        from langchain_text_splitters import HTMLHeaderTextSplitter
 
         # Define headers for splitting on h1 and h2 tags.
         headers_to_split_on = [("h1", "Main Topic"), ("h2", "Sub Topic")]
