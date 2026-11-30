@@ -273,9 +273,9 @@ class OllamaLLM(BaseLLM):
         if self.stop is not None:
             stop = self.stop
 
-        options_dict = kwargs.pop(
-            "options",
-            {
+        options_dict = kwargs.pop("options", None)
+        if options_dict is None:
+            options_dict = {
                 "mirostat": self.mirostat,
                 "mirostat_eta": self.mirostat_eta,
                 "mirostat_tau": self.mirostat_tau,
@@ -291,8 +291,9 @@ class OllamaLLM(BaseLLM):
                 "tfs_z": self.tfs_z,
                 "top_k": self.top_k,
                 "top_p": self.top_p,
-            },
-        )
+            }
+        elif stop is not None:
+            options_dict.setdefault("stop", stop)
 
         return {
             "prompt": prompt,
