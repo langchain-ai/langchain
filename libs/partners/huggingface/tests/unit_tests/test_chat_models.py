@@ -405,7 +405,7 @@ def test_profile() -> None:
     empty_llm.model = "test/model"
 
     model = ChatHuggingFace(
-        model_id="moonshotai/Kimi-K2-Instruct-0905",
+        model_id="meta-llama/Llama-3.3-70B-Instruct",
         llm=empty_llm,
     )
     assert model.profile
