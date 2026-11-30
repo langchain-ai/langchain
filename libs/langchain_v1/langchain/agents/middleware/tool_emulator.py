@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from langchain.agents.middleware.types import ToolCallRequest
     from langchain.tools import BaseTool
 
-_DEFAULT_EMULATOR_MODEL = "anthropic:claude-sonnet-5-5"
+_DEFAULT_EMULATOR_MODEL = "anthropic:claude-sonnet-4-6"
 
 
 class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[ContextT]):
@@ -82,7 +82,7 @@ class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[Contex
                 If empty list, no tools will be emulated.
             model: Model to use for emulation.
 
-                Defaults to `'anthropic:claude-sonnet-5-5'`, which requires
+                Defaults to `'anthropic:claude-sonnet-4-6'`, which requires
                 `langchain-anthropic` to be installed.
 
                 !!! warning "Deprecated"

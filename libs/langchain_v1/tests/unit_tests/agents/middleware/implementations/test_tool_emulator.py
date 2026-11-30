@@ -492,7 +492,7 @@ class TestLLMToolEmulatorModelConfiguration:
             emulator = LLMToolEmulator(tools=["get_weather"])
 
         assert emulator.model is fake_model
-        init_chat_model_mock.assert_called_once_with("anthropic:claude-sonnet-5-5", temperature=1)
+        init_chat_model_mock.assert_called_once_with("anthropic:claude-sonnet-4-6", temperature=1)
 
 
 class TestLLMToolEmulatorAsync:

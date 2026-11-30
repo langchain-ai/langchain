@@ -28,7 +28,7 @@ class _AnthropicCommon(BaseLanguageModel):
 
     async_client: Any = None
 
-    model: str = Field(default="claude-sonnet-5-5", alias="model_name")
+    model: str = Field(default="claude-sonnet-4-6", alias="model_name")
     """Model name to use."""
 
     max_tokens: int = Field(default=1024, alias="max_tokens_to_sample")
