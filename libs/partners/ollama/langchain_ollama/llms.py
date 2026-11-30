@@ -273,6 +273,7 @@ class OllamaLLM(BaseLLM):
         if self.stop is not None:
             stop = self.stop
 
+        options_passed = "options" in kwargs
         options_dict = kwargs.pop(
             "options",
             {
@@ -293,6 +294,10 @@ class OllamaLLM(BaseLLM):
                 "top_p": self.top_p,
             },
         )
+        # When the caller passed an explicit options dict that lacks a "stop" key,
+        # merge in the effective stop so generation honours standard LangChain stop sequences.
+        if options_passed and stop is not None and "stop" not in options_dict:
+            options_dict = {**options_dict, "stop": stop}
 
         return {
             "prompt": prompt,
@@ -563,3 +568,4 @@ class OllamaLLM(BaseLLM):
                         verbose=self.verbose,
                     )
                 yield chunk
+
