@@ -1412,6 +1412,13 @@ def test__create_usage_metadata_reasoning_missing_from_completion() -> None:
     )
 
 
+def test__create_usage_metadata_partial_usage_no_reasoning() -> None:
+    """A missing prompt or completion count isn't read as reasoning tokens."""
+    result = _create_usage_metadata({"completion_tokens": 5, "total_tokens": 20})
+    assert result["output_tokens"] == 5
+    assert result["output_token_details"] == {}
+
+
 def test__create_usage_metadata_zero_total_tokens() -> None:
     """Test that explicit total_tokens=0 is preserved, not replaced by sum."""
     usage_metadata = {

@@ -4614,7 +4614,12 @@ def _create_usage_metadata(
     reasoning_tokens = completion_tokens_details.get("reasoning_tokens")
     # Some OpenAI-compatible APIs (e.g. Gemini) leave reasoning tokens out of
     # `completion_tokens` but still count them in `total_tokens`.
-    if reasoning_tokens is None and total_tokens > input_tokens + output_tokens:
+    if (
+        reasoning_tokens is None
+        and _input is not None
+        and _output is not None
+        and total_tokens > input_tokens + output_tokens
+    ):
         reasoning_tokens = total_tokens - input_tokens - output_tokens
         output_tokens += reasoning_tokens
     if service_tier not in {"priority", "flex"}:
