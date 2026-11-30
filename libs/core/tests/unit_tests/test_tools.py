@@ -808,6 +808,59 @@ def test_missing_docstring() -> None:
     assert not MyTool.description  # type: ignore[attr-defined]
 
 
+def test_tool_class_does_not_inherit_parent_docstring() -> None:
+    """Tool description should not be inherited from a parent class."""
+
+    class ParentTool(BaseModel):
+        """Parent Tool."""
+
+        foo: str
+
+    @tool
+    class ChildTool(ParentTool):  # type: ignore[valid-type,misc]
+        bar: str
+
+    assert ChildTool.description == ""  # type: ignore[attr-defined]
+
+
+def test_tool_class_uses_own_docstring() -> None:
+    """Tool description should use the subclass's own docstring when present."""
+
+    class ParentTool(BaseModel):
+        """Parent Tool."""
+
+        foo: str
+
+    @tool
+    class ChildTool(ParentTool):  # type: ignore[valid-type,misc]
+        """Child Tool."""
+
+        bar: str
+
+    assert ChildTool.description == "Child Tool."  # type: ignore[attr-defined]
+
+
+def test_tool_class_parse_docstring_does_not_inherit_parent_docstring() -> None:
+    """Parsing a docstring should not fall back to a parent class's docstring."""
+
+    class ParentTool(BaseModel):
+        """Parent Tool."""
+
+        foo: str
+
+    with pytest.raises(ValueError, match="invalid Google-Style docstring"):
+
+        @tool(parse_docstring=True)
+        class ChildTool(ParentTool):  # type: ignore[valid-type,misc]
+            bar: str
+
+    @tool(parse_docstring=True, error_on_invalid_docstring=False)
+    class ChildToolNoErr(ParentTool):  # type: ignore[valid-type,misc]
+        bar: str
+
+    assert ChildToolNoErr.description == ""  # type: ignore[attr-defined]
+
+
 def test_create_tool_positional_args() -> None:
     """Test that positional arguments are allowed."""
     test_tool = Tool("test_name", lambda x: x, "test_description")

@@ -124,6 +124,17 @@ def _get_annotation_description(arg_type: type) -> str | None:
     return None
 
 
+def _get_docstring(obj: Any) -> str | None:
+    """Return an object's own docstring without inheriting from base classes.
+
+    `inspect.getdoc` walks the MRO for classes, so a subclass with no docstring
+    would inherit its parent's. Tool descriptions should describe the tool
+    itself, so only the object's own `__doc__` is used here.
+    """
+    doc = getattr(obj, "__doc__", None)
+    return inspect.cleandoc(doc) if doc else None
+
+
 def _parse_python_function_docstring(
     function: Callable[..., Any],
     annotations: dict[str, Any],
@@ -142,7 +153,7 @@ def _parse_python_function_docstring(
     Returns:
         A tuple containing the function description and argument descriptions.
     """
-    docstring = inspect.getdoc(function)
+    docstring = _get_docstring(function)
     return _parse_google_docstring(
         docstring,
         list(annotations),
@@ -190,7 +201,7 @@ def _infer_arg_descriptions(
             fn, annotations, error_on_invalid_docstring=error_on_invalid_docstring
         )
     else:
-        description = inspect.getdoc(fn) or ""
+        description = _get_docstring(fn) or ""
         arg_descriptions = {}
     if parse_docstring:
         _validate_docstring_args_against_annotations(arg_descriptions, annotations)
