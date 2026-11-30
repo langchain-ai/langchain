@@ -548,11 +548,10 @@ class HumanInTheLoopMiddleware(AgentMiddleware[StateT, ContextT, ResponseT]):
 
                 !!! warning "Answering several calls at once"
 
-                    If one of several answers sent together is invalid, the others'
-                    tools may already have run even if they still show as pending,
-                    and answering them again would run them twice. Check answers
-                    against `response_schema` before sending them together, or send
-                    one at a time.
+                    If one of several answers sent together is invalid, the resume
+                    fails but the other answered calls still finish and are saved;
+                    only the invalid interrupt stays pending. Resend only the
+                    corrected answer.
 
                 !!! warning "Middleware order in `per_call` mode"
 
