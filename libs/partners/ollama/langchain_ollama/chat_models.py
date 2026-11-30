@@ -792,6 +792,10 @@ class ChatOllama(BaseChatModel):
                 }.items()
                 if v is not None
             }
+        elif stop is not None and "stop" not in options_dict:
+            # Caller passed explicit options but no stop key — add the effective stop
+            # so generation honours standard LangChain stop sequences (ReAct agents, etc.)
+            options_dict = {**options_dict, "stop": stop}
 
         format_param = self._resolve_format_param(
             kwargs.pop("format", self.format),
@@ -1792,3 +1796,4 @@ class ChatOllama(BaseChatModel):
             )
             return RunnableMap(raw=llm) | parser_with_fallback
         return llm | output_parser
+
