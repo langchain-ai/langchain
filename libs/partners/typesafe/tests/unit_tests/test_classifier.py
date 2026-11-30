@@ -740,7 +740,9 @@ def test_image_blocks_in_state_are_sent_as_assets(image: dict[str, Any]) -> None
     """Inline image blocks are replaced by references to request assets."""
     payloads: list[dict[str, Any]] = []
     client = _capture_payloads(payloads)
-    classifier = TypeSafeClassifier(api_key=API_KEY, client=client)
+    classifier = TypeSafeClassifier(
+        api_key=API_KEY, client=client, danger_zone_images=True
+    )
 
     classifier.invoke(
         {
@@ -763,7 +765,9 @@ def test_images_in_messages_and_questions_are_sent_as_assets() -> None:
     """Images inside messages and question content each get their own asset."""
     payloads: list[dict[str, Any]] = []
     client = _capture_payloads(payloads)
-    classifier = TypeSafeClassifier(api_key=API_KEY, client=client)
+    classifier = TypeSafeClassifier(
+        api_key=API_KEY, client=client, danger_zone_images=True
+    )
     jpeg: dict[str, Any] = {
         "type": "image",
         "base64": "/9j/",
@@ -849,7 +853,9 @@ def test_box_question_is_sent_and_answer_parsed() -> None:
             },
         },
     )
-    classifier = TypeSafeClassifier(api_key=API_KEY, client=client)
+    classifier = TypeSafeClassifier(
+        api_key=API_KEY, client=client, danger_zone_images=True
+    )
 
     result = classifier.invoke(
         {"state": "photo", "questions": {"dog": Box(instructions="The dog.")}}
@@ -862,6 +868,74 @@ def test_box_question_is_sent_and_answer_parsed() -> None:
     assert result.boxes["dog"] == BoxAnswer(
         type="box", box=BoxCoordinates(top=0.1, bottom=0.9, left=0.2, right=0.8)
     )
+
+
+def _capture_headers(headers: list[httpx2.Headers]) -> httpx2.Client:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        headers.append(request.headers)
+        return httpx2.Response(200, json=_response_payload())
+
+    return httpx2.Client(transport=httpx2.MockTransport(handler))
+
+
+def test_danger_zone_headers_are_off_by_default() -> None:
+    """No danger zone header is sent unless the classifier opts in."""
+    headers: list[httpx2.Headers] = []
+    client = _capture_headers(headers)
+    classifier = TypeSafeClassifier(api_key=API_KEY, client=client)
+
+    classifier.invoke(_request())
+    client.close()
+
+    assert "typesafe-danger-zone-images" not in headers[0]
+    assert "typesafe-danger-zone-long-context" not in headers[0]
+
+
+def test_danger_zone_opt_ins_send_headers() -> None:
+    """Each danger zone opt-in sends its TypeSafe header."""
+    headers: list[httpx2.Headers] = []
+    client = _capture_headers(headers)
+    classifier = TypeSafeClassifier(
+        api_key=API_KEY,
+        client=client,
+        danger_zone_images=True,
+        danger_zone_long_context=True,
+    )
+
+    classifier.invoke(_request())
+    client.close()
+
+    assert headers[0]["typesafe-danger-zone-images"] == "true"
+    assert headers[0]["typesafe-danger-zone-long-context"] == "true"
+
+
+@pytest.mark.parametrize(
+    "request_input",
+    [
+        {
+            "state": {
+                "photo": {
+                    "type": "image",
+                    "base64": _PNG_BASE64,
+                    "mime_type": "image/png",
+                }
+            },
+            "questions": {"dog": Noul(instructions="Is there a dog in `photo`?")},
+        },
+        {"state": "photo", "questions": {"dog": Box(instructions="The dog.")}},
+    ],
+)
+def test_images_and_boxes_require_opt_in(request_input: ClassifierRequest) -> None:
+    """Images and Box questions fail before sending without `danger_zone_images`."""
+    payloads: list[dict[str, Any]] = []
+    client = _capture_payloads(payloads)
+    classifier = TypeSafeClassifier(api_key=API_KEY, client=client)
+
+    with pytest.raises(ValueError, match="danger_zone_images=True"):
+        classifier.invoke(request_input)
+    client.close()
+
+    assert payloads == []
 
 
 def test_unknown_answer_types_are_rejected() -> None:
