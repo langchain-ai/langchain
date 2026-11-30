@@ -97,6 +97,7 @@ from langchain_openai.chat_models.base import (
     OpenAIStreamServerError,
     _construct_lc_result_from_responses_api,
     _construct_responses_api_input,
+    _convert_delta_to_message_chunk,
     _convert_dict_to_message,
     _convert_message_to_dict,
     _convert_responses_chunk_to_generation_chunk,
@@ -392,6 +393,72 @@ def test__convert_dict_to_message_tool_call() -> None:
         reverted_message_dict["tool_calls"], key=lambda x: x["id"]
     )
     assert reverted_message_dict == message
+
+
+def test__convert_delta_to_message_chunk_audio() -> None:
+    deltas: list[dict[str, Any]] = [
+        {
+            "role": "assistant",
+            "audio": {"id": "audio_abc", "data": "QUJ", "transcript": "hello "},
+        },
+        {
+            "audio": {
+                "id": "audio_abc",
+                "data": "D",
+                "transcript": "there",
+            }
+        },
+        {"audio": {"expires_at": 1798761600}},
+    ]
+    chunks = [
+        _convert_delta_to_message_chunk(delta, AIMessageChunk) for delta in deltas
+    ]
+    message_chunk = chunks[0]
+    for chunk in chunks[1:]:
+        message_chunk = message_chunk + chunk
+
+    assert isinstance(message_chunk, AIMessageChunk)
+    assert message_chunk.additional_kwargs["audio"] == {
+        "id": "audio_abc",
+        "data": "QUJD",
+        "transcript": "hello there",
+        "expires_at": 1798761600,
+    }
+    assert _convert_message_to_dict(message_chunk)["audio"] == {"id": "audio_abc"}
+
+
+def test__get_generation_chunk_from_completion_skips_audio() -> None:
+    from openai.types.chat import ChatCompletion
+
+    completion = ChatCompletion.model_validate(
+        {
+            "id": "chatcmpl-1",
+            "object": "chat.completion",
+            "created": 0,
+            "model": "gpt-audio",
+            "choices": [
+                {
+                    "index": 0,
+                    "finish_reason": "stop",
+                    "message": {
+                        "role": "assistant",
+                        "content": None,
+                        "audio": {
+                            "id": "audio_abc",
+                            "data": "QUJD",
+                            "transcript": "hello there",
+                            "expires_at": 1798761600,
+                        },
+                    },
+                }
+            ],
+        }
+    )
+    llm = ChatOpenAI(model="gpt-audio", api_key=SecretStr("test"))
+
+    chunk = llm._get_generation_chunk_from_completion(completion)
+
+    assert "audio" not in chunk.message.additional_kwargs
 
 
 class MockAsyncContextManager:

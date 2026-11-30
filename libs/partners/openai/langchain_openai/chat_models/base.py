@@ -572,6 +572,8 @@ def _convert_delta_to_message_chunk(
         if "name" in function_call and function_call["name"] is None:
             function_call["name"] = ""
         additional_kwargs["function_call"] = function_call
+    if audio := _dict.get("audio"):
+        additional_kwargs["audio"] = audio
     tool_call_chunks = []
     if raw_tool_calls := _dict.get("tool_calls"):
         try:
@@ -2986,8 +2988,9 @@ class BaseChatOpenAI(BaseChatModel):
         chat_message = chat_result.generations[0].message
         if isinstance(chat_message, AIMessage):
             usage_metadata = chat_message.usage_metadata
-            # Skip tool_calls, already sent as chunks
+            # Skip tool_calls and audio, already sent as chunks
             chat_message.additional_kwargs.pop("tool_calls", None)
+            chat_message.additional_kwargs.pop("audio", None)
         else:
             usage_metadata = None
         message = AIMessageChunk(
