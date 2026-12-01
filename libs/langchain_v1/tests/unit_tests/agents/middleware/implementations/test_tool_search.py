@@ -216,9 +216,30 @@ def test_a_tool_named_like_the_search_tool_is_rejected() -> None:
 
 
 def test_unknown_searchable_tool_name_is_rejected() -> None:
-    agent, _ = _agent([[]], searchable_tools=["no_such_tool"])
+    agent, _ = _agent(
+        [[_call("tool_search", "s1", query="refund")]], searchable_tools=["no_such_tool"]
+    )
     with pytest.raises(ValueError, match="no_such_tool"):
         agent.invoke({"messages": [HumanMessage("hi")]})
+
+
+def test_a_searchable_tool_removed_from_one_request_is_not_an_error() -> None:
+    class DropInvoices(AgentMiddleware):
+        def wrap_model_call(
+            self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
+        ) -> ModelResponse:
+            tools = [t for t in request.tools if getattr(t, "name", None) != "list_invoices"]
+            return handler(request.override(tools=tools))
+
+    search = ToolSearchMiddleware(retriever=BM25ToolRetriever(), searchable_tools=["list_invoices"])
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[[]]),
+        tools=[get_weather, list_invoices],
+        middleware=_stack(DropInvoices(), search),
+    )
+
+    result = agent.invoke({"messages": [HumanMessage("hi")]})
+    assert isinstance(result["messages"][-1], AIMessage)
 
 
 def test_bm25_reindexes_when_a_description_changes() -> None:

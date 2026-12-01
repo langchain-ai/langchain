@@ -205,6 +205,18 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         return (tool.extras or {}).get(DEFER_LOADING) is True or tool.name in self.searchable_names
 
     def _catalog(self, runtime: ToolRuntime) -> list[BaseTool]:
+        """Return the agent's searchable tools.
+
+        Raises:
+            ValueError: If `searchable_tools` names a tool the agent doesn't have.
+        """
+        unknown = sorted(self.searchable_names - {tool.name for tool in runtime.tools})
+        if unknown:
+            msg = (
+                "ToolSearchMiddleware: searchable_tools references tool(s) the agent "
+                f"doesn't have: {', '.join(unknown)}"
+            )
+            raise ValueError(msg)
         return [tool for tool in runtime.tools if self._is_searchable(tool)]
 
     def _found(self, hits: Sequence[BaseTool], runtime: ToolRuntime) -> Command[Any]:
@@ -250,7 +262,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         )
 
     def _validate(self, tools: Sequence[BaseTool | dict[str, Any]]) -> None:
-        """Raise on a tool that shadows one of ours, or an unknown searchable name."""
+        """Raise on a tool that shadows one of ours."""
         present = {tool.name: tool for tool in tools if isinstance(tool, BaseTool)}
         shadowed = sorted(
             own.name
@@ -259,13 +271,6 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         )
         if shadowed:
             msg = f"ToolSearchMiddleware reserves the tool name(s): {', '.join(shadowed)}"
-            raise ValueError(msg)
-        unknown = sorted(self.searchable_names - present.keys())
-        if unknown:
-            msg = (
-                "ToolSearchMiddleware: searchable_tools references tool(s) not bound to "
-                f"the model: {', '.join(unknown)}"
-            )
             raise ValueError(msg)
 
     def _prepare(self, request: ModelRequest[ContextT]) -> ModelRequest[ContextT]:
