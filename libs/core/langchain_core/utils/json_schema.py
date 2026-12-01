@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any, cast
+from urllib.parse import unquote
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -26,7 +27,7 @@ def _retrieve_ref(path: str, schema: dict[str, Any]) -> list[Any] | dict[Any, An
         ValueError: If the path does not start with `'#'`.
         KeyError: If the reference path is not found in the schema.
     """
-    components = path.split("/")
+    components = unquote(path).split("/")
     if components[0] != "#":
         msg = (
             "ref paths are expected to be URI fragments, meaning they should start "
@@ -34,7 +35,8 @@ def _retrieve_ref(path: str, schema: dict[str, Any]) -> list[Any] | dict[Any, An
         )
         raise ValueError(msg)
     out: list[Any] | dict[Any, Any] = schema
-    for component in components[1:]:
+    for token in components[1:]:
+        component = token.replace("~1", "/").replace("~0", "~")
         if component in out:
             if isinstance(out, list):
                 msg = f"Reference '{path}' not found."

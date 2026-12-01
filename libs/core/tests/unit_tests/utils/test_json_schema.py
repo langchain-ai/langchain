@@ -146,6 +146,25 @@ def test_dereference_refs_missing_ref() -> None:
         dereference_refs(schema)
 
 
+@pytest.mark.parametrize(
+    ("key", "ref"),
+    [
+        ("a/b", "#/$defs/a~1b"),
+        ("a~b", "#/$defs/a~0b"),
+        ("~1", "#/$defs/~01"),
+        ("a b", "#/$defs/a%20b"),
+    ],
+)
+def test_dereference_refs_escaped_ref(key: str, ref: str) -> None:
+    schema = {
+        "type": "object",
+        "properties": {"first_name": {"$ref": ref}},
+        "$defs": {key: {"type": "string"}},
+    }
+    actual = dereference_refs(schema)
+    assert actual["properties"]["first_name"] == {"type": "string"}
+
+
 def test_dereference_refs_remote_ref() -> None:
     schema = {
         "type": "object",
