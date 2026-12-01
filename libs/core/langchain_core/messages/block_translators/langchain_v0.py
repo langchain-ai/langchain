@@ -3,6 +3,7 @@
 from typing import Any, cast
 
 from langchain_core.messages import content as types
+from langchain_core.messages.block_translators import _unconverted_block
 
 
 def _convert_v0_multimodal_input_to_v1(
@@ -30,20 +31,17 @@ def _convert_v0_multimodal_input_to_v1(
         else block["value"]  # type: ignore[typeddict-item]  # this is only non-standard blocks
         for block in content
     ]
-    for block in unpacked_blocks:
+    for original, block in zip(content, unpacked_blocks, strict=True):
         if block.get("type") in {"image", "audio", "file"} and "source_type" in block:
             if not _has_v0_source(block):
-                converted_blocks.append({"type": "non_standard", "value": block})
+                converted_blocks.append(_unconverted_block(original, block))
                 continue
             converted_block = _convert_legacy_v0_content_block_to_v1(block)
             converted_blocks.append(cast("types.ContentBlock", converted_block))
-        elif (
-            block.get("type") in types.KNOWN_BLOCK_TYPES and "source_type" not in block
-        ):
-            # Guard in case this function is used outside of the .content_blocks flow
-            converted_blocks.append(cast("types.ContentBlock", block))
+        elif block.get("type") in types.KNOWN_BLOCK_TYPES:
+            converted_blocks.append(original)
         else:
-            converted_blocks.append({"type": "non_standard", "value": block})
+            converted_blocks.append(_unconverted_block(original, block))
 
     return converted_blocks
 
@@ -91,7 +89,7 @@ def _convert_legacy_v0_content_block_to_v1(
         source_type = block.get("source_type")
         if source_type == "url":
             # image-url
-            known_keys = {"mime_type", "type", "source_type", "url"}
+            known_keys = {"mime_type", "type", "source_type", "id", "url"}
             extras = _extract_v0_extras(block, known_keys)
             if "id" in block:
                 return types.create_image_block(
@@ -116,7 +114,7 @@ def _convert_legacy_v0_content_block_to_v1(
             return v1_image_url
         if source_type == "base64":
             # image-base64
-            known_keys = {"mime_type", "type", "source_type", "data"}
+            known_keys = {"mime_type", "type", "source_type", "id", "data"}
             extras = _extract_v0_extras(block, known_keys)
             if "id" in block:
                 return types.create_image_block(
@@ -159,7 +157,7 @@ def _convert_legacy_v0_content_block_to_v1(
         source_type = block.get("source_type")
         if source_type == "url":
             # audio-url
-            known_keys = {"mime_type", "type", "source_type", "url"}
+            known_keys = {"mime_type", "type", "source_type", "id", "url"}
             extras = _extract_v0_extras(block, known_keys)
             if "id" in block:
                 return types.create_audio_block(
@@ -186,7 +184,7 @@ def _convert_legacy_v0_content_block_to_v1(
             return v1_audio_url
         if source_type == "base64":
             # audio-base64
-            known_keys = {"mime_type", "type", "source_type", "data"}
+            known_keys = {"mime_type", "type", "source_type", "id", "data"}
             extras = _extract_v0_extras(block, known_keys)
             if "id" in block:
                 return types.create_audio_block(
@@ -230,7 +228,7 @@ def _convert_legacy_v0_content_block_to_v1(
         source_type = block.get("source_type")
         if source_type == "url":
             # file-url
-            known_keys = {"mime_type", "type", "source_type", "url"}
+            known_keys = {"mime_type", "type", "source_type", "id", "url"}
             extras = _extract_v0_extras(block, known_keys)
             if "id" in block:
                 return types.create_file_block(
@@ -256,7 +254,7 @@ def _convert_legacy_v0_content_block_to_v1(
             return v1_file_url
         if source_type == "base64":
             # file-base64
-            known_keys = {"mime_type", "type", "source_type", "data"}
+            known_keys = {"mime_type", "type", "source_type", "id", "data"}
             extras = _extract_v0_extras(block, known_keys)
             if "id" in block:
                 return types.create_file_block(
@@ -289,7 +287,7 @@ def _convert_legacy_v0_content_block_to_v1(
             # file-text: v0 `PlainTextContentBlock` holds the content in `text`;
             # `url` is read for blocks built against earlier translations
             text_key = "text" if "text" in block else "url"
-            known_keys = {"mime_type", "type", "source_type", text_key}
+            known_keys = {"mime_type", "type", "source_type", "id", text_key}
             extras = _extract_v0_extras(block, known_keys)
             if "id" in block:
                 return types.create_plaintext_block(

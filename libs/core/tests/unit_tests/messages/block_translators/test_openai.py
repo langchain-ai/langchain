@@ -360,6 +360,11 @@ def test_convert_to_v1_from_responses_input() -> None:
                 "filename": "report.pdf",
                 "file_url": "https://example.com/report.pdf",
             },
+            {
+                "type": "input_image",
+                "image_url": "https://example.com/both.png",
+                "file_id": "<unused file id>",
+            },
             {"type": "input_image", "detail": "auto"},
             {"type": "input_file", "filename": "missing.pdf"},
         ]
@@ -385,6 +390,11 @@ def test_convert_to_v1_from_responses_input() -> None:
             "url": "https://example.com/report.pdf",
             "extras": {"filename": "report.pdf"},
         },
+        {
+            "type": "image",
+            "url": "https://example.com/both.png",
+            "extras": {"file_id": "<unused file id>"},
+        },
         {"type": "non_standard", "value": {"type": "input_image", "detail": "auto"}},
         {
             "type": "non_standard",
@@ -392,11 +402,12 @@ def test_convert_to_v1_from_responses_input() -> None:
         },
     ]
 
-    assert _content_blocks_equal_ignore_id(message.content_blocks, expected)
+    assert message.content_blocks == expected
 
 
 def test_responses_reasoning_without_model_provider() -> None:
     content: list[str | dict[str, Any]] = [
+        {"type": "reasoning", "id": "rs_empty", "summary": []},
         {
             "type": "reasoning",
             "id": "rs_abc",
@@ -404,11 +415,18 @@ def test_responses_reasoning_without_model_provider() -> None:
                 {"type": "summary_text", "text": "First"},
                 {"type": "summary_text", "text": "Second"},
             ],
+            "encrypted_content": "<encrypted>",
         },
         {"type": "text", "text": "Answer"},
     ]
-    expected: list[types.ContentBlock] = [
-        {"type": "reasoning", "id": "rs_abc", "reasoning": "First"},
+    expected: list[dict[str, Any]] = [
+        {"type": "reasoning", "id": "rs_empty"},
+        {
+            "type": "reasoning",
+            "id": "rs_abc",
+            "reasoning": "First",
+            "encrypted_content": "<encrypted>",
+        },
         {"type": "reasoning", "id": "rs_abc", "reasoning": "Second"},
         {"type": "text", "text": "Answer"},
     ]
@@ -421,6 +439,16 @@ def test_responses_reasoning_without_model_provider() -> None:
         ).content_blocks
         == expected
     )
+
+
+def test_standard_reasoning_with_summary_is_kept_without_model_provider() -> None:
+    block = {
+        "type": "reasoning",
+        "reasoning": "Kept",
+        "summary": [{"type": "summary_text", "text": "Ignored"}],
+    }
+
+    assert AIMessage(content=[block]).content_blocks == [block]
 
 
 def test_compat_responses_v03() -> None:

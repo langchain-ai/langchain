@@ -7,6 +7,7 @@ from typing import Any, cast
 
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages import content as types
+from langchain_core.messages.block_translators import _unconverted_block
 from langchain_core.messages.content import Citation, create_citation
 
 try:
@@ -148,7 +149,7 @@ def _convert_to_v1_from_genai_input(
             else block["value"]  # type: ignore[typeddict-item]  # this is only non-standard blocks
             for block in content
         ]
-        for block in blocks:
+        for original, block in zip(content, blocks, strict=True):
             num_keys = len(block)
             block_type = block.get("type")
 
@@ -283,18 +284,15 @@ def _convert_to_v1_from_genai_input(
                     server_tool_result_input["extras"] = {"outcome": outcome}
                 yield server_tool_result_input
 
-            elif (
-                block.get("type") in types.KNOWN_BLOCK_TYPES
-                and "source_type" not in block
-            ):
+            elif block.get("type") in types.KNOWN_BLOCK_TYPES:
                 # We see a standard block type, so we just cast it, even if
                 # we don't fully understand it. This may be dangerous, but
                 # it's better than losing information.
-                yield cast("types.ContentBlock", block)
+                yield original
 
             else:
                 # We don't understand this block at all.
-                yield {"type": "non_standard", "value": block}
+                yield _unconverted_block(original, block)
 
     return list(_iter_blocks())
 

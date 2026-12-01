@@ -175,7 +175,7 @@ def _convert_reasoning_without_provider(
         if (
             isinstance(value, dict)
             and value.get("type") == "thinking"
-            and isinstance(value.get("thinking"), str)
+            and isinstance(value.get("thinking", ""), str)
         ):
             converted.append(_convert_thinking_to_v1(value))
         elif (

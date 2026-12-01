@@ -12,6 +12,7 @@ from langchain_core.language_models._utils import (
 )
 from langchain_core.messages import AIMessageChunk
 from langchain_core.messages import content as types
+from langchain_core.messages.block_translators import _unconverted_block
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -183,7 +184,7 @@ def _convert_to_v1_from_chat_completions(
 def _convert_to_v1_from_chat_completions_input(
     content: list[types.ContentBlock],
 ) -> list[types.ContentBlock]:
-    """Convert OpenAI Chat Completions format blocks to v1 format.
+    """Convert OpenAI Chat Completions and Responses input blocks to v1 format.
 
     During the `content_blocks` parsing process, we wrap blocks not recognized as a v1
     block as a `'non_standard'` block with the original block stored in the `value`
@@ -198,14 +199,14 @@ def _convert_to_v1_from_chat_completions_input(
     Returns:
         Updated list with OpenAI blocks converted to v1 format.
     """
-    converted_blocks = []
+    converted_blocks: list[types.ContentBlock] = []
     unpacked_blocks: list[dict[str, Any]] = [
         cast("dict[str, Any]", block)
         if block.get("type") != "non_standard"
         else block["value"]  # type: ignore[typeddict-item]  # this is only non-standard blocks
         for block in content
     ]
-    for block in unpacked_blocks:
+    for original, block in zip(content, unpacked_blocks, strict=True):
         # LangChain JS accepts `image_url` as a bare string
         candidate = (
             {**block, "image_url": {"url": block["image_url"]}}
@@ -226,17 +227,15 @@ def _convert_to_v1_from_chat_completions_input(
             ):
                 converted_blocks.append(cast("types.ContentBlock", converted_block))
             else:
-                converted_blocks.append({"type": "non_standard", "value": block})
+                converted_blocks.append(_unconverted_block(original, block))
         elif block.get("type") in {"input_image", "input_file"} and (
             responses_block := _convert_responses_input_to_data_block(block)
         ):
             converted_blocks.append(responses_block)
-        elif (
-            block.get("type") in types.KNOWN_BLOCK_TYPES and "source_type" not in block
-        ):
-            converted_blocks.append(cast("types.ContentBlock", block))
+        elif block.get("type") in types.KNOWN_BLOCK_TYPES:
+            converted_blocks.append(original)
         else:
-            converted_blocks.append({"type": "non_standard", "value": block})
+            converted_blocks.append(_unconverted_block(original, block))
 
     return converted_blocks
 
@@ -244,39 +243,33 @@ def _convert_to_v1_from_chat_completions_input(
 def _convert_responses_input_to_data_block(
     block: dict[str, Any],
 ) -> types.ImageContentBlock | types.FileContentBlock | None:
-    """Return `None` if the block has no usable source."""
-    if block["type"] == "input_image":
-        extras = {
-            k: v for k, v in block.items() if k not in {"type", "image_url", "file_id"}
-        }
-        image_url = block.get("image_url")
-        if isinstance(image_url, str) and image_url:
-            if parsed := _parse_data_uri(image_url):
-                return types.create_image_block(
-                    base64=parsed["data"], mime_type=parsed["mime_type"], **extras
-                )
-            return types.create_image_block(url=image_url, **extras)
-        file_id = block.get("file_id")
-        if isinstance(file_id, str) and file_id:
-            return types.create_image_block(file_id=file_id, **extras)
-        return None
+    """Convert an OpenAI Responses `input_image` or `input_file` block to v1.
 
-    extras = {
-        k: v
-        for k, v in block.items()
-        if k not in {"type", "file_data", "file_id", "file_url"}
-    }
-    file_data = block.get("file_data")
-    if isinstance(file_data, str) and (parsed := _parse_data_uri(file_data)):
-        return types.create_file_block(
-            base64=parsed["data"], mime_type=parsed["mime_type"], **extras
-        )
-    file_id = block.get("file_id")
-    if isinstance(file_id, str) and file_id:
-        return types.create_file_block(file_id=file_id, **extras)
-    file_url = block.get("file_url")
-    if isinstance(file_url, str) and file_url:
-        return types.create_file_block(url=file_url, **extras)
+    Keys other than the source used go to `extras`. Returns `None` if the block has
+    no usable source.
+    """
+    kind = "image" if block["type"] == "input_image" else "file"
+    source_keys = (
+        ("image_url", "file_id")
+        if kind == "image"
+        else ("file_data", "file_id", "file_url")
+    )
+    for key in source_keys:
+        value = block.get(key)
+        if not isinstance(value, str) or not value:
+            continue
+        if key in {"image_url", "file_data"} and (parsed := _parse_data_uri(value)):
+            source = {"base64": parsed["data"], "mime_type": parsed["mime_type"]}
+        elif key == "file_data":
+            continue
+        elif key == "file_id":
+            source = {"file_id": value}
+        else:
+            source = {"url": value}
+        converted: dict[str, Any] = {"type": kind, **source}
+        if extras := {k: v for k, v in block.items() if k not in {"type", key}}:
+            converted["extras"] = extras
+        return cast("types.ImageContentBlock | types.FileContentBlock", converted)
     return None
 
 

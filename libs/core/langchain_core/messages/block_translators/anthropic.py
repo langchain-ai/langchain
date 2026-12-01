@@ -6,6 +6,7 @@ from typing import Any, cast
 
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages import content as types
+from langchain_core.messages.block_translators import _unconverted_block
 
 
 def _populate_extras(
@@ -56,7 +57,7 @@ def _convert_to_v1_from_anthropic_input(
             else block["value"]  # type: ignore[typeddict-item]  # this is only non-standard blocks
             for block in content
         ]
-        for block in blocks:
+        for original, block in zip(content, blocks, strict=True):
             block_type = block.get("type")
             source = block.get("source")
 
@@ -154,11 +155,11 @@ def _convert_to_v1_from_anthropic_input(
                 else:
                     yield _non_standard_block(block)
 
-            elif block_type in types.KNOWN_BLOCK_TYPES and "source_type" not in block:
-                yield cast("types.ContentBlock", block)
+            elif block_type in types.KNOWN_BLOCK_TYPES:
+                yield original
 
             else:
-                yield _non_standard_block(block)
+                yield _unconverted_block(original, block)
 
     return list(_iter_blocks())
 

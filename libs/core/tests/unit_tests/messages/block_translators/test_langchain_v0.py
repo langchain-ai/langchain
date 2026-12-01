@@ -47,6 +47,13 @@ def test_convert_to_v1_from_openai_input() -> None:
             },
             {"type": "file", "source_type": "text", "text": "<plain text>"},
             {"type": "file", "source_type": "text", "url": "<plain text>"},
+            {
+                "type": "image",
+                "source_type": "url",
+                "url": "https://example.com/image.png",
+                "id": "block-1",
+            },
+            {"type": "file", "source_type": "text", "text": "<notes>", "id": "block-2"},
         ]
     )
 
@@ -81,9 +88,15 @@ def test_convert_to_v1_from_openai_input() -> None:
         },
         {"type": "text-plain", "text": "<plain text>", "mime_type": "text/plain"},
         {"type": "text-plain", "text": "<plain text>", "mime_type": "text/plain"},
+        {"type": "image", "url": "https://example.com/image.png"},
+        {"type": "text-plain", "text": "<notes>", "mime_type": "text/plain"},
     ]
 
     assert _content_blocks_equal_ignore_id(message.content_blocks, expected)
+    assert [block.get("id") for block in message.content_blocks[-2:]] == [
+        "block-1",
+        "block-2",
+    ]
 
 
 def test_incomplete_v0_blocks_stay_non_standard() -> None:
@@ -94,10 +107,15 @@ def test_incomplete_v0_blocks_stay_non_standard() -> None:
         {"type": "file", "source_type": "text"},
         {"type": "image", "source_type": "text", "text": "<plain text>"},
     ]
-    message = HumanMessage(content=[{"type": "text", "text": "Hello"}, *incomplete])
+    wrapped = {
+        "type": "non_standard",
+        "id": "kept",
+        "value": {"type": "text", "text": "Hello"},
+    }
+    message = HumanMessage(content=[wrapped, *incomplete])
 
     assert message.content_blocks == [
-        {"type": "text", "text": "Hello"},
+        wrapped,
         *[{"type": "non_standard", "value": block} for block in incomplete],
     ]
 
