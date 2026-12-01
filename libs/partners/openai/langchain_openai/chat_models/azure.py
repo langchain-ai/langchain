@@ -6,7 +6,7 @@ import logging
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from importlib import import_module
-from typing import TYPE_CHECKING, Any, Literal, TypeAlias, TypeVar
+from typing import TYPE_CHECKING, Any, Literal, Self, TypeAlias, TypeVar
 
 import openai
 from langchain_core.language_models import LanguageModelInput
@@ -16,7 +16,6 @@ from langchain_core.runnables import Runnable
 from langchain_core.utils import from_env, secret_from_env
 from langchain_core.utils.pydantic import is_basemodel_subclass
 from pydantic import BaseModel, Field, SecretStr, model_validator
-from typing_extensions import Self
 
 from langchain_openai.chat_models.base import BaseChatOpenAI, _get_default_model_profile
 
@@ -759,13 +758,16 @@ class AzureChatOpenAI(BaseChatOpenAI):
         return self
 
     def _resolve_model_profile(self) -> ModelProfile | None:
-        if (self.model_name is not None) and (
-            profile := _get_default_model_profile(self.model_name) or None
-        ):
-            return profile
-        if self.deployment_name is not None:
-            return _get_default_model_profile(self.deployment_name) or None
-        return None
+        profile: ModelProfile | None = None
+        if self.model_name is not None:
+            profile = _get_default_model_profile(self.model_name) or None
+        if profile is None and self.deployment_name is not None:
+            profile = _get_default_model_profile(self.deployment_name) or None
+        if profile is not None:
+            # The data describes OpenAI's API; `additional_tools` is unverified
+            # on Azure's, so make no claim either way.
+            profile.pop("mid_conversation_tools", None)
+        return profile
 
     @property
     def _identifying_params(self) -> dict[str, Any]:
@@ -951,6 +953,9 @@ class AzureChatOpenAI(BaseChatOpenAI):
 
                 The final output is always a `dict` with keys `'raw'`, `'parsed'`, and
                 `'parsing_error'`.
+
+                If the model refuses, `ModelRefusalError` is raised, or returned as
+                `'parsing_error'` when `include_raw` is `True`.
             strict:
 
                 - True:

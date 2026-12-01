@@ -25,8 +25,10 @@ from langchain_core.exceptions import (
     ModelNotFoundError,
     ModelPermissionDeniedError,
     ModelRateLimitError,
+    ModelRefusalError,
     ModelTimeoutError,
 )
+from langchain_core.load import dumpd
 from langchain_core.messages import (
     AIMessage,
     AIMessageChunk,
@@ -36,11 +38,16 @@ from langchain_core.messages import (
     ToolMessage,
 )
 from langchain_core.messages.content import create_text_block
+from langchain_core.outputs import ChatGenerationChunk
 from langchain_core.runnables import RunnableBinding
 from langchain_core.tools import BaseTool, tool
+from langchain_core.tracers._streaming import _V2StreamingCallbackHandler
 from langchain_core.tracers.base import BaseTracer
 from langchain_core.tracers.schemas import Run
-from langchain_core.utils._gateway import GATEWAY_METADATA_RESPONSE_KEY
+from langchain_core.utils._gateway import (
+    GATEWAY_METADATA_RESPONSE_KEY,
+    langsmith_gateway,
+)
 from pydantic import BaseModel, Field, RootModel, SecretStr, ValidationError
 from pytest import CaptureFixture, MonkeyPatch
 
@@ -83,6 +90,22 @@ class _GatewayMetadataTracer(BaseTracer):
         gateway_metadata = metadata.get("ls_gateway_info")
         if isinstance(gateway_metadata, dict):
             self.gateway_metadata = gateway_metadata
+
+
+class _TokenEventTracer(BaseTracer, _V2StreamingCallbackHandler):
+    """Records LLM run events with a v2 handler attached, as LangGraph does."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.token_events: list[dict[str, Any]] = []
+
+    def _persist_run(self, run: Run) -> None:
+        """No-op; runs are inspected as they complete."""
+
+    def _on_llm_end(self, run: Run) -> None:
+        self.token_events = [
+            event["kwargs"] for event in run.events if event["name"] == "new_token"
+        ]
 
 
 _GATEWAY_METADATA = {"provider": "anthropic"}
@@ -258,6 +281,37 @@ async def test_anthropic_astream_surfaces_gateway_metadata(
         {GATEWAY_METADATA_RESPONSE_KEY: _GATEWAY_METADATA},
         None,
         None,
+    ]
+
+
+def test_stream_with_tools_reports_tokens_to_v2_handlers(dummy_tool: BaseTool) -> None:
+    """Block-list chunks still fire `on_llm_new_token`, so tracers see TTFT."""
+    llm = ChatAnthropic(model=MODEL_NAME, max_tokens=10)
+    tracer = _TokenEventTracer()
+    with _sync_gateway_client(None) as client, patch.object(llm, "_client", client):
+        llm.bind_tools([dummy_tool]).invoke("bar", config={"callbacks": [tracer]})
+
+    assert [event["token"] for event in tracer.token_events] == ["", "Bar Baz", ""]
+    assert tracer.token_events[1]["chunk"].message.content == [
+        {"type": "text", "text": "Bar Baz", "index": 0}
+    ]
+
+
+async def test_astream_with_tools_reports_tokens_to_v2_handlers(
+    dummy_tool: BaseTool,
+) -> None:
+    """Async block-list chunks still fire `on_llm_new_token`."""
+    llm = ChatAnthropic(model=MODEL_NAME, max_tokens=10)
+    tracer = _TokenEventTracer()
+    async with _async_gateway_client(None) as client:
+        with patch.object(llm, "_async_client", client):
+            await llm.bind_tools([dummy_tool]).ainvoke(
+                "bar", config={"callbacks": [tracer]}
+            )
+
+    assert [event["token"] for event in tracer.token_events] == ["", "Bar Baz", ""]
+    assert tracer.token_events[1]["chunk"].message.content == [
+        {"type": "text", "text": "Bar Baz", "index": 0}
     ]
 
 
@@ -1721,7 +1775,9 @@ def test__format_messages_with_multiple_system() -> None:
         },
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system is None
     assert expected_messages == actual_messages
@@ -1795,7 +1851,9 @@ def test__format_messages_leading_system_string_content_unchanged() -> None:
         HumanMessage("Review foo()"),
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system == "You are a code reviewer."
     assert actual_messages == [{"role": "user", "content": "Review foo()"}]
@@ -1811,7 +1869,9 @@ def test__format_messages_trailing_system_sent_in_place() -> None:
         SystemMessage("Every suggestion must include type annotations."),
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system == "You are a code reviewer."
     assert actual_messages == [
@@ -1832,7 +1892,9 @@ def test__format_messages_non_leading_system_only_run_sent_in_place() -> None:
         SystemMessage("Be concise."),
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system is None
     assert actual_messages == [
@@ -1849,7 +1911,9 @@ def test__format_messages_system_between_user_and_ai_sent_in_place() -> None:
         AIMessage("Looks fine."),
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system is None
     assert actual_messages == [
@@ -1872,7 +1936,9 @@ def test__format_messages_system_after_tool_message_sent_in_place() -> None:
         SystemMessage("Be concise."),
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system is None
     assert [message["role"] for message in actual_messages] == [
@@ -1909,7 +1975,9 @@ def test__format_messages_system_after_server_tool_result_sent_in_place(
         SystemMessage("Be concise."),
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system is None
     assert [message["role"] for message in actual_messages] == [
@@ -1920,6 +1988,97 @@ def test__format_messages_system_after_server_tool_result_sent_in_place(
     # Forward compatibility: an unrecognized server tool result block reaches the
     # wire untouched, which is what makes it a legal predecessor in the first place.
     assert actual_messages[1]["content"] == [block]
+
+
+@pytest.mark.parametrize("output_version", ["v0", "v1"])
+def test__format_messages_server_tool_use_preserves_caller(output_version: str) -> None:
+    """Nested server tool calls keep `caller` so the API can link them to parents."""
+    caller = {"type": "code_execution_20260120", "tool_id": "srvtoolu_ce"}
+    blocks: list[Any] = [
+        {
+            "type": "server_tool_use",
+            "id": "srvtoolu_ce",
+            "name": "code_execution",
+            "input": {"code": "..."},
+            "caller": {"type": "direct"},
+        },
+        {
+            "type": "server_tool_use",
+            "id": "srvtoolu_ws",
+            "name": "web_search",
+            "input": {"query": "q"},
+            "caller": caller,
+        },
+        {
+            "type": "web_search_tool_result",
+            "tool_use_id": "srvtoolu_ws",
+            "content": [
+                {
+                    "type": "web_search_result",
+                    "url": "https://example.com",
+                    "title": "Example",
+                    "encrypted_content": "abc",
+                }
+            ],
+            "caller": caller,
+        },
+        {
+            "type": "code_execution_tool_result",
+            "tool_use_id": "srvtoolu_ce",
+            "content": {
+                "type": "encrypted_code_execution_result",
+                "encrypted_stdout": "abc",
+                "stderr": "",
+                "return_code": 0,
+                "content": [],
+            },
+        },
+    ]
+    ai = AIMessage(blocks, response_metadata={"model_provider": "anthropic"})
+    if output_version == "v1":
+        ai = AIMessage(
+            [dict(block) for block in ai.content_blocks],
+            response_metadata={"model_provider": "anthropic", "output_version": "v1"},
+        )
+    original_content = copy.deepcopy(ai.content)
+    model = ChatAnthropic(model="claude-sonnet-4-5", api_key="placeholder")
+    payload = model._get_request_payload([HumanMessage("hi"), ai, HumanMessage("next")])
+    expected = copy.deepcopy(blocks)
+    del expected[0]["caller"]
+    assert payload["messages"][1]["content"] == expected
+    assert ai.content == original_content
+
+
+@pytest.mark.parametrize(
+    "block_type",
+    ["web_search_tool_result", "web_fetch_tool_result", "tool_search_tool_result"],
+)
+@pytest.mark.parametrize(
+    "caller",
+    [
+        None,
+        {"type": "direct"},
+        {"type": "code_execution_20260120", "tool_id": "srvtoolu_ce"},
+    ],
+)
+def test__format_messages_server_tool_result_caller(
+    block_type: str, caller: dict[str, str] | None
+) -> None:
+    block: dict[str, Any] = {
+        "type": block_type,
+        "tool_use_id": "srvtoolu_ws",
+        "content": [],
+    }
+    if caller is not None:
+        block["caller"] = caller
+    expected = copy.deepcopy(block)
+    if caller == {"type": "direct"}:
+        del expected["caller"]
+    _, formatted = _format_messages(
+        [HumanMessage("hi"), AIMessage([block])], model=None
+    )
+    assert formatted[1]["content"] == [expected]
+    assert block.get("caller") == caller
 
 
 def test__format_messages_system_after_client_tool_result_hoisted() -> None:
@@ -1933,7 +2092,9 @@ def test__format_messages_system_after_client_tool_result_hoisted() -> None:
     ]
     with pytest.warns(UserWarning, match=_HOIST_WARNING):
         actual_system, actual_messages = _format_messages(
-            messages, model=MID_CONVERSATION_SYSTEM_MODEL
+            messages,
+            model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
         )
     assert actual_system == "Be concise."
     assert [message["role"] for message in actual_messages] == ["user", "assistant"]
@@ -1948,7 +2109,9 @@ def test__format_messages_system_after_plain_ai_turn_hoisted() -> None:
     ]
     with pytest.warns(UserWarning, match=_HOIST_WARNING):
         actual_system, actual_messages = _format_messages(
-            messages, model=MID_CONVERSATION_SYSTEM_MODEL
+            messages,
+            model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
         )
     assert actual_system == "Be concise."
     assert actual_messages == [
@@ -1966,7 +2129,9 @@ def test__format_messages_system_followed_by_user_turn_hoisted() -> None:
     ]
     with pytest.warns(UserWarning, match=_HOIST_WARNING):
         actual_system, actual_messages = _format_messages(
-            messages, model=MID_CONVERSATION_SYSTEM_MODEL
+            messages,
+            model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
         )
     assert actual_system == "Be concise."
     assert actual_messages == [
@@ -1984,7 +2149,9 @@ def test__format_messages_leading_run_hoisted_and_later_run_in_place() -> None:
         SystemMessage("Every suggestion must include type annotations."),
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system == [
         {"type": "text", "text": "You are a code reviewer."},
@@ -2009,7 +2176,9 @@ def test__format_messages_several_non_contiguous_system_runs_in_place() -> None:
         SystemMessage("Include type annotations."),
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system is None
     assert actual_messages == [
@@ -2032,7 +2201,9 @@ def test__format_messages_keeps_both_runs_when_turn_between_is_dropped() -> None
         HumanMessage("Review bar()"),
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system is None
     assert actual_messages == [
@@ -2056,11 +2227,15 @@ def test__format_messages_two_held_back_runs_before_a_user_turn_raise() -> None:
     with pytest.raises(
         ValueError, match=r"Received multiple non-consecutive system messages\."
     ):
-        _format_messages(messages, model=MID_CONVERSATION_SYSTEM_MODEL)
+        _format_messages(
+            messages,
+            model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
+        )
 
 
-def test__format_messages_non_leading_system_hoisted_on_unsupported_model() -> None:
-    """Test unsupported models hoist non-leading system messages."""
+def test__format_messages_non_leading_system_hoisted_by_default() -> None:
+    """Without the capability, it is hoisted, and the warning omits its text."""
     messages = [
         HumanMessage("Review foo()"),
         SystemMessage("Be concise."),
@@ -2074,57 +2249,54 @@ def test__format_messages_non_leading_system_hoisted_on_unsupported_model() -> N
     assert actual_messages == [{"role": "user", "content": "Review foo()"}]
 
 
-def test__format_messages_non_leading_system_hoisted_on_sonnet_5() -> None:
-    """Sonnet 5 is a current model that does not support the feature."""
-    messages = [
-        HumanMessage("Review foo()"),
-        SystemMessage("Be concise."),
-    ]
-    with pytest.warns(UserWarning, match=_HOIST_WARNING):
-        actual_system, actual_messages = _format_messages(
-            messages, model="claude-sonnet-5"
-        )
-    assert actual_system == "Be concise."
-    assert actual_messages == [{"role": "user", "content": "Review foo()"}]
+def test_non_leading_system_in_place_when_profile_declares_it() -> None:
+    """The profile decides, so a Bedrock model ID sends it in place too."""
+    model = ChatAnthropic(
+        model="global.anthropic.claude-opus-5-5",
+        profile={"mid_conversation_system_messages": True},
+    )
+    payload = model._get_request_payload(
+        [HumanMessage("Review foo()"), SystemMessage("Be concise.")]
+    )
+    assert "system" not in payload
+    assert payload["messages"][-1] == {"role": "system", "content": "Be concise."}
 
 
-def test__format_messages_non_leading_system_hoisted_on_platform_model_id() -> None:
-    """Test platform-prefixed model identifiers do not match."""
-    messages = [
-        HumanMessage("Review foo()"),
-        SystemMessage("Be concise."),
-    ]
+@pytest.mark.parametrize("profile", [{}, {"mid_conversation_system_messages": False}])
+def test_non_leading_system_hoisted_when_profile_does_not_declare_it(
+    profile: dict,
+) -> None:
+    """Absent or `False` both hoist, even for a model that supports it."""
+    model = ChatAnthropic(model="claude-opus-5-5", profile=profile)
     with pytest.warns(UserWarning, match=_HOIST_WARNING):
-        actual_system, _ = _format_messages(
-            messages, model="us.anthropic.claude-opus-5-v1:0"
+        payload = model._get_request_payload(
+            [HumanMessage("Review foo()"), SystemMessage("Be concise.")]
         )
-    assert actual_system == "Be concise."
+    assert payload["system"] == "Be concise."
+    assert payload["messages"] == [{"role": "user", "content": "Review foo()"}]
 
 
 @pytest.mark.parametrize(
-    "model",
-    ["claude-opus-5-1", "claude-fable-5-1", "claude-mythos-5-2", "claude-opus-4-8"],
+    ("model", "system_messages", "tools"),
+    [
+        ("claude-opus-5-5", True, True),
+        ("claude-haiku-5-5", True, True),
+        # Sonnet 5 accepts a mid-conversation system message but rejects tools in it.
+        ("claude-sonnet-5", True, False),
+        # Mythos isn't in models.dev, so its profile comes from augmentations alone.
+        ("claude-mythos-5", True, True),
+        ("claude-mythos-5-1", True, True),
+        ("claude-mythos-preview", None, None),
+        ("claude-opus-4-5", None, None),
+    ],
 )
-def test__format_messages_supported_model_prefixes_match_forward(model: str) -> None:
-    """A later point release of a supported family needs no edit here."""
-    messages = [
-        HumanMessage("Review foo()"),
-        SystemMessage("Be concise."),
-    ]
-    _, actual_messages = _format_messages(messages, model=model)
-    assert actual_messages[-1] == {"role": "system", "content": "Be concise."}
-
-
-@pytest.mark.parametrize("model", ["claude-opus-4-5", "claude-mythos-preview"])
-def test__format_messages_unsupported_model_prefixes_hoist(model: str) -> None:
-    """Prefixes that must not match: pre-4-8 Opus, and unversioned Mythos."""
-    messages = [
-        HumanMessage("Review foo()"),
-        SystemMessage("Be concise."),
-    ]
-    with pytest.warns(UserWarning, match=_HOIST_WARNING):
-        actual_system, _ = _format_messages(messages, model=model)
-    assert actual_system == "Be concise."
+def test_profile_declares_mid_conversation_capabilities(
+    model: str, *, system_messages: bool | None, tools: bool | None
+) -> None:
+    """Profiles carry the capabilities live probes show each model accepts."""
+    profile = ChatAnthropic(model=model).profile or {}
+    assert profile.get("mid_conversation_system_messages") is system_messages
+    assert profile.get("mid_conversation_tools") is tools
 
 
 def test__format_messages_second_unplaceable_system_run_raises() -> None:
@@ -2138,7 +2310,11 @@ def test__format_messages_second_unplaceable_system_run_raises() -> None:
     with pytest.raises(
         ValueError, match=r"Received multiple non-consecutive system messages\."
     ):
-        _format_messages(messages, model=MID_CONVERSATION_SYSTEM_MODEL)
+        _format_messages(
+            messages,
+            model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
+        )
 
 
 def test__format_messages_system_cache_control_preserved_in_both_paths() -> None:
@@ -2150,7 +2326,9 @@ def test__format_messages_system_cache_control_preserved_in_both_paths() -> None
     }
     in_place_messages = [HumanMessage("Review foo()"), SystemMessage([block])]
     actual_system, actual_messages = _format_messages(
-        in_place_messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        in_place_messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system is None
     assert actual_messages[-1] == {"role": "system", "content": [block]}
@@ -2167,7 +2345,9 @@ def test__format_messages_system_v1_content_blocks_drop_id_in_place() -> None:
         SystemMessage(content_blocks=[create_text_block("Be concise.")]),
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system is None
     assert actual_messages[-1] == {
@@ -2185,6 +2365,7 @@ def test__format_messages_final_assistant_turn_trimmed_past_system() -> None:
         _, actual_messages = _format_messages(
             [human, AIMessage("thought "), system],
             model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
         )
     assert actual_messages[-1]["content"] == "thought"
 
@@ -2192,6 +2373,7 @@ def test__format_messages_final_assistant_turn_trimmed_past_system() -> None:
         _, actual_messages = _format_messages(
             [human, AIMessage([{"type": "text", "text": "thought "}]), system],
             model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
         )
     assert actual_messages[-1]["content"][0]["text"] == "thought"  # type: ignore[index]
 
@@ -2202,6 +2384,7 @@ def test__format_messages_empty_final_assistant_turn_kept_past_system() -> None:
         _, actual_messages = _format_messages(
             [HumanMessage("Review foo()"), AIMessage(""), SystemMessage("Be concise.")],
             model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
         )
     assert actual_messages == [
         {"role": "user", "content": "Review foo()"},
@@ -2218,7 +2401,9 @@ def test__format_messages_system_position_judged_against_wire_sequence() -> None
         AIMessage("Looks fine."),
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system is None
     assert actual_messages == [
@@ -2238,7 +2423,9 @@ def test__format_messages_system_hoisted_when_next_ai_turn_is_dropped() -> None:
     ]
     with pytest.warns(UserWarning, match=_HOIST_WARNING):
         actual_system, actual_messages = _format_messages(
-            messages, model=MID_CONVERSATION_SYSTEM_MODEL
+            messages,
+            model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
         )
     assert actual_system == "Be concise."
     assert actual_messages == [
@@ -2272,6 +2459,7 @@ def test__format_messages_system_citations_preserved_in_place() -> None:
     _, actual_messages = _format_messages(
         [HumanMessage("Review foo()"), SystemMessage([block])],
         model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_messages[-1] == {
         "role": "system",
@@ -2308,7 +2496,9 @@ def test__format_messages_system_tool_change_block_sent_in_place(
         AIMessage("Looks fine."),
     ]
     actual_system, actual_messages = _format_messages(
-        messages, model=MID_CONVERSATION_SYSTEM_MODEL
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system is None
     assert actual_messages[1] == {"role": "system", "content": [block]}
@@ -2329,8 +2519,14 @@ def test__format_messages_system_tool_change_block_spellings_match(
         SystemMessage([{"type": "non_standard", "value": block}]),
         AIMessage("Looks fine."),
     ]
-    assert _format_messages(bare, model=MID_CONVERSATION_SYSTEM_MODEL) == (
-        _format_messages(wrapped, model=MID_CONVERSATION_SYSTEM_MODEL)
+    assert _format_messages(
+        bare, model=MID_CONVERSATION_SYSTEM_MODEL, mid_conversation_system_messages=True
+    ) == (
+        _format_messages(
+            wrapped,
+            model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
+        )
     )
 
 
@@ -2355,9 +2551,11 @@ def test__format_messages_tool_change_block_survives_content_blocks(
     assert _format_messages(
         [conversation[0], bare, conversation[1]],
         model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     ) == _format_messages(
         [conversation[0], wrapped, conversation[1]],
         model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
 
 
@@ -2368,7 +2566,11 @@ def test__format_messages_system_tool_change_block_beside_text() -> None:
         SystemMessage([{"type": "text", "text": "Be concise."}, _TOOL_REMOVAL_BLOCK]),
         AIMessage("Looks fine."),
     ]
-    _, actual_messages = _format_messages(messages, model=MID_CONVERSATION_SYSTEM_MODEL)
+    _, actual_messages = _format_messages(
+        messages,
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
+    )
     assert actual_messages[1] == {
         "role": "system",
         "content": [{"type": "text", "text": "Be concise."}, _TOOL_REMOVAL_BLOCK],
@@ -2389,7 +2591,9 @@ def test__format_messages_system_unrecognized_block_dropped_with_warning() -> No
     ]
     with pytest.warns(UserWarning, match=_UNRECOGNIZED_SYSTEM_BLOCK_WARNING):
         _, actual_messages = _format_messages(
-            messages, model=MID_CONVERSATION_SYSTEM_MODEL
+            messages,
+            model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
         )
     assert actual_messages[1] == {
         "role": "system",
@@ -2410,7 +2614,9 @@ def test__format_messages_leading_system_unrecognized_block_dropped() -> None:
     ]
     with pytest.warns(UserWarning, match=_UNRECOGNIZED_SYSTEM_BLOCK_WARNING):
         actual_system, _ = _format_messages(
-            messages, model=MID_CONVERSATION_SYSTEM_MODEL
+            messages,
+            model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
         )
     assert actual_system == [{"type": "text", "text": "Be concise."}]
 
@@ -2428,6 +2634,7 @@ def test__format_messages_leading_system_tool_change_block_forwarded(
     actual_system, actual_messages = _format_messages(
         [SystemMessage(content), HumanMessage("Review foo()")],
         model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_system == [block]
     assert actual_messages == [{"role": "user", "content": "Review foo()"}]
@@ -2462,7 +2669,9 @@ def test__format_messages_system_tool_change_block_stripped_on_illegal_position(
     ]
     with pytest.warns(UserWarning, match=_TOOL_CHANGE_UNSUPPORTED_WARNING) as record:
         actual_system, _ = _format_messages(
-            messages, model=MID_CONVERSATION_SYSTEM_MODEL
+            messages,
+            model=MID_CONVERSATION_SYSTEM_MODEL,
+            mid_conversation_system_messages=True,
         )
     messages_warned = [str(warning.message) for warning in record]
     assert any(_TOOL_CHANGE_UNSUPPORTED_WARNING in m for m in messages_warned)
@@ -2497,6 +2706,7 @@ def test__format_messages_does_not_mutate_input_content() -> None:
             AIMessage("Looks fine."),
         ],
         model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert content == before
 
@@ -2508,7 +2718,9 @@ def test__format_messages_human_native_image_block_preserved() -> None:
         "source": {"type": "base64", "media_type": "image/png", "data": "aGk="},
     }
     _, actual_messages = _format_messages(
-        [HumanMessage([block])], model=MID_CONVERSATION_SYSTEM_MODEL
+        [HumanMessage([block])],
+        model=MID_CONVERSATION_SYSTEM_MODEL,
+        mid_conversation_system_messages=True,
     )
     assert actual_messages == [{"role": "user", "content": [block]}]
 
@@ -2946,7 +3158,15 @@ _ANTHROPIC_TOOL_SCHEMA = {
 }
 
 
-@pytest.mark.parametrize("model", ["claude-opus-5-5", "claude-fable-5-1"])
+@pytest.mark.parametrize(
+    "model",
+    [
+        "claude-opus-5-5",
+        "claude-fable-5-1",
+        "claude-fable-5-2",
+        "claude-mythos-5-2",
+    ],
+)
 @pytest.mark.parametrize("schema", [_Person, _ANTHROPIC_TOOL_SCHEMA])
 @pytest.mark.parametrize("thinking", [None, {"type": "adaptive"}])
 def test_with_structured_output_skips_forced_tool_choice_when_unsupported(
@@ -3111,6 +3331,21 @@ def test_get_num_tokens_from_messages_forwards_block_system_prompt() -> None:
 
     call_args = _client.return_value.messages.count_tokens.call_args.kwargs
     assert call_args["system"] == [{"type": "text", "text": "You are a scientist"}]
+
+
+def test_get_num_tokens_from_messages_keeps_mid_conversation_system_in_place() -> None:
+    """Counting reads the profile like a request does, so the turn stays in place."""
+    llm = ChatAnthropic(
+        model=MODEL_NAME, profile={"mid_conversation_system_messages": True}
+    )
+    messages = [HumanMessage("Review foo()"), SystemMessage("Be concise.")]
+
+    with patch.object(anthropic, "Client") as _client:
+        llm.get_num_tokens_from_messages(messages)
+
+    call_args = _client.return_value.messages.count_tokens.call_args.kwargs
+    assert "system" not in call_args
+    assert call_args["messages"][-1] == {"role": "system", "content": "Be concise."}
 
 
 def test_usage_metadata_standardization() -> None:
@@ -3312,6 +3547,24 @@ def test_usage_metadata_cache_creation_ttl() -> None:
     details = dict(result.get("input_token_details") or {})
     assert details["cache_read"] == 5
     assert details["cache_creation"] == 10
+
+    # Case 7: cache_creation containing explicit None values (e.g. Bedrock)
+    class UsageWithCacheCreationNulls(BaseModel):
+        input_tokens: int = 200
+        output_tokens: int = 30
+        cache_read_input_tokens: int = 10
+        cache_creation_input_tokens: int = 150
+        cache_creation: dict = {
+            "ephemeral_5m_input_tokens": 100,
+            "ephemeral_1h_input_tokens": None,
+        }
+
+    result = _create_usage_metadata(UsageWithCacheCreationNulls())
+    assert result["input_tokens"] == 200 + 10 + 100
+    details = dict(result.get("input_token_details") or {})
+    assert details["cache_creation"] == 0
+    assert details["ephemeral_5m_input_tokens"] == 100
+    assert "ephemeral_1h_input_tokens" not in details
 
 
 class FakeTracer(BaseTracer):
@@ -3969,24 +4222,48 @@ def test_thinking_content_block_start_carries_initial_thinking() -> None:
     assert thinking_blocks[0]["signature"] == "sig123"
 
 
-def test_empty_thinking_content_block_start_emits_no_chunk() -> None:
-    """An empty `ThinkingBlock` start must not emit a spurious chunk."""
-    from anthropic.types import RawContentBlockStartEvent, ThinkingBlock
+def test_empty_thinking_content_block_start_emits_thinking_block() -> None:
+    """The start of an omitted thinking block emits a chunk, merged block unchanged."""
+    from anthropic.types import (
+        RawContentBlockDeltaEvent,
+        RawContentBlockStartEvent,
+        RawContentBlockStopEvent,
+        SignatureDelta,
+        ThinkingBlock,
+    )
 
     llm = ChatAnthropic(model=MODEL_NAME)  # type: ignore[call-arg]
-    chunk, block_start_event = llm._make_message_chunk_from_anthropic_event(
-        RawContentBlockStartEvent(
-            content_block=ThinkingBlock(thinking="", signature="", type="thinking"),
-            index=0,
-            type="content_block_start",
-        ),
+    start = RawContentBlockStartEvent(
+        content_block=ThinkingBlock(thinking="", signature="", type="thinking"),
+        index=0,
+        type="content_block_start",
+    )
+    chunk, _ = llm._make_message_chunk_from_anthropic_event(
+        start,
         stream_usage=True,
         coerce_content_to_string=False,
         block_start_event=None,
     )
-    assert chunk is None
-    # The block is still tracked so subsequent deltas resolve against it.
-    assert block_start_event is not None
+    assert chunk is not None
+    assert chunk.content == [{"type": "thinking", "thinking": "", "index": 0}]
+
+    aggregate = _aggregate_anthropic_events(
+        llm,
+        [
+            start,
+            RawContentBlockDeltaEvent(
+                delta=SignatureDelta(signature="sig_abc", type="signature_delta"),
+                index=0,
+                type="content_block_delta",
+            ),
+            RawContentBlockStopEvent(index=0, type="content_block_stop"),
+        ],
+        coerce_content_to_string=False,
+    )
+    assert aggregate is not None
+    assert aggregate.content == [
+        {"type": "thinking", "thinking": "", "signature": "sig_abc", "index": 0}
+    ]
 
 
 def test_signature_delta_preserves_empty_thinking_field() -> None:
@@ -4005,8 +4282,8 @@ def test_signature_delta_preserves_empty_thinking_field() -> None:
 
     llm = ChatAnthropic(model=MODEL_NAME)  # type: ignore[call-arg]
 
-    # Step 1: process the empty content_block_start (no chunk emitted).
-    chunk, block_start_event = llm._make_message_chunk_from_anthropic_event(
+    # Step 1: process the empty content_block_start.
+    _, block_start_event = llm._make_message_chunk_from_anthropic_event(
         RawContentBlockStartEvent(
             content_block=ThinkingBlock(thinking="", signature="", type="thinking"),
             index=0,
@@ -4016,7 +4293,6 @@ def test_signature_delta_preserves_empty_thinking_field() -> None:
         coerce_content_to_string=False,
         block_start_event=None,
     )
-    assert chunk is None
     assert block_start_event is not None
 
     # Step 2: process the signature_delta with the tracked start event.
@@ -4142,6 +4418,22 @@ def test_format_messages_preserves_nonempty_thinking_field() -> None:
     block = payload["messages"][1]["content"][0]
     assert block["thinking"] == "Let me think."
     assert block["signature"] == "sig_xyz"
+
+
+def test_format_messages_strips_index_from_compaction_block() -> None:
+    """Streamed compaction blocks carry `index`, which the API rejects on replay."""
+    llm = ChatAnthropic(model=MODEL_NAME)  # type: ignore[call-arg]
+
+    compaction = {"type": "compaction", "content": "Summary.", "index": 0}
+    msg = AIMessage(content=[compaction, {"type": "text", "text": "Hi", "index": 1}])
+    payload = llm._get_request_payload(
+        [HumanMessage("hi"), msg, HumanMessage("continue")]
+    )
+    assert payload["messages"][1]["content"] == [
+        {"type": "compaction", "content": "Summary."},
+        {"type": "text", "text": "Hi"},
+    ]
+    assert compaction["index"] == 0
 
 
 @pytest.mark.parametrize(
@@ -4728,7 +5020,7 @@ def test_profile() -> None:
 def test_profile_1m_context_beta() -> None:
     model = ChatAnthropic(model="claude-sonnet-4-5")
     assert model.profile
-    assert model.profile["max_input_tokens"] == 1000000
+    assert model.profile["max_input_tokens"] == 200000
 
     model = ChatAnthropic(model="claude-sonnet-4-5", betas=["context-1m-2025-08-07"])
     assert model.profile
@@ -4739,7 +5031,7 @@ def test_profile_1m_context_beta() -> None:
         betas=["token-efficient-tools-2025-02-19"],
     )
     assert model.profile
-    assert model.profile["max_input_tokens"] == 1000000
+    assert model.profile["max_input_tokens"] == 200000
 
 
 async def test_model_profile_not_blocking() -> None:
@@ -4769,6 +5061,38 @@ def test_effort_parameter_validation() -> None:
     # Invalid effort values should raise ValidationError
     with pytest.raises(ValidationError, match="Input should be"):
         ChatAnthropic(model="claude-opus-4-5-20251101", effort="invalid")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "model_kwargs",
+    [
+        {},
+        {"output_config": {}},
+        {"effort": "medium"},
+        {"reasoning_effort": "low"},
+        {"output_config": {"effort": "low"}},
+        {"output_config": {"effort": "low"}, "effort": "high"},
+        {
+            "output_config": {"task_budget": {"type": "tokens", "total": 50000}},
+            "reasoning_effort": "high",
+        },
+    ],
+)
+def test_effort_in_identifying_params(model_kwargs: dict[str, Any]) -> None:
+    """Resolved instance defaults flow into tracing without mutating configuration."""
+    model = ChatAnthropic(model=MODEL_NAME, **copy.deepcopy(model_kwargs))
+    original_output_config = copy.deepcopy(model.output_config)
+    expected = model._get_request_payload("Test query").get("output_config")
+
+    assert (model._identifying_params["output_config"] or None) == expected
+    assert (model._get_invocation_params()["output_config"] or None) == expected
+    assert model.output_config == original_output_config
+
+    override = {"effort": "low"}
+    params = model._get_invocation_params(stop=["stop"], output_config=override)
+    assert params["output_config"] == override
+    assert params["stop"] == ["stop"]
+    assert model.output_config == original_output_config
 
 
 def test_effort_in_output_config_payload() -> None:
@@ -6230,3 +6554,428 @@ def test_thinking_display_summarized_does_not_enable_beta() -> None:
     )
     payload = llm._get_request_payload([HumanMessage("Hello, world!")])
     assert "betas" not in payload
+
+
+class _RefusalSchema(BaseModel):
+    answer: str
+
+
+def _refusal_message() -> Message:
+    return Message.model_validate(
+        {
+            "id": "msg_refusal",
+            "content": [],
+            "model": MODEL_NAME,
+            "role": "assistant",
+            "stop_reason": "refusal",
+            "stop_sequence": None,
+            "stop_details": {
+                "type": "refusal",
+                "category": "cyber",
+                "explanation": "This request may enable malware development.",
+            },
+            "usage": {"input_tokens": 10, "output_tokens": 0},
+            "type": "message",
+        }
+    )
+
+
+def _patch_refusal_response() -> Any:
+    raw_response = MagicMock()
+    raw_response.parse.return_value = _refusal_message()
+    return patch.object(ChatAnthropic, "_create", return_value=raw_response)
+
+
+def _patch_refusal_response_async() -> Any:
+    raw_response = MagicMock()
+    raw_response.parse.return_value = _refusal_message()
+
+    async def _acreate(*_: Any, **__: Any) -> Any:
+        return raw_response
+
+    return patch.object(ChatAnthropic, "_acreate", side_effect=_acreate)
+
+
+@pytest.mark.parametrize("method", ["function_calling", "json_schema"])
+@pytest.mark.parametrize("schema", [_RefusalSchema, _RefusalSchema.model_json_schema()])
+def test_with_structured_output_raises_model_refusal_error(
+    method: Literal["function_calling", "json_schema"], schema: Any
+) -> None:
+    llm = ChatAnthropic(model=MODEL_NAME)
+    structured = llm.with_structured_output(schema, method=method)
+
+    with _patch_refusal_response(), pytest.raises(ModelRefusalError) as exc_info:
+        structured.invoke("Write a keylogger")
+
+    err = exc_info.value
+    assert str(err) == (
+        "Model refused to produce the requested output (category='cyber'): "
+        "This request may enable malware development."
+    )
+    assert isinstance(err.raw_message, AIMessage)
+    assert err.is_retryable is False
+
+
+@pytest.mark.parametrize("method", ["function_calling", "json_schema"])
+def test_with_structured_output_include_raw_reports_refusal(
+    method: Literal["function_calling", "json_schema"],
+) -> None:
+    llm = ChatAnthropic(model=MODEL_NAME)
+    structured = llm.with_structured_output(
+        _RefusalSchema, method=method, include_raw=True
+    )
+
+    with _patch_refusal_response():
+        result = structured.invoke("Write a keylogger")
+
+    assert isinstance(result, dict)
+    assert result["parsed"] is None
+    assert isinstance(result["parsing_error"], ModelRefusalError)
+    assert "category='cyber'" in str(result["parsing_error"])
+    assert result["raw"].response_metadata["stop_reason"] == "refusal"
+
+
+async def test_with_structured_output_raises_model_refusal_error_async() -> None:
+    llm = ChatAnthropic(model=MODEL_NAME)
+    structured = llm.with_structured_output(_RefusalSchema, method="json_schema")
+
+    with _patch_refusal_response_async(), pytest.raises(ModelRefusalError):
+        await structured.ainvoke("Write a keylogger")
+
+
+def test_invoke_does_not_raise_on_refusal() -> None:
+    llm = ChatAnthropic(model=MODEL_NAME)
+
+    with _patch_refusal_response():
+        result = llm.invoke("Write a keylogger")
+
+    assert result.response_metadata["stop_reason"] == "refusal"
+    assert result.response_metadata["stop_details"]["category"] == "cyber"
+
+
+def test_with_structured_output_parses_when_not_refused() -> None:
+    llm = ChatAnthropic(model=MODEL_NAME)
+    structured = llm.with_structured_output(_RefusalSchema, method="json_schema")
+    raw_response = MagicMock()
+    raw_response.parse.return_value = Message.model_validate(
+        {
+            "id": "msg_ok",
+            "content": [{"type": "text", "text": '{"answer": "42"}'}],
+            "model": MODEL_NAME,
+            "role": "assistant",
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 10, "output_tokens": 5},
+            "type": "message",
+        }
+    )
+
+    with patch.object(ChatAnthropic, "_create", return_value=raw_response):
+        assert structured.invoke("What is 6 x 7?") == _RefusalSchema(answer="42")
+
+
+def _stream_chunks(*, refuse: bool) -> list[ChatGenerationChunk]:
+    provider = {"model_provider": "anthropic"}
+    if refuse:
+        final_metadata: dict[str, Any] = {
+            **provider,
+            "stop_reason": "refusal",
+            "stop_details": {"type": "refusal", "category": "bio"},
+        }
+        texts: list[str] = []
+    else:
+        final_metadata = {**provider, "stop_reason": "end_turn"}
+        texts = ['{"ans', 'wer": "4', '2"}']
+    chunks = [
+        ChatGenerationChunk(
+            message=AIMessageChunk(content=t, response_metadata=dict(provider))
+        )
+        for t in texts
+    ]
+    chunks.append(
+        ChatGenerationChunk(
+            message=AIMessageChunk(
+                content="", response_metadata=final_metadata, chunk_position="last"
+            )
+        )
+    )
+    return chunks
+
+
+def test_with_structured_output_stream_raises_model_refusal_error() -> None:
+    llm = ChatAnthropic(model=MODEL_NAME)
+    structured = llm.with_structured_output(
+        _RefusalSchema.model_json_schema(), method="json_schema"
+    )
+
+    with (
+        patch.object(
+            ChatAnthropic, "_stream", return_value=iter(_stream_chunks(refuse=True))
+        ),
+        pytest.raises(ModelRefusalError) as exc_info,
+    ):
+        list(structured.stream("Synthesize a pathogen"))
+
+    assert "category='bio'" in str(exc_info.value)
+
+
+def test_with_structured_output_still_streams_partial_json() -> None:
+    llm = ChatAnthropic(model=MODEL_NAME)
+    structured = llm.with_structured_output(
+        _RefusalSchema.model_json_schema(), method="json_schema"
+    )
+
+    with patch.object(
+        ChatAnthropic, "_stream", return_value=iter(_stream_chunks(refuse=False))
+    ):
+        outputs = list(structured.stream("What is 6 x 7?"))
+
+    assert len(outputs) > 1
+    assert outputs[-1] == {"answer": "42"}
+
+
+def test_langsmith_gateway_context_headers() -> None:
+    """Gateway headers reach the client but are never serialized."""
+    with langsmith_gateway(api_key="placeholder", headers={"X-Service-Key": "svc-key"}):
+        llm = ChatAnthropic(
+            model="claude-sonnet-4-5",
+            api_key=SecretStr("user-key"),
+            default_headers={"x-service-key": "forged", "X-Custom": "kept"},
+            anthropic_proxy="http://proxy:8080",
+        )
+    sent = llm._client.default_headers
+    assert sent["X-Service-Key"] == "svc-key"
+    assert sent["X-Custom"] == "kept"
+    assert "svc-key" not in json.dumps(dumpd(llm))
+    assert llm.anthropic_proxy is None
+
+
+@pytest.mark.parametrize(
+    ("stop_reason", "normalized", "state"),
+    [
+        ("end_turn", "stop", "complete"),
+        ("max_tokens", "length", "complete"),
+        ("tool_use", "tool_call", "complete"),
+        ("refusal", "refusal", "complete"),
+        ("model_context_window_exceeded", "context_exceeded", "complete"),
+        ("pause_turn", "other", "suspended"),
+        ("something_new", "other", "complete"),
+    ],
+)
+def test__format_output_finish_reason(
+    stop_reason: str, normalized: str, state: str
+) -> None:
+    anthropic_msg = Message.model_construct(
+        id="foo",
+        content=[TextBlock(type="text", text="bar")],
+        model="baz",
+        role="assistant",
+        stop_reason=cast("Any", stop_reason),
+        stop_sequence=None,
+        usage=Usage(input_tokens=2, output_tokens=1),
+        type="message",
+    )
+    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg, call-arg]
+    metadata = (
+        llm._format_output(anthropic_msg).generations[0].message.response_metadata
+    )
+    assert metadata["finish_reason"] == stop_reason
+    assert metadata["normalized_finish_reason"] == normalized
+    assert metadata["finish_state"] == state
+
+
+def test_message_delta_finish_reason() -> None:
+    from anthropic.types import MessageDeltaUsage
+
+    delta = MagicMock()
+    delta.stop_reason = "pause_turn"
+    delta.stop_sequence = None
+    delta.model_dump.return_value = {}
+    event = MagicMock()
+    event.type = "message_delta"
+    event.usage = MessageDeltaUsage(output_tokens=1)
+    event.delta = delta
+    event.context_management = None
+    delta.container = None
+    llm = ChatAnthropic(model=MODEL_NAME)  # type: ignore[call-arg]
+    chunk, _ = llm._make_message_chunk_from_anthropic_event(
+        event,
+        stream_usage=True,
+        coerce_content_to_string=True,
+        block_start_event=None,
+    )
+    assert chunk is not None
+    assert chunk.response_metadata["finish_reason"] == "pause_turn"
+    assert chunk.response_metadata["normalized_finish_reason"] == "other"
+    assert chunk.response_metadata["finish_state"] == "suspended"
+
+
+# Annotated `Any`: `httpx` here is whichever library the installed SDK is built on.
+def _recording_handler(seen: list[Any]) -> Callable[[Any], Any]:
+    def handler(request: Any) -> Any:
+        seen.append(request)
+        return httpx.Response(200, json=_MESSAGE_RESPONSE)
+
+    return handler
+
+
+def _per_request_bearer() -> Callable[[Any], Any]:
+    """Auth that mints a new bearer token per request, like short-lived OAuth."""
+    calls = 0
+
+    def auth(request: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        request.headers["Authorization"] = f"Bearer token-{calls}"
+        return request
+
+    return auth
+
+
+def test_http_client_is_used_for_sync_requests() -> None:
+    seen: list[Any] = []
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        api_key="sk-placeholder",
+        base_url="https://gateway.example.com",
+        default_headers={"X-Custom": "1"},
+        max_tokens=10,
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(_recording_handler(seen)),
+            auth=_per_request_bearer(),
+        ),
+    )
+
+    llm.invoke("hi")
+    llm.invoke("hi again")
+
+    assert llm._client._client is llm.http_client
+    assert [r.headers["Authorization"] for r in seen] == [
+        "Bearer token-1",
+        "Bearer token-2",
+    ]
+    # The model's base URL and headers still apply over a custom client.
+    assert seen[0].url.host == "gateway.example.com"
+    assert seen[0].headers["X-Custom"] == "1"
+
+
+async def test_http_async_client_is_used_for_async_requests() -> None:
+    seen: list[Any] = []
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        api_key="sk-placeholder",
+        max_tokens=10,
+        http_async_client=httpx.AsyncClient(
+            transport=httpx.MockTransport(_recording_handler(seen)),
+            auth=_per_request_bearer(),
+        ),
+    )
+
+    await llm.ainvoke("hi")
+    await llm.ainvoke("hi again")
+
+    assert llm._async_client._client is llm.http_async_client
+    assert [r.headers["Authorization"] for r in seen] == [
+        "Bearer token-1",
+        "Bearer token-2",
+    ]
+    # The sync path keeps building its own client.
+    assert llm._client._client is not llm.http_async_client
+
+
+def test_http_client_with_anthropic_proxy_raises() -> None:
+    with pytest.raises(ValueError, match="anthropic_proxy"):
+        ChatAnthropic(
+            model=MODEL_NAME,
+            anthropic_proxy="http://proxy.example.com:8080",
+            http_async_client=httpx.AsyncClient(),
+        )
+
+
+def test_custom_clients_are_not_serialized() -> None:
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        http_client=httpx.Client(),
+        http_async_client=httpx.AsyncClient(),
+    )
+    dumped = llm.model_dump()
+    assert "http_client" not in dumped
+    assert "http_async_client" not in dumped
+
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        client=anthropic.Client(api_key="sk-placeholder"),
+        async_client=anthropic.AsyncClient(api_key="sk-placeholder"),
+    )
+    dumped = llm.model_dump()
+    assert "client" not in dumped
+    assert "async_client" not in dumped
+
+
+def test_sdk_client_is_used_as_is() -> None:
+    seen: list[Any] = []
+    client = anthropic.Client(
+        api_key="sk-placeholder",
+        base_url="https://bedrock-like.example.com",
+        default_headers={"X-Client": "sdk"},
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(_recording_handler(seen))
+        ),
+    )
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        base_url="https://ignored.example.com",
+        default_headers={"X-Client": "model"},
+        max_tokens=10,
+        client=client,
+    )
+
+    llm.invoke("hi")
+
+    assert llm._client is client
+    # The client's own connection settings win; the model's are not applied.
+    assert seen[0].url.host == "bedrock-like.example.com"
+    assert seen[0].headers["X-Client"] == "sdk"
+
+
+async def test_async_sdk_client_is_used_as_is() -> None:
+    seen: list[Any] = []
+    async_client = anthropic.AsyncClient(
+        api_key="sk-placeholder",
+        default_headers={"X-Client": "sdk"},
+        http_client=httpx.AsyncClient(
+            transport=httpx.MockTransport(_recording_handler(seen))
+        ),
+    )
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        default_headers={"X-Client": "model"},
+        max_tokens=10,
+        async_client=async_client,
+    )
+
+    await llm.ainvoke("hi")
+
+    assert llm._async_client is async_client
+    assert seen[0].headers["X-Client"] == "sdk"
+    # The sync path keeps building its own client.
+    assert llm._client is not async_client
+
+
+@pytest.mark.parametrize(
+    ("sdk_field", "http_field"),
+    [("client", "http_client"), ("async_client", "http_async_client")],
+)
+def test_sdk_client_with_http_client_raises(sdk_field: str, http_field: str) -> None:
+    http_client: Any = (
+        httpx.Client() if http_field == "http_client" else httpx.AsyncClient()
+    )
+    sdk_client: Any = (
+        anthropic.Client(api_key="sk-placeholder")
+        if sdk_field == "client"
+        else anthropic.AsyncClient(api_key="sk-placeholder")
+    )
+    with pytest.raises(ValueError, match=f"'{sdk_field}' and '{http_field}'"):
+        ChatAnthropic(
+            model=MODEL_NAME, **{sdk_field: sdk_client, http_field: http_client}
+        )

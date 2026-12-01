@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:3d5b2a02783273ecbec5207c8778f45ad9757581fb7e965bb17900cb6191f4a0",
+  "claims": [
+    {
+      "id": "claim_582624e6ba514810bdb789729d4765b2",
+      "statement": "LangChain's CI/CD infrastructure is built on three interconnected GitHub Actions workflows: check_diffs.yml (PR change detection and dynamic test matrix generation), integration_tests.yml (scheduled daily integration testing against live APIs), and _release.yml (PyPI publication with validation gates).",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/_release.yml",
+          "version": "repo-file-v1:sha256:723bb4c7ea80225b2d365c106e545194ff8147734d48981d7bf76262bb770bd2"
+        },
+        {
+          "resource": "repo://.github/workflows/check_diffs.yml",
+          "version": "repo-file-v1:sha256:bec4d7633b50dba8eff57290186ad869b7b55f1ee08ec102a3cd8a09754b88e7"
+        },
+        {
+          "resource": "repo://.github/workflows/integration_tests.yml",
+          "version": "repo-file-v1:sha256:aa38d1c78f1d188ca720438011e5d2e9856a9c484c581e7c46fbfdf3a381e29b"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.0",
+    "at": "2026-11-24T08:17:18.845Z"
+  }
+}

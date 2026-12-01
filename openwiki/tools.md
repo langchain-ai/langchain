@@ -3,10 +3,9 @@ type: "Reference"
 title: "Tools and Tool Binding"
 description: "LangChain's tool system enables agents and language models to execute structured actions through schema-aware components with automatic validation, error handling, and callback integration."
 tags: ["tool", "agent", "schema", "runnable", "execution"]
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-09-28T08:35:20.640Z
 sources:
+  - id: openwiki-source-c52037e7b642f7ac5a7642a8
+    resource: repo://libs/core/langchain_core/language_models/chat_models.py
   - id: openwiki-source-9861ba5cf0c42c142cf732f9
     resource: repo://libs/core/langchain_core/messages/tool.py
   - id: openwiki-source-4ff475d7b00540f962384251
@@ -19,7 +18,14 @@ sources:
     resource: repo://libs/core/langchain_core/tools/simple.py
   - id: openwiki-source-b816e651a5890bde13cf8013
     resource: repo://libs/core/langchain_core/tools/structured.py
-generated: { by: "openwiki/0.5.0", at: "2026-09-21T08:30:16.745Z" }
+  - id: openwiki-source-716439ad921db0ba7cb11ebf
+    resource: repo://libs/core/langchain_core/utils/function_calling.py
+  - id: openwiki-source-71e882e1ac9757ea8e959a7c
+    resource: repo://libs/langchain_v1/langchain/agents/factory.py
+generated: { by: "openwiki/0.5.0", at: "2026-11-16T08:30:18.041Z" }
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-11-16T08:30:18.041Z
 ---
 
 ## Overview
@@ -73,7 +79,7 @@ When `infer_schema=True` (default), the tool examines the function signature to 
 - Function docstring is parsed (if `parse_docstring=True`) following Google style to extract parameter descriptions
 - Descriptions are merged from: Annotated metadata → docstring Args section → none
 - Injected arguments (those annotated with `InjectedToolArg`, `InjectedToolCallId`, or `ToolRuntime`) are automatically excluded from the schema sent to models but re-injected at runtime
-- Reserved parameter names (`run_manager`, `callbacks`, `config`) are filtered from the user-facing schema
+- Reserved parameter names (`run_manager`, `callbacks`) are filtered from the user-facing schema; additionally, `config` is a reserved name that causes errors if used as a tool parameter because it shadows the injected RunnableConfig
 
 **Memoization:** The `tool_call_schema` property builds and caches a subset model class per tool instance, excluding injected arguments. The schema class's `model_json_schema()` method is patched to cache the generated dict, preventing expensive regeneration on every agent loop.
 
@@ -242,6 +248,81 @@ Models receive tool schemas in provider-specific formats (OpenAI function_callin
 
 The `tool_call_schema` property ensures models never see injected arguments or reserved parameter names, protecting tool implementation details.
 
+## Tool Binding to Language Models
+
+**bind_tools() Method:**
+
+The `bind_tools()` method on chat models configures a model instance to emit and respond to tool calls:
+
+```python
+from langchain_openai import ChatOpenAI
+from langchain_core.tools import tool
+
+@tool
+def search(query: str) -> str:
+    """Search for information."""
+    return f"Results for {query}"
+
+model = ChatOpenAI(model="gpt-4")
+bound_model = model.bind_tools([search])
+
+# Now the bound model returns AIMessage with tool_calls
+response = bound_model.invoke("Find information about Python")
+# response.tool_calls = [{"name": "search", "args": {"query": "..."}, "id": "..."}]
+```
+
+**Provider-Specific Implementation:**
+
+Different model providers format tools differently:
+- **OpenAI**: Converts tool_call_schema to function definitions with JSON schema parameters via `convert_to_openai_function()`
+- **Anthropic**: Formats tools for Anthropic's tool_use block specification
+- **Other providers**: May have custom tool rendering logic
+
+Each model's `bind_tools()` implementation:
+1. Accepts BaseTool instances or raw dicts/callables
+2. Converts tools to provider-specific schemas via provider utility functions
+3. Binds the formatted tools to model invocation, returning a new Runnable
+4. Sets `tool_choice` parameter to control whether the model must use a tool
+
+**Tool Choice Strategies:**
+
+The `tool_choice` parameter controls model behavior:
+- `None` (default): Model may or may not use tools
+- `"any"` or `"auto"`: Model may use any available tool
+- `"tool_name"`: Model must use the specified tool
+- Provider may support additional strategies (e.g., OpenAI's "required")
+
+## ToolNode: Agent Graph Tool Dispatcher
+
+**ToolNode in Agent Graphs:**
+
+ToolNode (from LangGraph) is a specialized graph node that executes tool calls extracted from model responses. It:
+
+1. Receives AIMessage with tool_calls from the model
+2. Extracts ToolCall dicts: `[{"name": "...", "args": {...}, "id": "..."}]`
+3. Looks up corresponding BaseTool instances by name
+4. Invokes each tool with `tool_call_id` to enable structured error handling
+5. Returns list of ToolMessage objects with matching tool_call_id for model feedback
+6. Handles errors per tool's `handle_tool_error` configuration
+
+**Integration with Agent State:**
+
+When integrated into the agent graph, ToolNode:
+- Reads tool calls from `AIMessage` in the state's messages
+- Resolves tool names against the agent's tool registry
+- Executes tools in parallel or sequentially based on configuration
+- Wraps results in ToolMessage with `tool_call_id` and `status`
+- Appends ToolMessages to state, which re-enter the model on the next iteration
+
+**Error Handling:**
+
+ToolNode respects each tool's error handling configuration:
+- `handle_tool_error=False`: Exceptions propagate (graph execution halts)
+- `handle_tool_error=True` or `string`: Error is returned as ToolMessage with status="error"
+- `handle_tool_error=callable`: Custom handler transforms exception to message
+
+This allows agents to gracefully recover from tool failures without breaking the execution loop.
+
 ## Advanced Patterns: Injected Arguments and ToolRuntime
 
 Tools can receive runtime values not controlled by the model via injected arguments.
@@ -270,10 +351,11 @@ def track_call(query: str, call_id: InjectedToolCallId) -> str:
     return f"Call {call_id}: {query}"
 ```
 
-**ToolRuntime:** A directly-injected argument type providing access to state, context, and store:
+**ToolRuntime:** A directly-injected argument type (from LangGraph) providing access to state, context, and store:
 
 ```python
-from langchain_core.tools import tool, ToolRuntime
+from langchain_core.tools import tool
+from langgraph.prebuilt.tool_node import ToolRuntime
 
 @tool
 def stateful_tool(query: str, runtime: ToolRuntime) -> str:
@@ -463,7 +545,7 @@ Tools expose run_manager in `_run()` signature to allow direct callback invocati
 
 **Reserved Parameter Names:**
 
-Parameters named `config`, `run_manager`, or `callbacks` are filtered from the tool schema because they conflict with LangChain's runtime injection. Use `ToolRuntime` annotation to access runtime state instead.
+Parameters named `run_manager` or `callbacks` are filtered from the tool schema by FILTERED_ARGS. The parameter name `config` is also reserved because when used as a tool argument, it shadows the injected `RunnableConfig`, causing a `TypeError: missing 1 required positional argument: 'config'`. Use `ToolRuntime` annotation to access runtime state, context, and store instead of these reserved parameter names.
 
 **Provider Extras:**
 
@@ -508,3 +590,5 @@ Set `verbose=True` to log tool execution. Combined with callback managers for co
 - **convert_runnable_to_tool():** Wrapping existing Runnables as tools with consistent invocation
 - **Injected arguments:** Share runtime context (state, store, call IDs) without model visibility
 - **Custom error handlers:** Transform Pydantic or tool errors into user-friendly messages for agents
+- **bind_tools():** Configure language models to call tools; use with agents or structured output patterns
+- **ToolNode:** Execute tool calls in agentic loops; handles ToolCall extraction, resolution, validation, and execution

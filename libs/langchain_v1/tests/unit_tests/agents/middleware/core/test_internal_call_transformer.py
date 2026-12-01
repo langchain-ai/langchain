@@ -24,7 +24,6 @@ from langchain.agents.middleware.internal_call_transformer import (
     InternalCallTransformer,
     internal_call_metadata,
 )
-from langchain.agents.middleware.summarization import SummarizationMiddleware
 from tests.unit_tests.agents.model import FakeToolCallingModel
 
 if TYPE_CHECKING:
@@ -103,7 +102,7 @@ def test_internal_call_transformer_not_registered_without_offending_middleware()
     assert not any(isinstance(t, InternalCallTransformer) for t in transformers)
 
     # Drain to close cleanly.
-    list(run.tool_calls)  # type: ignore[attr-defined]
+    list(run.tool_calls)
 
 
 def test_internal_call_transformer_registered_before_messages_transformer() -> None:
@@ -131,7 +130,7 @@ def test_internal_call_transformer_registered_before_messages_transformer() -> N
     )
 
     # Drain to close cleanly.
-    list(run.tool_calls)  # type: ignore[attr-defined]
+    list(run.tool_calls)
 
 
 def test_internal_call_transformer_deduped_across_middleware() -> None:
@@ -153,7 +152,7 @@ def test_internal_call_transformer_deduped_across_middleware() -> None:
     assert sum(isinstance(t, InternalCallTransformer) for t in transformers) == 1
 
     # Drain to close cleanly.
-    list(run.tool_calls)  # type: ignore[attr-defined]
+    list(run.tool_calls)
 
 
 def test_internal_call_transformer_deduped_alongside_builtins() -> None:
@@ -176,7 +175,7 @@ def test_internal_call_transformer_deduped_alongside_builtins() -> None:
     assert sum(isinstance(t, InternalCallTransformer) for t in transformers) == 1
 
     # Drain to close cleanly.
-    list(run.tool_calls)  # type: ignore[attr-defined]
+    list(run.tool_calls)
 
 
 def test_internal_call_transformer_dedup_accepts_unhashable_factories() -> None:
@@ -199,7 +198,7 @@ def test_internal_call_transformer_dedup_accepts_unhashable_factories() -> None:
     )
 
     run = agent.stream_events({"messages": [HumanMessage("hi")]}, version="v3")
-    list(run.tool_calls)  # type: ignore[attr-defined]
+    list(run.tool_calls)
 
 
 def test_internal_model_calls_excluded_from_messages_projection_sync() -> None:
@@ -333,9 +332,10 @@ async def test_caller_supplied_metadata_cannot_forge_internal_marker() -> None:
     real answer disappear from `run.messages`.
     """
     main_model = GenericFakeChatModel(messages=iter([AIMessage(content="final answer")]))
-    summarizer_model = GenericFakeChatModel(messages=iter([AIMessage(content="summary")]))
-    middleware = SummarizationMiddleware(model=summarizer_model, trigger=("messages", 1))
-    agent = create_agent(model=main_model, tools=[], middleware=[middleware])
+    internal_model = GenericFakeChatModel(messages=iter([AIMessage(content="internal check")]))
+    agent = create_agent(
+        model=main_model, tools=[], middleware=[_InternalCallMiddleware(internal_model)]
+    )
 
     forged_metadata = {INTERNAL_CALL_METADATA_KEY: True}
     assert forged_metadata != internal_call_metadata(), (
@@ -343,7 +343,7 @@ async def test_caller_supplied_metadata_cannot_forge_internal_marker() -> None:
     )
 
     run = await agent.astream_events(
-        {"messages": [HumanMessage("hi"), HumanMessage("there"), HumanMessage("again")]},
+        {"messages": [HumanMessage("hi")]},
         config={"metadata": forged_metadata},
         version="v3",
     )
