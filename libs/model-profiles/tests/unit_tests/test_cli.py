@@ -11,6 +11,7 @@ from langchain_core.language_models.model_profile import ModelProfile
 
 from langchain_model_profiles.cli import (
     _model_data_to_profile,
+    _normalize_cache,
     _warn_undeclared_profile_keys,
     refresh,
 )
@@ -589,3 +590,104 @@ def test_refresh_preserves_output_on_v2_failure(
     ):
         refresh("anthropic", tmp_path)
     assert output.read_text() == "original"
+
+
+@pytest.mark.parametrize(
+    ("cache", "expected", "warns"),
+    [
+        (None, None, False),
+        (False, False, False),
+        (True, None, True),
+        ("unsupported", None, True),
+        ({}, None, False),
+        (
+            {"implicit": False, "explicit": True},
+            {"implicit": False, "explicit": True},
+            False,
+        ),
+        ({"implicit": []}, None, True),
+        ({"future_mechanism": True}, None, True),
+        (
+            {"implicit": {"ttl": ["5m", "1h", "30s", "10ms", "1d"], "min_tokens": 0}},
+            {"implicit": {"ttl": ["5m", "1h", "30s", "10ms", "1d"], "min_tokens": 0}},
+            False,
+        ),
+        (
+            {"explicit": {"targets": ["tool_results"], "max_breakpoints": 4}},
+            {"explicit": {"targets": ["tool_results"], "max_breakpoints": 4}},
+            False,
+        ),
+        (
+            {
+                "explicit": {
+                    "ttl": ["5m", "forever"],
+                    "targets": [1],
+                    "min_tokens": True,
+                    "max_breakpoints": 0,
+                }
+            },
+            {"explicit": {}},
+            True,
+        ),
+        (
+            {
+                "implicit": {
+                    "ttl": "5m",
+                    "min_tokens": -1,
+                    "targets": ["tools"],
+                    "future": True,
+                }
+            },
+            {"implicit": {}},
+            True,
+        ),
+    ],
+)
+def test_normalize_cache(cache: object, expected: object, *, warns: bool) -> None:
+    """Malformed metadata cannot produce a schema-incompatible cache policy."""
+    from pydantic import TypeAdapter
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        normalized = _normalize_cache(cache, model_id="test-model")
+    assert normalized == expected
+    assert bool(caught) is warns
+    if caught:
+        assert "test-model" in str(caught[0].message)
+    if normalized is not None:
+        assert TypeAdapter(ModelProfile).validate_python({"cache": normalized}) == {
+            "cache": expected
+        }
+
+
+def test_refresh_normalizes_cache_after_overrides(
+    tmp_path: Path, mock_models_dev_response: dict[str, Any]
+) -> None:
+    """Malformed local overrides are sanitized before the module is written."""
+    (tmp_path / "profile_augmentations.toml").write_text("""
+[overrides."claude-3-opus".cache.explicit]
+ttl = ["forever"]
+min_tokens = true
+targets = ["tool_results"]
+""")
+    response = Mock()
+    response.json.return_value = mock_models_dev_response
+    with (
+        patch("langchain_model_profiles.cli.httpx.get", return_value=response),
+        patch("builtins.input", return_value="y"),
+        pytest.warns(
+            UserWarning,
+            match=r"claude-3-opus: cache.explicit.ttl, cache.explicit.min_tokens",
+        ),
+    ):
+        refresh("anthropic", tmp_path)
+    spec = importlib.util.spec_from_file_location(
+        "normalized_cache", tmp_path / "_profiles.py"
+    )
+    assert spec
+    assert spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module._PROFILES["claude-3-opus"]["cache"] == {
+        "explicit": {"targets": ["tool_results"]}
+    }
