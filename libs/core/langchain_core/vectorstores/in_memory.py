@@ -45,7 +45,7 @@ class InMemoryVectorStore(VectorStore):
 
     Key init args — indexing params:
 
-        * embedding_function: Embeddings
+        * embedding: Embeddings
             Embedding function to use.
 
     Instantiate:
@@ -53,7 +53,7 @@ class InMemoryVectorStore(VectorStore):
         from langchain_core.vectorstores import InMemoryVectorStore
         from langchain_openai import OpenAIEmbeddings
 
-        vector_store = InMemoryVectorStore(OpenAIEmbeddings())
+        vector_store = InMemoryVectorStore(embedding=OpenAIEmbeddings())
         ```
 
     Add Documents:
