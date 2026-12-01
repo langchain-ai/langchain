@@ -6,6 +6,11 @@ from copy import deepcopy
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import unquote
 
+from jsonpointer import (  # type: ignore[import-untyped]
+    JsonPointerException,
+    resolve_pointer,
+)
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -27,33 +32,17 @@ def _retrieve_ref(path: str, schema: dict[str, Any]) -> list[Any] | dict[Any, An
         ValueError: If the path does not start with `'#'`.
         KeyError: If the reference path is not found in the schema.
     """
-    components = unquote(path).split("/")
-    if components[0] != "#":
+    if not path.startswith("#"):
         msg = (
             "ref paths are expected to be URI fragments, meaning they should start "
             "with #."
         )
         raise ValueError(msg)
-    out: list[Any] | dict[Any, Any] = schema
-    for token in components[1:]:
-        component = token.replace("~1", "/").replace("~0", "~")
-        if component in out:
-            if isinstance(out, list):
-                msg = f"Reference '{path}' not found."
-                raise KeyError(msg)
-            out = out[component]
-        elif component.isdigit():
-            index = int(component)
-            if (isinstance(out, list) and 0 <= index < len(out)) or (
-                isinstance(out, dict) and index in out
-            ):
-                out = out[index]
-            else:
-                msg = f"Reference '{path}' not found."
-                raise KeyError(msg)
-        else:
-            msg = f"Reference '{path}' not found."
-            raise KeyError(msg)
+    try:
+        out: list[Any] | dict[Any, Any] = resolve_pointer(schema, unquote(path[1:]))
+    except JsonPointerException as e:
+        msg = f"Reference '{path}' not found."
+        raise KeyError(msg) from e
     return deepcopy(out)
 
 
