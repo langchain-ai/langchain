@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import unquote
 
 from jsonpointer import (  # type: ignore[import-untyped]
+    JsonPointer,
     JsonPointerException,
-    resolve_pointer,
 )
 
 if TYPE_CHECKING:
@@ -39,10 +39,29 @@ def _retrieve_ref(path: str, schema: dict[str, Any]) -> list[Any] | dict[Any, An
         )
         raise ValueError(msg)
     try:
-        out: list[Any] | dict[Any, Any] = resolve_pointer(schema, unquote(path[1:]))
+        components = JsonPointer(unquote(path[1:])).parts
     except JsonPointerException as e:
         msg = f"Reference '{path}' not found."
         raise KeyError(msg) from e
+    out: list[Any] | dict[Any, Any] = schema
+    for component in components:
+        if component in out:
+            if isinstance(out, list):
+                msg = f"Reference '{path}' not found."
+                raise KeyError(msg)
+            out = out[component]
+        elif component.isdigit():
+            index = int(component)
+            if (isinstance(out, list) and 0 <= index < len(out)) or (
+                isinstance(out, dict) and index in out
+            ):
+                out = out[index]
+            else:
+                msg = f"Reference '{path}' not found."
+                raise KeyError(msg)
+        else:
+            msg = f"Reference '{path}' not found."
+            raise KeyError(msg)
     return deepcopy(out)
 
 

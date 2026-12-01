@@ -166,6 +166,20 @@ def test_dereference_refs_escaped_ref(key: str, ref: str) -> None:
     assert actual["properties"]["first_name"] == {"type": "string"}
 
 
+def test_dereference_refs_end_of_list_ref() -> None:
+    schema = {
+        "type": "object",
+        "properties": {
+            "data": {"anyOf": [{"type": "string"}]},
+            "invalid": {"$ref": "#/properties/data/anyOf/-"},
+        },
+    }
+    with pytest.raises(
+        KeyError, match="Reference '#/properties/data/anyOf/-' not found"
+    ):
+        dereference_refs(schema)
+
+
 def test_dereference_refs_remote_ref() -> None:
     schema = {
         "type": "object",
@@ -175,6 +189,38 @@ def test_dereference_refs_remote_ref() -> None:
     }
     with pytest.raises(ValueError, match="ref paths are expected to be URI fragments"):
         dereference_refs(schema)
+
+
+def test_dereference_refs_integer_ref() -> None:
+    schema = {
+        "type": "object",
+        "properties": {
+            "error_400": {"$ref": "#/$defs/400"},
+        },
+        "$defs": {
+            400: {
+                "type": "object",
+                "properties": {"description": "Bad Request"},
+            },
+        },
+    }
+    expected = {
+        "type": "object",
+        "properties": {
+            "error_400": {
+                "type": "object",
+                "properties": {"description": "Bad Request"},
+            },
+        },
+        "$defs": {
+            400: {
+                "type": "object",
+                "properties": {"description": "Bad Request"},
+            },
+        },
+    }
+    actual = dereference_refs(schema)
+    assert actual == expected
 
 
 def test_dereference_refs_string_ref() -> None:
@@ -405,6 +451,39 @@ def test_dereference_refs_list_index() -> None:
         KeyError, match="Reference '#/properties/data/anyOf/-1' not found"
     ):
         dereference_refs(schema_negative)
+
+    # Test that existing dictionary-based numeric key functionality still works
+    schema_dict_key = {
+        "type": "object",
+        "properties": {
+            "error_400": {"$ref": "#/$defs/400"},
+        },
+        "$defs": {
+            400: {
+                "type": "object",
+                "properties": {"description": "Bad Request"},
+            },
+        },
+    }
+
+    expected_dict_key = {
+        "type": "object",
+        "properties": {
+            "error_400": {
+                "type": "object",
+                "properties": {"description": "Bad Request"},
+            },
+        },
+        "$defs": {
+            400: {
+                "type": "object",
+                "properties": {"description": "Bad Request"},
+            },
+        },
+    }
+
+    actual_dict_key = dereference_refs(schema_dict_key)
+    assert actual_dict_key == expected_dict_key
 
 
 def test_dereference_refs_list_index_items_ref_mcp_like() -> None:
