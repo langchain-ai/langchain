@@ -109,8 +109,11 @@ def _rm_titles(kv: dict[str, Any], prev_key: str = "") -> dict[str, Any]:
                 # Otherwise, remove this "title" key
                 continue
         elif isinstance(v, dict):
-            # Recurse into nested dictionaries
-            new_kv[k] = _rm_titles(v, k)
+            if k in {"default", "const", "examples", "enum"} and prev_key != "properties":
+                new_kv[k] = v
+            else:
+                # Recurse into nested dictionaries
+                new_kv[k] = _rm_titles(v, k)
         else:
             # Leave non-dict values untouched
             new_kv[k] = v
