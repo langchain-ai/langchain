@@ -1,11 +1,20 @@
+# Opens and refreshes per-package release PRs, and publishes merged ones.
+#
+# On a push to master, two jobs start at once:
+# - `dispatch-release` dispatches the Package Release workflow when the push is
+#   a merged release PR.
+# - `release-please` refreshes the open release PRs. Release commits skip it:
+#   their PR stays `auto:release-pending` until the publish tags it, so it
+#   could only defer.
+#
+# `_release.yml` dispatches this workflow after it tags a release. That run is
+# maintenance only and never dispatches a publish. It picks up any push that
+# deferred while the publish was in flight. See .github/RELEASING.md.
+
 name: "⚠️ (Automated) Release Please"
 
 on:
   push:
-    branches: [master]
-  workflow_run:
-    workflows: ["🚀 Package Release"]
-    types: [completed]
     branches: [master]
   workflow_dispatch:
 
@@ -14,7 +23,7 @@ permissions:
 
 jobs:
   dispatch-release:
-    if: github.repository == 'langchain-ai/langchain'
+    if: github.repository == 'langchain-ai/langchain' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -24,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event_name == 'push' && github.sha || 'master' }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
@@ -33,10 +42,17 @@ jobs:
           script: |
             await require('./.github/scripts/release-please.js').dispatchRelease({github, context, core});
 
+  # Starts with the push instead of waiting on `dispatch-release`. The guard
+  # runs inside the concurrency group, so its answer can't go stale while the
+  # job waits, and it defers while a merged release awaits its tag: until the
+  # tag exists, release-please would treat that package as never released.
   release-please:
-    needs: dispatch-release
+    if: >-
+      github.repository == 'langchain-ai/langchain' &&
+      (github.event_name == 'workflow_dispatch' ||
+      !startsWith(github.event.head_commit.message, 'release('))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     concurrency:
       group: release-please
       cancel-in-progress: false
@@ -47,6 +63,8 @@ jobs:
     outputs:
       prs: ${{ steps.release.outputs.prs }}
     steps:
+      # Full history without file contents: run.mjs walks commits and tags
+      # with `git log` and `git for-each-ref`, which need no blobs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: master
@@ -59,14 +77,17 @@ jobs:
         with:
           script: |
             await require('./.github/scripts/release-please.js').guardPending({github, context, core});
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-        if: steps.pending.outputs.skip == 'false'
-        with:
-          package_json_file: .github/release-please/package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         if: steps.pending.outputs.skip == 'false'
         with:
           node-version: "24"
+      # Installs the exact pnpm in `packageManager` with npm, which is faster
+      # than pnpm/action-setup bootstrapping its bundled pnpm first.
+      - name: Install pinned pnpm
+        if: steps.pending.outputs.skip == 'false'
+        run: |
+          PNPM_SPEC=$(node -p "require('./.github/release-please/package.json').packageManager")
+          npm install --global --ignore-scripts --no-audit --no-fund "$PNPM_SPEC"
       - name: Install pinned, patched release-please
         if: steps.pending.outputs.skip == 'false'
         run: pnpm install --dir .github/release-please --frozen-lockfile --ignore-scripts
@@ -91,7 +112,11 @@ jobs:
 
   update-lockfiles:
     needs: release-please
-    if: needs.release-please.outputs.prs != '' && needs.release-please.outputs.prs != '[]'
+    if: >-
+      !cancelled() &&
+      needs.release-please.result == 'success' &&
+      needs.release-please.outputs.prs != '' &&
+      needs.release-please.outputs.prs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
@@ -130,7 +155,7 @@ jobs:
           esac
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          for attempt in 1 2 3; do
+          for _ in 1 2 3; do
             while IFS= read -r lockfile; do
               uv lock --directory "$(dirname "$lockfile")" --python 3.12
             done < <(git ls-files '**/uv.lock')

@@ -1,8 +1,12 @@
-// Commit history for release-please from a local clone. run.mjs installs
-// `gitMergeCommits` in place of release-please's GraphQL commit iterator.
+// Commit history and release tags for release-please from a local clone.
+// run.mjs installs `gitMergeCommits` and `gitTagReleases` in place of
+// release-please's GraphQL commit and release iterators.
 // Kept free of release-please imports so it can be tested on its own.
 
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 const RECORD = '\x1e';
 const MESSAGE_END = '\x1f';
@@ -121,4 +125,33 @@ export async function* gitMergeCommits(ref, { targetBranch, overrideBodies = new
   }
   const code = await exited;
   if (code !== 0) throw new Error(`git log exited with code ${code}`);
+}
+
+/**
+ * Yield the clone's tags, newest first, in the shape release-please's GraphQL
+ * release iterator returns.
+ *
+ * release-please reads only each release's tag name and commit when it builds
+ * release PRs, and when a release is missing it already falls back to the
+ * repository's tags. Reading tags locally gives the same answer without paging
+ * through every GitHub release.
+ *
+ * - `sha` is the tagged commit; an annotated tag is peeled to its commit, as
+ *   the GraphQL `tagCommit` field is.
+ * - `key(tagName)` collapses tags release-please reads as the same release.
+ *   Only the newest is yielded, so an older tag never replaces it.
+ */
+export async function* gitTagReleases({ key = name => name, cwd } = {}) {
+  const format = '%(refname:strip=2)%09%(objectname)%09%(*objectname)';
+  const { stdout } = await execFileAsync('git', ['for-each-ref', '--sort=-creatordate', `--format=${format}`, 'refs/tags'],
+    { cwd, timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
+  const seen = new Set();
+  for (const line of stdout.split('\n')) {
+    if (!line) continue;
+    const [name, object, peeled] = line.split('\t');
+    const id = key(name);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    yield { name, tagName: name, sha: peeled || object, notes: '', draft: false };
+  }
 }

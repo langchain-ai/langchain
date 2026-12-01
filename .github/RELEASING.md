@@ -1,6 +1,6 @@
 # Package releases
 
-Packages in `release-please-config.json` are independently versioned. When changes land on `master`, release-please opens or refreshes one **draft** release PR per package with a version bump and `CHANGELOG.md`. The setup is ported from Deep Agents, including its pinned release-please runner, local Git history reader, and fixes for `==` tags and single-file exclusions.
+Packages in `release-please-config.json` are independently versioned. When changes land on `master`, release-please opens or refreshes one **draft** release PR per package with a version bump and `CHANGELOG.md`. The setup is ported from Deep Agents, including its pinned release-please runner, local Git history and tag readers, and fixes for `==` tags, single-file exclusions, and sequential PR lookups.
 
 ## Normal releases
 
@@ -21,7 +21,9 @@ The automatic path dispatches `_release.yml` directly, rather than calling it as
 
 `release-sha` pins every artifact and test checkout and the final GitHub tag to the release PR's merge commit. Label finalization reads the current automation on `master`. The workflow validates that this exact SHA is reachable from `master`, unless the existing non-master release override is explicitly enabled. A newer commit landing during dispatch does not change the package being published.
 
-The `auto:release-pending` label stays on a merged release PR until publishing and GitHub tagging succeed. Only then does the publisher replace it with `auto:release-tagged`. Release PR maintenance defers while any merged pending release exists, avoiding version downgrades while tags are missing. Completion of a Package Release workflow retries maintenance automatically; ordinary pushes and manual dispatch also retry it. Failed API reads fail closed.
+The `auto:release-pending` label stays on a merged release PR until publishing and GitHub tagging succeed. Only then does the publisher replace it with `auto:release-tagged`. Release PR maintenance defers while any merged pending release exists, avoiding version downgrades while tags are missing. The check reads each candidate PR's labels directly and also looks up the PRs of release commits merged in the last hour, so a just-merged release isn't missed. Deferred runs finish green instead of waiting for the publish: after tagging, the publisher dispatches Release Please once, and that run picks up every deferred push. Release commits skip maintenance for the same reason. Failed API reads fail closed.
+
+A push to `master` starts release detection and PR maintenance in parallel, so maintenance does not wait on a second runner. The runner reads commit history and previous releases from the job's blobless clone and its tags instead of paging GitHub's API, and runs release-please's merged, open, and snoozed PR lookups concurrently with building the candidate PRs.
 
 ## One-time repository setup
 
@@ -46,13 +48,13 @@ Dispatch publishes real artifacts; this is not a dry run. For releases outside `
 
 If publishing fails before PyPI publication, fix the cause and redispatch the publisher with the same version and the intended source SHA. If that version is already on PyPI, do not rebuild or republish different code under it: ship a new version. If PyPI publication and tagging succeeded but label finalization failed, rerun only the label job, or manually replace the pending label after verifying the tag and release. Do not rerun the full publisher merely to fix labels.
 
-If release PR updates stay deferred, inspect merged PRs labeled `auto:release-pending` and their Package Release runs. Recover the publish first; do not remove pending labels while a publish is still running or failed before tagging. Then manually dispatch Release Please to refresh remaining draft PRs.
+If release PR updates stay deferred, inspect merged PRs labeled `auto:release-pending` and their Package Release runs. A failed publish is not retried automatically, so every later push keeps deferring until it is recovered. Recover the publish first; do not remove pending labels while a publish is still running or failed before tagging. Then refresh the remaining draft PRs with `gh workflow run release-please.yml --repo langchain-ai/langchain --ref master`. Use the same command if a publish succeeded but its refresh dispatch failed. Dispatching from any other ref fails.
 
 ## Adding packages and maintaining the runner
 
 Add each package to both configuration and manifest, with its PyPI component name, Python version files, and exclusions for tests and lockfiles. For an already-published package, seed the manifest from its latest stable published `==` tag; for a never-published package, use `0.0.0` as the baseline. Add the component to PR title lint's accepted scopes and keep the publisher dropdown synchronized.
 
-The isolated runner pins `release-please` in `release-please/package.json` and its pnpm lockfile. When upgrading, reapply the exact-file exclusion and `==` tag patches, retain the minimatch security override, run the focused tests, and audit the dependency tree. The custom Python updater and patch-version strategy require this runner, not the stock action or CLI.
+The isolated runner pins `release-please` in `release-please/package.json` and its pnpm lockfile. When upgrading, reapply the exact-file exclusion, `==` tag, and concurrent PR lookup patches (`run.mjs` checks each one before calling GitHub), retain the minimatch security override, run the focused tests, and audit the dependency tree. The custom Python updater and patch-version strategy require this runner, not the stock action or CLI.
 
 From the repository root:
 

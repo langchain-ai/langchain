@@ -30,25 +30,43 @@ function releaseTarget(pr, managed) {
   return { path, component, version: match[2], changelog: `${path}/${config['changelog-path'] || 'CHANGELOG.md'}`, number: pr.number };
 }
 
-async function pendingReleases(github, repo) {
+function recentReleaseCommits() {
+  return git('log', '--since=1 hour ago', '--format=%H %s', 'HEAD')
+    .split('\n')
+    .filter(line => / release\(/.test(line))
+    .map(line => line.split(' ', 1)[0]);
+}
+
+async function pendingReleases(github, repo, { includeShas = [] } = {}) {
   const issues = await github.paginate(github.rest.issues.listForRepo, {
     ...repo, state: 'closed', labels: PENDING, per_page: 100,
   });
+  const numbers = new Set(issues.filter(issue => issue.pull_request).map(issue => issue.number));
+  for (const sha of includeShas) {
+    const prs = await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit, {
+      ...repo, commit_sha: sha, per_page: 100,
+    });
+    for (const pr of prs) if (pr.merged_at) numbers.add(pr.number);
+  }
   const pending = [];
-  for (const issue of issues) {
-    if (!issue.pull_request) continue;
-    const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: issue.number });
-    if (pr.merged_at) pending.push(pr);
+  for (const number of numbers) {
+    const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
+    if (pr.merged_at && pr.labels.some(label => label.name === PENDING)) pending.push(pr);
   }
   return pending;
+}
+
+function assertNotEmpty(sha) {
+  const changed = git('diff-tree', '--root', '--no-commit-id', '--name-only', '-r', '--diff-merges=first-parent', sha)
+    .split('\n').filter(Boolean);
+  if (!changed.length) throw new Error('Empty commits cannot be scoped safely by release-please.');
+  return changed;
 }
 
 async function dispatchRelease({ github, context, core }) {
   core.setOutput('dispatched', 'false');
   if (context.eventName !== 'push') return;
-  const changed = git('diff-tree', '--root', '--no-commit-id', '--name-only', '-r', '--diff-merges=first-parent', context.sha)
-    .split('\n').filter(Boolean);
-  if (!changed.length) throw new Error('Empty commits cannot be scoped safely by release-please.');
+  const changed = assertNotEmpty(context.sha);
   const prs = await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit, {
     ...context.repo, commit_sha: context.sha, per_page: 100,
   });
@@ -80,13 +98,17 @@ async function dispatchRelease({ github, context, core }) {
 }
 
 async function guardPending({ github, context, core }) {
-  const pending = await pendingReleases(github, context.repo);
+  if (context.eventName === 'workflow_dispatch' && context.ref !== 'refs/heads/master') {
+    throw new Error(`Release Please may only be dispatched on master, not ${context.ref}.`);
+  }
+  if (context.eventName === 'push') assertNotEmpty(context.sha);
+  const pending = await pendingReleases(github, context.repo, { includeShas: recentReleaseCommits() });
   core.setOutput('skip', pending.length ? 'true' : 'false');
   if (pending.length) {
     const names = pending.map(pr => `#${pr.number} ${pr.title}`).join('; ');
-    core.warning(`Release PR updates deferred until pending publishes finish: ${names}`);
+    core.notice(`Release PR updates deferred until pending publishes finish: ${names}`);
     await core.summary.addHeading('Release PR updates deferred')
-      .addRaw(`Merged release PRs still awaiting a tag: ${names}. A completed package-release workflow retries maintenance automatically. Recover failed publishes before clearing pending labels.\n`)
+      .addRaw(`Merged release PRs still awaiting a tag: ${names}. After tagging, each publish dispatches Release Please again, and that run includes this push. If a publish failed, recover it before clearing pending labels.\n`)
       .write();
   }
 }
@@ -106,4 +128,20 @@ async function finalizeRelease({ github, context }) {
   }
 }
 
-module.exports = { dispatchRelease, finalizeRelease, guardPending, pendingReleases, releaseTarget };
+async function refreshReleasePrs({ github, context, core, attempts = 3, delayMs = 10_000 }) {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      await github.rest.actions.createWorkflowDispatch({
+        ...context.repo, workflow_id: 'release-please.yml', ref: 'master',
+      });
+      core.notice('Dispatched Release Please to refresh the open release PRs.');
+      return;
+    } catch (error) {
+      core.warning(`Dispatching Release Please failed (attempt ${attempt} of ${attempts}): ${error.message}`);
+      if (attempt < attempts) await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
+  }
+  throw new Error('The package published and was tagged, but the release PR refresh could not be dispatched. Recover with: gh workflow run release-please.yml --repo langchain-ai/langchain --ref master');
+}
+
+module.exports = { dispatchRelease, finalizeRelease, guardPending, pendingReleases, refreshReleasePrs, releaseTarget };

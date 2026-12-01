@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { Manifest, setLogger } from 'release-please';
 
-import { assertPatched, writePullRequestOutputs } from './run.mjs';
+import { assertPatched, tagReleaseKey, writePullRequestOutputs } from './run.mjs';
 import { LangChainVersioningStrategy } from './strategies.mjs';
 
 const require = createRequire(import.meta.url);
@@ -55,8 +55,15 @@ async function manifestFor(commits) {
   return manifest;
 }
 
-test('vendor patch handles exact files and double-equals tags', () => {
-  assertPatched();
+test('vendor patch handles exact files, double-equals tags, and concurrent PR lookups', async () => {
+  await assertPatched();
+});
+
+test('local tag releases collapse pre-releases onto their component and version', () => {
+  assert.equal(tagReleaseKey('langchain-core==1.0.0a1'), tagReleaseKey('langchain-core==1.0.0'));
+  assert.notEqual(tagReleaseKey('langchain-core==1.0.0'), tagReleaseKey('langchain-openai==1.0.0'));
+  assert.notEqual(tagReleaseKey('langchain-core==1.0.0'), tagReleaseKey('langchain-core==1.0.1'));
+  assert.equal(tagReleaseKey('not a release tag'), 'not a release tag');
 });
 
 test('features bump patch after 1.0 without suppressing breaking changes or Release-As', () => {

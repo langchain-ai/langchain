@@ -4,7 +4,7 @@ const { execFileSync } = require('node:child_process');
 const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
-const { dispatchRelease, finalizeRelease, guardPending, releaseTarget } = require('./release-please.js');
+const { dispatchRelease, finalizeRelease, guardPending, refreshReleasePrs, releaseTarget } = require('./release-please.js');
 
 const managed = { 'libs/core': { component: 'langchain-core' } };
 const release = {
@@ -24,13 +24,13 @@ const summary = {
 };
 function coreMock() {
   const outputs = {};
-  return { outputs, setOutput(key, value) { outputs[key] = value; }, summary, warning() {} };
+  return { outputs, setOutput(key, value) { outputs[key] = value; }, summary, notice() {}, warning() {} };
 }
 function githubMock(prs = []) {
   const calls = [];
   const github = {
     calls,
-    async paginate(method) { return method(); },
+    async paginate(method, args) { return method(args); },
     rest: {
       repos: { async listPullRequestsAssociatedWithCommit() { return prs; } },
       pulls: { async get({ pull_number }) { return { data: prs.find(pr => pr.number === pull_number) }; } },
@@ -52,11 +52,14 @@ function git(...args) {
   return execFileSync('git', args, { cwd: directory, encoding: 'utf8', timeout: 10_000 }).trim();
 }
 function commitFixture(message, ...parents) {
+  return commitFixtureAt(1700000000, message, ...parents);
+}
+function commitFixtureAt(timestamp, message, ...parents) {
   const content = [
     `tree ${git('write-tree')}`,
     ...parents.map(parent => `parent ${parent}`),
-    'author Release Fixture <fixture@example.com> 1700000000 +0000',
-    'committer Release Fixture <fixture@example.com> 1700000000 +0000',
+    `author Release Fixture <fixture@example.com> ${timestamp} +0000`,
+    `committer Release Fixture <fixture@example.com> ${timestamp} +0000`,
     '', message, '',
   ].join('\n');
   const commit = execFileSync('git', ['hash-object', '-t', 'commit', '-w', '--stdin'], {
@@ -114,9 +117,9 @@ test('manual version commits and unrelated associated PRs do not dispatch', asyn
   }
 });
 
-test('workflow completion refreshes PRs without dispatching another release', async () => {
+test('dispatched refreshes never dispatch another release', async () => {
   const github = githubMock([release]);
-  await dispatchRelease({ github, context: { repo, eventName: 'workflow_run' }, core: coreMock() });
+  await dispatchRelease({ github, context: { repo, eventName: 'workflow_dispatch' }, core: coreMock() });
   assert.equal(github.calls.length, 0);
 });
 
@@ -168,6 +171,39 @@ test('pending publish defers maintenance; unmerged closed PRs do not', async () 
   assert.equal(core.outputs.skip, undefined);
 });
 
+test('pending checks read current labels and include just-merged release commits', async () => {
+  const unlabeled = { ...release, labels: [] };
+  const stale = githubMock([unlabeled]);
+  const core = coreMock();
+  await guardPending({ github: stale, context: { repo }, core });
+  assert.equal(core.outputs.skip, 'false');
+
+  const head = git('rev-parse', 'HEAD');
+  const recent = commitFixtureAt(Math.floor(Date.now() / 1000), release.title, head);
+  const github = githubMock([{ ...release, merge_commit_sha: recent }]);
+  const searched = [];
+  github.rest.issues.listForRepo = async () => [];
+  github.rest.repos.listPullRequestsAssociatedWithCommit = async ({ commit_sha }) => {
+    searched.push(commit_sha);
+    return [{ ...release, merge_commit_sha: recent }];
+  };
+  const deferred = coreMock();
+  await guardPending({ github, context: { repo }, core: deferred });
+  assert.deepEqual(searched, [recent]);
+  assert.equal(deferred.outputs.skip, 'true');
+  git('update-ref', 'HEAD', head);
+});
+
+test('maintenance refuses non-master dispatches and empty pushes before reading GitHub', async () => {
+  const github = githubMock([release]);
+  github.paginate = async () => { throw new Error('GitHub should not be read'); };
+  await assert.rejects(guardPending({ github, context: { repo, eventName: 'workflow_dispatch', ref: 'refs/heads/feature' }, core: coreMock() }), /only be dispatched on master/);
+  const head = git('rev-parse', 'HEAD');
+  const empty = commitFixture('fix(core): empty', head);
+  await assert.rejects(guardPending({ github, context: { repo, sha: empty, eventName: 'push', ref: 'refs/heads/master' }, core: coreMock() }), /Empty commits/);
+  git('update-ref', 'HEAD', head);
+});
+
 test('successful publication finalizes only the matching package/version', async () => {
   const oldName = process.env.PACKAGE_NAME;
   const oldVersion = process.env.RELEASE_VERSION;
@@ -187,4 +223,20 @@ test('successful publication finalizes only the matching package/version', async
     if (oldVersion === undefined) delete process.env.RELEASE_VERSION;
     else process.env.RELEASE_VERSION = oldVersion;
   }
+});
+
+test('post-publish refresh dispatches maintenance on master and retries transient failures', async () => {
+  const github = githubMock();
+  let failures = 1;
+  const dispatch = github.rest.actions.createWorkflowDispatch;
+  github.rest.actions.createWorkflowDispatch = async args => {
+    if (failures-- > 0) throw new Error('HTTP 502');
+    return dispatch(args);
+  };
+  await refreshReleasePrs({ github, context: { repo }, core: coreMock(), delayMs: 0 });
+  assert.deepEqual(github.calls, [['dispatch', { ...repo, workflow_id: 'release-please.yml', ref: 'master' }]]);
+
+  const down = githubMock();
+  down.rest.actions.createWorkflowDispatch = async () => { throw new Error('HTTP 502'); };
+  await assert.rejects(refreshReleasePrs({ github: down, context: { repo }, core: coreMock(), delayMs: 0 }), /could not be dispatched/);
 });

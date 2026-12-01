@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 
-import { fetchOverrideBodies, gitMergeCommits } from '../release-please/history.mjs';
+import { fetchOverrideBodies, gitMergeCommits, gitTagReleases } from '../release-please/history.mjs';
 
 let repo;
 
@@ -101,6 +101,33 @@ test('throws when git log fails', async () => {
       assert.fail(`unexpected commit ${commit.sha}`);
     }
   }, /git log exited with code/);
+});
+
+test('gitTagReleases yields tags newest first, peeled to their commit, one per key', async () => {
+  const env = date => ({ ...process.env, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date });
+  const tagged = (message, date) => {
+    execFileSync('git', ['commit', '-q', '--allow-empty', '-m', message], { cwd: repo, env: env(date) });
+    return git('rev-parse', 'HEAD');
+  };
+  git('switch', '-q', '-c', 'tags', 'master');
+  const pre = tagged('pre', '2020-01-01T00:00:00Z');
+  git('tag', 'pkg==1.0.0b1');
+  const final = tagged('final', '2020-01-02T00:00:00Z');
+  git('tag', 'pkg==1.0.0');
+  const other = tagged('other', '2020-01-03T00:00:00Z');
+  execFileSync('git', ['tag', '-a', '-m', 'annotated', 'other==2.0.0'], { cwd: repo, env: env('2020-01-03T00:00:00Z') });
+  git('switch', '-q', 'master');
+
+  const all = [];
+  for await (const release of gitTagReleases({ cwd: repo })) all.push(release);
+  assert.deepEqual(all.map(r => [r.tagName, r.sha]),
+    [['other==2.0.0', other], ['pkg==1.0.0', final], ['pkg==1.0.0b1', pre]]);
+  assert.deepEqual(all[0], { name: 'other==2.0.0', tagName: 'other==2.0.0', sha: other, notes: '', draft: false });
+
+  const key = name => name.replace(/b\d+$/, '');
+  const deduped = [];
+  for await (const release of gitTagReleases({ cwd: repo, key })) deduped.push(release.tagName);
+  assert.deepEqual(deduped, ['other==2.0.0', 'pkg==1.0.0']);
 });
 
 test('fetchOverrideBodies keeps only bodies with an override and pages until a short page', async () => {

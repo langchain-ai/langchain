@@ -1062,6 +1062,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: write # dispatch the release PR refresh
       contents: read
       issues: write
       pull-requests: read
@@ -1077,3 +1078,12 @@ jobs:
         with:
           script: |
             await require('./.github/scripts/release-please.js').finalizeRelease({github, context});
+      # Pushes that landed while this publish was in flight deferred their
+      # release PR refresh. Now that the tag exists and the label has flipped,
+      # run it. The package is already published, so a failure here only leaves
+      # the other release PRs stale until the next push.
+      - name: Refresh open release PRs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            await require('./.github/scripts/release-please.js').refreshReleasePrs({github, context, core});
