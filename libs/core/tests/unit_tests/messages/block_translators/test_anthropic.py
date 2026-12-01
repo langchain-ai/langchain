@@ -530,11 +530,11 @@ def test_convert_to_v1_from_anthropic_input() -> None:
         },
         {
             "type": "image",
-            "id": "<image file id>",
+            "file_id": "<image file id>",
         },
         {
             "type": "file",
-            "id": "<pdf file id>",
+            "file_id": "<pdf file id>",
         },
     ]
 
@@ -557,6 +557,30 @@ def test_convert_to_v1_from_anthropic_input_malformed_sources() -> None:
         *[{"type": "non_standard", "value": block} for block in content[:4]],
         *content[4:],
     ]
+
+
+def test_thinking_without_model_provider() -> None:
+    content: list[str | dict[str, Any]] = [
+        {"type": "thinking", "thinking": "Let me think", "signature": "sig"},
+        {"type": "text", "text": "Answer"},
+    ]
+    expected: list[types.ContentBlock] = [
+        {
+            "type": "reasoning",
+            "reasoning": "Let me think",
+            "extras": {"signature": "sig"},
+        },
+        {"type": "text", "text": "Answer"},
+    ]
+
+    assert AIMessage(content=content).content_blocks == expected
+    assert AIMessageChunk(content=content).content_blocks == expected
+    assert (
+        AIMessage(
+            content=content, response_metadata={"model_provider": "anthropic"}
+        ).content_blocks
+        == expected
+    )
 
 
 def test_convert_to_v1_from_anthropic_malformed_citations() -> None:

@@ -116,7 +116,10 @@ def _convert_to_v1_from_converse_input(
                 else:
                     yield {"type": "non_standard", "value": block}
 
-            elif block.get("type") in types.KNOWN_BLOCK_TYPES:
+            elif (
+                block.get("type") in types.KNOWN_BLOCK_TYPES
+                and "source_type" not in block
+            ):
                 yield cast("types.ContentBlock", block)
 
             else:

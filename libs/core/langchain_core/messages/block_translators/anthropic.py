@@ -94,7 +94,7 @@ def _convert_to_v1_from_anthropic_input(
                         continue
                     file_block = {
                         "type": "file",
-                        "id": source["file_id"],
+                        "file_id": source["file_id"],
                     }
                     _populate_extras(file_block, block, {"type", "source"})
                     yield file_block
@@ -146,7 +146,7 @@ def _convert_to_v1_from_anthropic_input(
                         continue
                     image_block = {
                         "type": "image",
-                        "id": source["file_id"],
+                        "file_id": source["file_id"],
                     }
                     _populate_extras(image_block, block, {"type", "source"})
                     yield image_block
@@ -154,7 +154,7 @@ def _convert_to_v1_from_anthropic_input(
                 else:
                     yield _non_standard_block(block)
 
-            elif block_type in types.KNOWN_BLOCK_TYPES:
+            elif block_type in types.KNOWN_BLOCK_TYPES and "source_type" not in block:
                 yield cast("types.ContentBlock", block)
 
             else:
@@ -229,6 +229,22 @@ def _convert_citation_to_v1(citation: dict[str, Any]) -> types.Annotation:
     }
 
 
+def _convert_thinking_to_v1(block: dict[str, Any]) -> types.ReasoningContentBlock:
+    reasoning_block: types.ReasoningContentBlock = {
+        "type": "reasoning",
+        "reasoning": block.get("thinking", ""),
+    }
+    if "index" in block:
+        reasoning_block["index"] = block["index"]
+    known_fields = {"type", "thinking", "index", "extras"}
+    for key, value in block.items():
+        if key not in known_fields:
+            if "extras" not in reasoning_block:
+                reasoning_block["extras"] = {}
+            reasoning_block["extras"][key] = value
+    return reasoning_block
+
+
 def _convert_to_v1_from_anthropic(message: AIMessage) -> list[types.ContentBlock]:
     """Convert Anthropic message content to v1 format."""
     content: list[str | dict[str, Any]]
@@ -268,19 +284,7 @@ def _convert_to_v1_from_anthropic(message: AIMessage) -> list[types.ContentBlock
                 yield refusal_block
 
             elif block_type == "thinking":
-                reasoning_block: types.ReasoningContentBlock = {
-                    "type": "reasoning",
-                    "reasoning": block.get("thinking", ""),
-                }
-                if "index" in block:
-                    reasoning_block["index"] = block["index"]
-                known_fields = {"type", "thinking", "index", "extras"}
-                for key in block:
-                    if key not in known_fields:
-                        if "extras" not in reasoning_block:
-                            reasoning_block["extras"] = {}
-                        reasoning_block["extras"][key] = block[key]
-                yield reasoning_block
+                yield _convert_thinking_to_v1(block)
 
             elif block_type == "tool_use":
                 if (

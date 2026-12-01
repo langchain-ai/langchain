@@ -45,6 +45,8 @@ def test_convert_to_v1_from_openai_input() -> None:
                 "source_type": "id",
                 "id": "<file id>",
             },
+            {"type": "file", "source_type": "text", "text": "<plain text>"},
+            {"type": "file", "source_type": "text", "url": "<plain text>"},
         ]
     )
 
@@ -77,9 +79,27 @@ def test_convert_to_v1_from_openai_input() -> None:
             "type": "file",
             "file_id": "<file id>",
         },
+        {"type": "text-plain", "text": "<plain text>", "mime_type": "text/plain"},
+        {"type": "text-plain", "text": "<plain text>", "mime_type": "text/plain"},
     ]
 
     assert _content_blocks_equal_ignore_id(message.content_blocks, expected)
+
+
+def test_incomplete_v0_blocks_stay_non_standard() -> None:
+    incomplete = [
+        {"type": "image", "source_type": "url"},
+        {"type": "image", "source_type": "base64", "mime_type": "image/png"},
+        {"type": "audio", "source_type": "id"},
+        {"type": "file", "source_type": "text"},
+        {"type": "image", "source_type": "text", "text": "<plain text>"},
+    ]
+    message = HumanMessage(content=[{"type": "text", "text": "Hello"}, *incomplete])
+
+    assert message.content_blocks == [
+        {"type": "text", "text": "Hello"},
+        *[{"type": "non_standard", "value": block} for block in incomplete],
+    ]
 
 
 def test_convert_with_extras_on_v0_block() -> None:

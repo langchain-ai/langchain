@@ -283,7 +283,10 @@ def _convert_to_v1_from_genai_input(
                     server_tool_result_input["extras"] = {"outcome": outcome}
                 yield server_tool_result_input
 
-            elif block.get("type") in types.KNOWN_BLOCK_TYPES:
+            elif (
+                block.get("type") in types.KNOWN_BLOCK_TYPES
+                and "source_type" not in block
+            ):
                 # We see a standard block type, so we just cast it, even if
                 # we don't fully understand it. This may be dangerous, but
                 # it's better than losing information.
