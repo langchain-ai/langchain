@@ -94,6 +94,9 @@ class TestWarnUnknownProfileKeys:
     [
         False,
         {"implicit": True},
+        {"implicit": False, "explicit": False},
+        {"explicit": {"targets": ["tool_results"], "future_option": "kept"}},
+        {"future_mechanism": {"enabled": True}},
         {"implicit": {"ttl": ["30m"], "min_tokens": 1024}},
         {
             "explicit": {

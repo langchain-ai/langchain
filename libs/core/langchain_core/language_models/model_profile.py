@@ -13,6 +13,8 @@ logger = logging.getLogger(__name__)
 class ImplicitCachePolicy(TypedDict, total=False):
     """Provider-advertised automatic prompt caching, matching models.dev v2."""
 
+    __pydantic_config__ = ConfigDict(extra="allow")  # type: ignore[misc]
+
     ttl: list[str]
     """Supported retention durations, e.g. `['5m', '1h']`; not an active TTL."""
 
@@ -26,18 +28,20 @@ class ExplicitCachePolicy(ImplicitCachePolicy, total=False):
     max_breakpoints: int
     """Maximum number of explicit cache breakpoints per request."""
 
-    targets: list[Literal["tools", "system", "messages"]]
-    """Prompt sections that can be explicitly cached."""
+    targets: list[str]
+    """Cacheable sections, e.g. `tools`, `system`, or `messages`; open-ended."""
 
 
 class CachePolicy(TypedDict, total=False):
     """Supported prompt-cache mechanisms; omitted details are unknown."""
 
-    implicit: Literal[True] | ImplicitCachePolicy
-    """Automatic caching support, optionally with retention and token limits."""
+    __pydantic_config__ = ConfigDict(extra="allow")  # type: ignore[misc]
 
-    explicit: Literal[True] | ExplicitCachePolicy
-    """Opt-in caching support, optionally with retention and breakpoint limits."""
+    implicit: bool | ImplicitCachePolicy
+    """Automatic caching support flag or retention and token limits."""
+
+    explicit: bool | ExplicitCachePolicy
+    """Opt-in caching support flag or retention and breakpoint limits."""
 
 
 class ModelProfile(TypedDict, total=False):
@@ -202,7 +206,9 @@ class ModelProfile(TypedDict, total=False):
 
     Absent means unknown; `False` means unsupported. An object describes
     implicit and/or explicit caching, with `True` meaning supported without
-    further details. Duration strings use `ms`, `s`, `m`, `h`, or `d` units.
+    further details and `False` meaning that mechanism is unsupported. Nested
+    keys and target names are open-ended to tolerate upstream additions.
+    Duration strings use `ms`, `s`, `m`, `h`, or `d` units.
 
     These are supported options, not the effective request configuration or
     live cache state. They do not guarantee a cache hit or specify whether
