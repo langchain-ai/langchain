@@ -171,18 +171,24 @@ class EmbeddingToolRetriever:
     description changes.
     """
 
-    def __init__(self, embeddings: Embeddings, *, k: int = 5) -> None:
+    def __init__(
+        self, embeddings: Embeddings, *, k: int = 5, score_threshold: float | None = None
+    ) -> None:
         """Initialize the retriever.
 
         Args:
             embeddings: Model that embeds tool text and queries.
             k: Maximum number of tools to return. Every returned tool is loaded
                 for the rest of the thread, so keep it small.
+            score_threshold: Lowest cosine similarity a tool needs to be returned.
+                `None` returns the `k` closest tools even when none is close, so
+                every search loads `k` tools.
         """
         if importlib.util.find_spec("numpy") is None:
             msg = "EmbeddingToolRetriever needs numpy. Install it with `pip install numpy`."
             raise ImportError(msg)
         self.k = k
+        self.score_threshold = score_threshold
         self._store = InMemoryVectorStore(embeddings)
         self._indexed: dict[str, str] = {}
 
@@ -217,7 +223,9 @@ class EmbeddingToolRetriever:
         if pending := self._pending(tools):
             self._store.add_documents(pending)
             self._mark_indexed(pending)
-        return self._ranked(self._store.similarity_search(query, k=self._fetch(tools)), tools)
+        scored = self._store.similarity_search_with_score(query, k=self._fetch(tools))
+        floor = self.score_threshold
+        return self._ranked([d for d, score in scored if floor is None or score >= floor], tools)
 
 
 def _embedding_text(tool: BaseTool) -> str:

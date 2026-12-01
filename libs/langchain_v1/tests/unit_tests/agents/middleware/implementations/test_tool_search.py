@@ -334,6 +334,18 @@ def test_embedding_retriever_matches_paraphrases() -> None:
     assert hits[0].name in {"list_invoices", "get_compensation"}
 
 
+def test_embedding_retriever_returns_nothing_below_the_score_threshold() -> None:
+    catalog = [refund_order, get_compensation, list_invoices, get_weather]
+    runtime: Any = None
+
+    loose = EmbeddingToolRetriever(ConceptEmbeddings(), k=2)
+    assert len(loose.retrieve("book a flight to Paris", catalog, runtime)) == 2
+
+    strict = EmbeddingToolRetriever(ConceptEmbeddings(), k=2, score_threshold=0.8)
+    assert strict.retrieve("book a flight to Paris", catalog, runtime) == []
+    assert strict.retrieve("how much does Jane earn", catalog, runtime) == [get_compensation]
+
+
 def test_embedding_retriever_embeds_each_tool_once() -> None:
     embeddings = ConceptEmbeddings()
     retriever = EmbeddingToolRetriever(embeddings)
