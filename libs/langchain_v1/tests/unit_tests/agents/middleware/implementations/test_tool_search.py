@@ -551,3 +551,46 @@ def test_dispatch_call_triggers_approval_for_the_real_tool() -> None:
     assert not [
         m for m in result["messages"] if isinstance(m, ToolMessage) and m.name == "refund_order"
     ]
+
+
+def _search_only_agent(tool_calls: list[list[dict[str, Any]]]) -> tuple[Any, MessagesSeen]:
+    seen = MessagesSeen()
+    search = ToolSearchMiddleware(retriever=BM25ToolRetriever(), loading=None)
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[*tool_calls, []]),
+        tools=[get_weather, refund_order, get_compensation],
+        middleware=_stack(search, seen),
+        checkpointer=InMemorySaver(),
+    )
+    return agent, seen
+
+
+def test_search_only_never_changes_the_tool_list() -> None:
+    agent, seen = _search_only_agent(
+        [
+            [_call("tool_search", "s1", query="refund")],
+            [_call("tool_search", "s2", query="annual pay")],
+        ]
+    )
+    config = {"configurable": {"thread_id": "t"}}
+    agent.invoke({"messages": [HumanMessage("refund 42")]}, config)
+
+    # A second run on the thread starts from history that holds search results.
+    agent.invoke({"messages": [HumanMessage("and again")]}, config)
+
+    first = seen.tool_names[0]
+    assert all(names == first for names in seen.tool_names)
+    assert sorted(first) == ["get_weather", "tool_search"]
+    assert not agent.get_state(config).values.get("tool_search_loaded")
+
+
+def test_search_only_result_carries_schemas_and_no_way_to_run_them() -> None:
+    agent, _ = _search_only_agent([[_call("tool_search", "s1", query="refund")]])
+    result = agent.invoke(
+        {"messages": [HumanMessage("refund")]}, {"configurable": {"thread_id": "t"}}
+    )
+
+    search = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert '"name": "refund_order"' in search.content
+    assert '"order_id"' in search.content
+    assert "call_tool" not in search.content

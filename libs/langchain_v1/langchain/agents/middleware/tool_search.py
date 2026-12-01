@@ -266,6 +266,11 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
     `call_tool(name, arguments)`. The call is recorded in state under the tool's
     own name, so approval, limits and tracing treat it as a direct call.
 
+    With `loading=None`, the middleware only searches. The search result carries
+    each found tool's schema, the tool list never changes and there is no
+    `call_tool`. Use it when the model runs tools another way, such as from code.
+    List the middleware that runs them before this one, so it sees the hidden tools.
+
     Place this middleware after any middleware that swaps the model, and before
     prompt caching, so it shapes the final request.
 
@@ -285,7 +290,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         *,
         retriever: ToolRetriever,
         searchable_tools: Sequence[str | BaseTool] | None = None,
-        loading: Literal["bind", "dispatch"] = "bind",
+        loading: Literal["bind", "dispatch"] | None = "bind",
     ) -> None:
         """Initialize tool search.
 
@@ -295,7 +300,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
                 tools whose `extras` set `defer_loading`.
             loading: How the model reaches a found tool. `"bind"` makes it an
                 ordinary tool. `"dispatch"` keeps the tool list fixed and runs it
-                through `call_tool`.
+                through `call_tool`. `None` keeps the tool list fixed and adds no
+                way to run it.
         """
         super().__init__()
         self.retriever = retriever
@@ -327,29 +333,27 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             raise ValueError(msg)
         return [tool for tool in runtime.tools if self._is_searchable(tool)]
 
-    def _found(self, hits: Sequence[BaseTool], runtime: ToolRuntime) -> Command[Any]:
-        if hits and self.loading == "dispatch":
-            specs = [convert_to_openai_tool(tool)["function"] for tool in hits]
-            header = f"Found tools. Run one with {DISPATCH_TOOL_NAME}(name, arguments):\n"
-            content = header + json.dumps(specs, indent=1) + _SEARCH_AGAIN
-        elif hits:
+    def _result_text(self, hits: Sequence[BaseTool]) -> str:
+        if not hits:
+            return "No matching tools. Try other words."
+        if self.loading == "bind":
             lines = [f"- {tool.name}: {tool.description}" for tool in hits]
-            content = "Found tools, now available to call:\n" + "\n".join(lines) + _SEARCH_AGAIN
-        else:
-            content = "No matching tools. Try other words."
-        return Command(
-            update={
-                "tool_search_loaded": {tool.name: runtime.tool_call_id for tool in hits},
-                "messages": [
-                    ToolMessage(
-                        content,
-                        tool_call_id=runtime.tool_call_id,
-                        name=SEARCH_TOOL_NAME,
-                        artifact=[tool.name for tool in hits],
-                    )
-                ],
-            }
+            return "Found tools, now available to call:\n" + "\n".join(lines) + _SEARCH_AGAIN
+        specs = [convert_to_openai_tool(tool)["function"] for tool in hits]
+        run = f". Run one with {DISPATCH_TOOL_NAME}(name, arguments)" if self.loading else ""
+        return f"Found tools{run}:\n" + json.dumps(specs, indent=1) + _SEARCH_AGAIN
+
+    def _found(self, hits: Sequence[BaseTool], runtime: ToolRuntime) -> Command[Any]:
+        message = ToolMessage(
+            self._result_text(hits),
+            tool_call_id=runtime.tool_call_id,
+            name=SEARCH_TOOL_NAME,
+            artifact=[tool.name for tool in hits],
         )
+        update: dict[str, Any] = {"messages": [message]}
+        if self.loading is not None:
+            update["tool_search_loaded"] = {tool.name: runtime.tool_call_id for tool in hits}
+        return Command(update=update)
 
     def _search_tool(self) -> BaseTool:
         def search(query: str, runtime: ToolRuntime) -> Command[Any]:
@@ -369,7 +373,11 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             metadata={_OWN_TOOL: True},
             description=(
                 "Search for more tools by describing the capability you need. "
-                "Tools it finds become available on your next turn."
+                + (
+                    "The result gives each found tool's name and input schema."
+                    if self.loading is None
+                    else "Tools it finds become available on your next turn."
+                )
             ),
         )
 
@@ -468,12 +476,13 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
 
     def _prepare(self, request: ModelRequest[ContextT]) -> ModelRequest[ContextT]:
         self._validate(request.tools)
+        kept = [tool for tool in request.tools if not self._is_searchable(tool)]
+        if self.loading is None:
+            return request.override(tools=kept)
         if self.loading == "dispatch":
-            kept = [tool for tool in request.tools if not self._is_searchable(tool)]
             return request.override(tools=kept, messages=self._to_dispatch_calls(request))
         loaded = _loaded(request.state)
         found = {tool.name: tool for tool in request.tools if self._is_searchable(tool)}
-        kept = [tool for tool in request.tools if not self._is_searchable(tool)]
         kept.extend(_without_defer(found[name]) for name in loaded if name in found)
         return request.override(tools=kept)
 
@@ -487,6 +496,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         A run that starts from copied messages, such as a forked subagent, has the
         search results but not the private record of what they loaded.
         """
+        if self.loading is None:
+            return None
         loaded = _loaded(state)
         missing = {
             name: anchor
