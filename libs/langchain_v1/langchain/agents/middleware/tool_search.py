@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import importlib.util
 import json
 import math
@@ -64,6 +65,9 @@ _SEARCH_AGAIN = (
 
 _WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 
+_INDEXES_KEPT = 64
+"""Tool sets `BM25ToolRetriever` keeps indexed, such as one per user."""
+
 
 class ToolRetriever(Protocol):
     """Ranks searchable tools for a query.
@@ -97,9 +101,8 @@ def _tokens(text: str) -> list[str]:
     return [word.casefold() for word in _WORD.findall(text)]
 
 
-def _index_text(tool: BaseTool) -> list[str]:
-    args = " ".join(tool.args)
-    return [*_tokens(tool.description), *_tokens(args), *_tokens(_server_name(tool))]
+def _index_fields(tool: BaseTool) -> tuple[str, ...]:
+    return (tool.name, tool.description, _server_name(tool), *tool.args)
 
 
 def _server_name(tool: BaseTool) -> str:
@@ -138,6 +141,10 @@ class _Bm25:
         return scores
 
 
+def _bm25(documents: tuple[tuple[str, ...], ...]) -> _Bm25:
+    return _Bm25([_tokens(" ".join(fields)) for fields in documents])
+
+
 class BM25ToolRetriever:
     """Keyword search over tool names, descriptions, argument names and MCP server names.
 
@@ -152,15 +159,7 @@ class BM25ToolRetriever:
                 for the rest of the thread, so keep it small.
         """
         self.k = k
-        self._cache: tuple[tuple[object, ...], _Bm25] | None = None
-
-    def _index(self, tools: Sequence[BaseTool]) -> _Bm25:
-        key = tuple((tool.name, tool.description, *tool.args) for tool in tools)
-        cache = self._cache
-        if cache is None or cache[0] != key:
-            index = _Bm25([[*_tokens(tool.name), *_index_text(tool)] for tool in tools])
-            cache = self._cache = (key, index)
-        return cache[1]
+        self._index = functools.lru_cache(maxsize=_INDEXES_KEPT)(_bm25)
 
     def retrieve(
         self,
@@ -171,7 +170,7 @@ class BM25ToolRetriever:
         """Return up to `k` tools matching `query`, best first."""
         if not tools:
             return []
-        scores = self._index(tools).scores(_tokens(query))
+        scores = self._index(tuple(map(_index_fields, tools))).scores(_tokens(query))
         exact = query.strip()
         ranked = sorted(
             (tool.name != exact, -score, tool.name, index)
@@ -278,6 +277,10 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
     outer middleware removes from a request. Hiding a tool does not block it: the
     agent still runs a hidden tool if the model calls it by name.
 
+    To give each user different tools, have a middleware listed before this one add
+    them to each model request and run them in `wrap_tool_call`, and pass the same
+    lookup as `dynamic_tools` so search covers them.
+
     !!! warning
 
         Experimental. The retriever signature may change.
@@ -291,6 +294,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         retriever: ToolRetriever,
         searchable_tools: Sequence[str | BaseTool] | None = None,
         loading: Literal["bind", "dispatch"] | None = "bind",
+        dynamic_tools: Callable[[ToolRuntime[Any, Any]], Sequence[BaseTool]] | None = None,
     ) -> None:
         """Initialize tool search.
 
@@ -302,10 +306,14 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
                 ordinary tool. `"dispatch"` keeps the tool list fixed and runs it
                 through `call_tool`. `None` keeps the tool list fixed and adds no
                 way to run it.
+            dynamic_tools: Returns tools added at runtime, such as one user's tools,
+                to search along with the agent's own. Called on every search, so
+                keep it cheap. A tool named like one of the agent's own is skipped.
         """
         super().__init__()
         self.retriever = retriever
         self.loading = loading
+        self.dynamic_tools = dynamic_tools
         self.searchable_names = {
             t if isinstance(t, str) else t.name for t in searchable_tools or ()
         }
@@ -318,20 +326,29 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             return False
         return (tool.extras or {}).get(DEFER_LOADING) is True or tool.name in self.searchable_names
 
+    def _run_tools(self, runtime: ToolRuntime) -> list[BaseTool]:
+        """Return the agent's own tools, then the `dynamic_tools` with new names."""
+        tools = list(runtime.tools)
+        if self.dynamic_tools is not None:
+            names = {tool.name for tool in tools}
+            tools.extend(t for t in self.dynamic_tools(runtime) if t.name not in names)
+        return tools
+
     def _catalog(self, runtime: ToolRuntime) -> list[BaseTool]:
-        """Return the agent's searchable tools.
+        """Return the searchable tools for this run.
 
         Raises:
-            ValueError: If `searchable_tools` names a tool the agent doesn't have.
+            ValueError: If `searchable_tools` names a tool the run doesn't have.
         """
-        unknown = sorted(self.searchable_names - {tool.name for tool in runtime.tools})
+        tools = self._run_tools(runtime)
+        unknown = sorted(self.searchable_names - {tool.name for tool in tools})
         if unknown:
             msg = (
                 "ToolSearchMiddleware: searchable_tools references tool(s) the agent "
                 f"doesn't have: {', '.join(unknown)}"
             )
             raise ValueError(msg)
-        return [tool for tool in runtime.tools if self._is_searchable(tool)]
+        return [tool for tool in tools if self._is_searchable(tool)]
 
     def _result_text(self, hits: Sequence[BaseTool]) -> str:
         if not hits:
