@@ -20,6 +20,7 @@ from langchain_core.runnables.base import (
     Runnable,
     RunnableLike,
     RunnableSerializable,
+    _ChunkAccumulator,
     coerce_to_runnable,
 )
 from langchain_core.runnables.config import (
@@ -313,8 +314,9 @@ class RunnableBranch(RunnableSerializable[Input, Output]):
             name=config.get("run_name") or self.get_name(),
             run_id=config.pop("run_id", None),
         )
-        final_output: Output | None = None
-        final_output_supported = True
+        final_output = _ChunkAccumulator(
+            stop_after_unaddable=True, clear_on_unaddable=True
+        )
 
         try:
             for idx, branch in enumerate(self.branches):
@@ -338,15 +340,7 @@ class RunnableBranch(RunnableSerializable[Input, Output]):
                         **kwargs,
                     ):
                         yield chunk
-                        if final_output_supported:
-                            if final_output is None:
-                                final_output = chunk
-                            else:
-                                try:
-                                    final_output = final_output + chunk  # type: ignore[operator]
-                                except TypeError:
-                                    final_output = None
-                                    final_output_supported = False
+                        final_output.add(chunk)
                     break
             else:
                 for chunk in self.default.stream(
@@ -358,19 +352,12 @@ class RunnableBranch(RunnableSerializable[Input, Output]):
                     **kwargs,
                 ):
                     yield chunk
-                    if final_output_supported:
-                        if final_output is None:
-                            final_output = chunk
-                        else:
-                            try:
-                                final_output = final_output + chunk  # type: ignore[operator]
-                            except TypeError:
-                                final_output = None
-                                final_output_supported = False
+                    final_output.add(chunk)
+            merged_output = final_output.value
         except BaseException as e:
             run_manager.on_chain_error(e)
             raise
-        run_manager.on_chain_end(final_output)
+        run_manager.on_chain_end(merged_output)
 
     @override
     async def astream(
@@ -397,8 +384,9 @@ class RunnableBranch(RunnableSerializable[Input, Output]):
             name=config.get("run_name") or self.get_name(),
             run_id=config.pop("run_id", None),
         )
-        final_output: Output | None = None
-        final_output_supported = True
+        final_output = _ChunkAccumulator(
+            stop_after_unaddable=True, clear_on_unaddable=True
+        )
 
         try:
             for idx, branch in enumerate(self.branches):
@@ -422,15 +410,7 @@ class RunnableBranch(RunnableSerializable[Input, Output]):
                         **kwargs,
                     ):
                         yield chunk
-                        if final_output_supported:
-                            if final_output is None:
-                                final_output = chunk
-                            else:
-                                try:
-                                    final_output = final_output + chunk  # type: ignore[operator]
-                                except TypeError:
-                                    final_output = None
-                                    final_output_supported = False
+                        final_output.add(chunk)
                     break
             else:
                 async for chunk in self.default.astream(
@@ -442,16 +422,9 @@ class RunnableBranch(RunnableSerializable[Input, Output]):
                     **kwargs,
                 ):
                     yield chunk
-                    if final_output_supported:
-                        if final_output is None:
-                            final_output = chunk
-                        else:
-                            try:
-                                final_output = final_output + chunk  # type: ignore[operator]
-                            except TypeError:
-                                final_output = None
-                                final_output_supported = False
+                    final_output.add(chunk)
+            merged_output = final_output.value
         except BaseException as e:
             await run_manager.on_chain_error(e)
             raise
-        await run_manager.on_chain_end(final_output)
+        await run_manager.on_chain_end(merged_output)

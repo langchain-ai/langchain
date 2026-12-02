@@ -11,7 +11,11 @@ from pydantic import ConfigDict
 from typing_extensions import override
 
 from langchain_core.callbacks.manager import AsyncCallbackManager, CallbackManager
-from langchain_core.runnables.base import Runnable, RunnableSerializable
+from langchain_core.runnables.base import (
+    Runnable,
+    RunnableSerializable,
+    _ChunkAccumulator,
+)
 from langchain_core.runnables.config import (
     RunnableConfig,
     ensure_config,
@@ -512,18 +516,17 @@ class RunnableWithFallbacks(RunnableSerializable[Input, Output]):
             raise first_error
 
         yield chunk
-        output: Output | None = chunk
+        output = _ChunkAccumulator(stop_after_unaddable=True, clear_on_unaddable=True)
+        output.add(chunk)
         try:
             for chunk in stream:
                 yield chunk
-                try:
-                    output = output + chunk  # type: ignore[operator]
-                except TypeError:
-                    output = None
+                output.add(chunk)
+            merged_output = output.value
         except BaseException as e:
             run_manager.on_chain_error(e)
             raise
-        run_manager.on_chain_end(output)
+        run_manager.on_chain_end(merged_output)
 
     @override
     async def astream(
@@ -576,18 +579,17 @@ class RunnableWithFallbacks(RunnableSerializable[Input, Output]):
             raise first_error
 
         yield chunk
-        output: Output | None = chunk
+        output = _ChunkAccumulator(stop_after_unaddable=True, clear_on_unaddable=True)
+        output.add(chunk)
         try:
             async for chunk in stream:
                 yield chunk
-                try:
-                    output = output + chunk  # type: ignore[operator]
-                except TypeError:
-                    output = None
+                output.add(chunk)
+            merged_output = output.value
         except BaseException as e:
             await run_manager.on_chain_error(e)
             raise
-        await run_manager.on_chain_end(output)
+        await run_manager.on_chain_end(merged_output)
 
     def __getattr__(self, name: str) -> Any:
         """Get an attribute from the wrapped `Runnable` and its fallbacks.

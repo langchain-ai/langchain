@@ -19,6 +19,7 @@ from langchain_core.runnables.base import (
     Runnable,
     RunnableParallel,
     RunnableSerializable,
+    _ChunkAccumulator,
     _get_schema_field_definition,
 )
 from langchain_core.runnables.config import (
@@ -260,24 +261,17 @@ class RunnablePassthrough(RunnableSerializable[Other, Other]):
             for chunk in self._transform_stream_with_config(input, identity, config):
                 yield chunk
         else:
-            final: Other
+            accumulated = _ChunkAccumulator(stop_after_unaddable=False)
             got_first_chunk = False
 
             for chunk in self._transform_stream_with_config(input, identity, config):
                 yield chunk
-
-                if not got_first_chunk:
-                    final = chunk
-                    got_first_chunk = True
-                else:
-                    try:
-                        final = final + chunk  # type: ignore[operator]
-                    except TypeError:
-                        final = chunk
+                accumulated.add(chunk)
+                got_first_chunk = True
 
             if got_first_chunk:
                 call_func_with_variable_args(
-                    self.func, final, ensure_config(config), **kwargs
+                    self.func, accumulated.value, ensure_config(config), **kwargs
                 )
 
     @override
@@ -293,29 +287,24 @@ class RunnablePassthrough(RunnableSerializable[Other, Other]):
             ):
                 yield chunk
         else:
+            accumulated = _ChunkAccumulator(stop_after_unaddable=False)
             got_first_chunk = False
 
             async for chunk in self._atransform_stream_with_config(
                 input, identity, config
             ):
                 yield chunk
-
                 # By definitions, a function will operate on the aggregated
                 # input. So we'll aggregate the input until we get to the last
                 # chunk.
                 # If the input is not addable, then we'll assume that we can
                 # only operate on the last chunk.
-                if not got_first_chunk:
-                    final = chunk
-                    got_first_chunk = True
-                else:
-                    try:
-                        final = final + chunk  # type: ignore[operator]
-                    except TypeError:
-                        final = chunk
+                accumulated.add(chunk)
+                got_first_chunk = True
 
             if got_first_chunk:
                 config = ensure_config(config)
+                final = accumulated.value
                 if self.afunc is not None:
                     await acall_func_with_variable_args(
                         self.afunc, final, config, **kwargs

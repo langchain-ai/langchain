@@ -6484,3 +6484,190 @@ async def test_streaming_a_reasoning_block_then_text_adds_the_text_once(
     content = [{"type": "thinking", "thinking": "hmm"}, "Hello world"]
     assert received == [content]
     assert model_output.content == content
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize(
+    "site",
+    ["fallbacks", "branch", "passthrough", "parallel", "assign"],
+)
+async def test_streaming_tool_call_linear_time_in_remaining_accumulators(
+    monkeypatch: pytest.MonkeyPatch, *, use_async: bool, site: str
+) -> None:
+    args = json.dumps({"content": "x" * 5_000})
+    chunks = [
+        AIMessageChunk(
+            content="",
+            tool_call_chunks=[
+                tool_call_chunk(
+                    name="write_file" if i == 0 else None,
+                    args=args[i : i + 10],
+                    id="call_1" if i == 0 else None,
+                    index=0,
+                )
+            ],
+        )
+        for i in range(0, len(args), 10)
+    ]
+    parsed_chars = 0
+
+    def counting_parse_partial_json(s: str, *, strict: bool = False) -> Any:
+        nonlocal parsed_chars
+        parsed_chars += len(s)
+        return parse_partial_json(s, strict=strict)
+
+    monkeypatch.setattr(
+        "langchain_core.messages.ai.parse_partial_json", counting_parse_partial_json
+    )
+
+    def model(_: Iterator[Any]) -> Iterator[AIMessageChunk]:
+        yield from chunks
+
+    async def amodel(_: AsyncIterator[Any]) -> AsyncIterator[AIMessageChunk]:
+        for chunk in chunks:
+            yield chunk
+
+    gen = RunnableGenerator(model, amodel)
+    passthrough_seen: list[Any] = []
+
+    def record(value: Any) -> None:
+        passthrough_seen.append(value)
+
+    async def arecord(value: Any) -> None:
+        passthrough_seen.append(value)
+
+    chain: Runnable[Any, Any]
+    input_value: Any = "hi"
+    if site == "fallbacks":
+        chain = gen.with_fallbacks([RunnableLambda(lambda x: x)])
+    elif site == "branch":
+        chain = RunnableBranch((lambda _: True, gen), RunnableLambda(lambda x: x))
+    elif site == "passthrough":
+        chain = gen | RunnablePassthrough(func=record, afunc=arecord)
+    elif site == "parallel":
+        chain = RunnableParallel(msg=gen) | _InvokeOnly()
+    else:
+        input_value = {"x": 1}
+        chain = RunnablePassthrough.assign(msg=gen) | _InvokeOnly()
+
+    root_output = _RootRunOutput()
+    config: RunnableConfig = {"callbacks": [root_output]}
+    if use_async:
+        streamed = [chunk async for chunk in chain.astream(input_value, config)]
+    else:
+        streamed = await asyncio.to_thread(
+            lambda: list(chain.stream(input_value, config))
+        )
+
+    assert streamed
+    expected_calls = [
+        {
+            "name": "write_file",
+            "args": {"content": "x" * 5_000},
+            "id": "call_1",
+            "type": "tool_call",
+        }
+    ]
+    out_msg = (
+        root_output.output["msg"]
+        if site in {"parallel", "assign"}
+        else root_output.output
+    )
+    assert out_msg.tool_calls == expected_calls
+    if site == "passthrough":
+        assert passthrough_seen[0].tool_calls == expected_calls
+    assert parsed_chars < 10 * len(args), (
+        f"parsed {parsed_chars} characters for {len(args)} characters of arguments"
+    )
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+async def test_unaddable_chunk_handling_in_fallbacks_branch_and_passthrough(
+    *, use_async: bool
+) -> None:
+    chunks = [AIMessageChunk(content="a"), 1, AIMessageChunk(content="b")]
+
+    def model(_: Iterator[Any]) -> Iterator[Any]:
+        yield from chunks
+
+    async def amodel(_: AsyncIterator[Any]) -> AsyncIterator[Any]:
+        for chunk in chunks:
+            yield chunk
+
+    gen = RunnableGenerator(model, amodel)
+    fallbacks_out = _RootRunOutput()
+    branch_out = _RootRunOutput()
+    passthrough_seen: list[Any] = []
+
+    def record(value: Any) -> None:
+        passthrough_seen.append(value)
+
+    async def arecord(value: Any) -> None:
+        passthrough_seen.append(value)
+
+    fallbacks = gen.with_fallbacks([RunnableLambda(lambda x: x)])
+    branch = RunnableBranch((lambda _: True, gen), RunnableLambda(lambda x: x))
+    passthrough = gen | RunnablePassthrough(func=record, afunc=arecord)
+
+    if use_async:
+        _ = [c async for c in fallbacks.astream("hi", {"callbacks": [fallbacks_out]})]
+        _ = [c async for c in branch.astream("hi", {"callbacks": [branch_out]})]
+        _ = [c async for c in passthrough.astream("hi")]
+    else:
+        _ = list(fallbacks.stream("hi", {"callbacks": [fallbacks_out]}))
+        _ = list(branch.stream("hi", {"callbacks": [branch_out]}))
+        _ = list(passthrough.stream("hi"))
+
+    assert fallbacks_out.output is None
+    assert branch_out.output is None
+    assert passthrough_seen == [AIMessageChunk(content="b")]
+
+
+@pytest.mark.parametrize(
+    "chunks",
+    [
+        pytest.param(
+            [
+                AddableDict({"msg": AIMessageChunk(content="a"), "other": "1"}),
+                AddableDict({"msg": AIMessageChunk(content="b"), "other": "2"}),
+            ],
+            id="addable dicts with messages",
+        ),
+        pytest.param(
+            [
+                AddableDict(
+                    {
+                        "nested": AddableDict({"msg": AIMessageChunk(content="x")}),
+                        "opt": None,
+                    }
+                ),
+                AddableDict(
+                    {
+                        "nested": AddableDict({"msg": AIMessageChunk(content="y")}),
+                        "opt": AIMessageChunk(content="z"),
+                    }
+                ),
+            ],
+            id="nested addable dicts and None",
+        ),
+        pytest.param(
+            [
+                AddableDict({"msg": AIMessageChunk(content="a"), "bad": "1"}),
+                AddableDict({"msg": AIMessageChunk(content="b"), "bad": 2}),
+                AddableDict({"msg": AIMessageChunk(content="c")}),
+            ],
+            id="addable dict type error",
+        ),
+    ],
+)
+@pytest.mark.parametrize("stop_after_unaddable", [True, False])
+def test_chunk_accumulator_handles_addable_dicts_like_adding_one_at_a_time(
+    chunks: list[Any], *, stop_after_unaddable: bool
+) -> None:
+    accumulated = _ChunkAccumulator(stop_after_unaddable=stop_after_unaddable)
+    for chunk in chunks:
+        accumulated.add(chunk)
+
+    assert accumulated.value == _add_one_at_a_time(
+        chunks, stop_after_unaddable=stop_after_unaddable
+    )

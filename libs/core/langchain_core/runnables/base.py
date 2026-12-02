@@ -132,23 +132,68 @@ Other = TypeVar("Other")
 _RUNNABLE_GENERIC_NUM_ARGS = 2  # Input and Output
 
 
+def _merge_addable_dicts(dicts: list[AddableDict]) -> AddableDict:
+    """Merge a sequence of `AddableDict` chunks, batching `AIMessageChunk` runs."""
+    keys = dict.fromkeys(key for d in dicts for key in d)
+    merged = AddableDict()
+    for key in keys:
+        values = [d[key] for d in dicts if key in d and d[key] is not None]
+        if not values:
+            merged[key] = None
+            continue
+        if len(values) == 1:
+            merged[key] = values[0]
+            continue
+        if all(isinstance(value, AddableDict) for value in values):
+            merged[key] = _merge_addable_dicts(values)
+            continue
+        acc = values[0]
+        idx = 1
+        while idx < len(values):
+            if isinstance(acc, AIMessageChunk) and isinstance(
+                values[idx], AIMessageChunk
+            ):
+                end = idx + 1
+                while end < len(values) and isinstance(values[end], AIMessageChunk):
+                    end += 1
+                acc = acc + values[idx:end]
+                idx = end
+            else:
+                acc = acc + values[idx]
+                idx += 1
+        merged[key] = acc
+    return merged
+
+
 class _ChunkAccumulator:
     """Adds up streamed chunks with `+`, as if one at a time.
 
-    Leading `AIMessageChunk`s are kept until the value is read, then merged in one
-    addition: every `AIMessageChunk` addition re-parses the tool call arguments
-    received so far, so adding them one at a time is quadratic in a tool call's
-    length. If that addition raises, they are added one at a time after all.
+    Leading `AIMessageChunk`s (and `AddableDict`s containing them) are kept until
+    the value is read, then merged in one addition: every `AIMessageChunk`
+    addition re-parses the tool call arguments received so far, so adding them
+    one at a time is quadratic in a tool call's length. If that addition raises
+    `TypeError`, they are added one at a time after all.
 
-    A chunk that can't be added replaces the value. After that, with
-    `stop_after_unaddable`, every later chunk replaces it too.
+    When a chunk can't be added:
+    - by default, it replaces the value (and with `stop_after_unaddable`, every
+      later chunk replaces it too);
+    - with `clear_on_unaddable`, the value becomes `None` and accumulation
+      stops.
     """
 
-    def __init__(self, *, stop_after_unaddable: bool) -> None:
+    def __init__(
+        self,
+        *,
+        stop_after_unaddable: bool,
+        clear_on_unaddable: bool = False,
+    ) -> None:
         self._value: Any = None
         self._addable = True
+        self._stopped = False
         self._stop_after_unaddable = stop_after_unaddable
+        self._clear_on_unaddable = clear_on_unaddable
         self._message_chunks: list[AIMessageChunk] = []
+        self._dict_chunks: list[AddableDict] = []
 
     @property
     def value(self) -> Any:
@@ -167,31 +212,75 @@ class _ChunkAccumulator:
             return self._value
 
     def add(self, chunk: Any) -> None:
-        if self._value is None and self._addable and isinstance(chunk, AIMessageChunk):
+        if self._stopped:
+            return
+        if (
+            self._addable
+            and isinstance(chunk, AIMessageChunk)
+            and (
+                (self._value is None and not self._dict_chunks)
+                or isinstance(self._value, AIMessageChunk)
+            )
+        ):
             self._message_chunks.append(chunk)
+        elif (
+            self._addable
+            and isinstance(chunk, AddableDict)
+            and (
+                (self._value is None and not self._message_chunks)
+                or isinstance(self._value, AddableDict)
+            )
+        ):
+            self._dict_chunks.append(chunk)
         else:
             self._flush()
             self._add(chunk)
 
     def _flush(self) -> None:
-        if not self._message_chunks:
-            return
-        chunks, self._message_chunks = self._message_chunks, []
-        try:
-            self._value = chunks[0] + chunks[1:] if len(chunks) > 1 else chunks[0]
-        except TypeError:
-            for chunk in chunks:
-                self._add(chunk)
+        if self._message_chunks:
+            buffered, self._message_chunks = self._message_chunks, []
+            chunks = (
+                [self._value, *buffered]
+                if isinstance(self._value, AIMessageChunk)
+                else buffered
+            )
+            try:
+                self._value = chunks[0] + chunks[1:] if len(chunks) > 1 else chunks[0]
+            except TypeError:
+                self._value = None
+                for chunk in chunks:
+                    self._add(chunk)
+        elif self._dict_chunks:
+            buffered_dicts, self._dict_chunks = self._dict_chunks, []
+            dicts = (
+                [self._value, *buffered_dicts]
+                if isinstance(self._value, AddableDict)
+                else buffered_dicts
+            )
+            try:
+                self._value = (
+                    _merge_addable_dicts(dicts) if len(dicts) > 1 else dicts[0]
+                )
+            except TypeError:
+                self._value = None
+                for dict_chunk in dicts:
+                    self._add(dict_chunk)
 
     def _add(self, chunk: Any) -> None:
+        if self._stopped:
+            return
         if self._value is None or not self._addable:
             self._value = chunk
             return
         try:
             self._value = self._value + chunk
         except TypeError:
-            self._value = chunk
-            self._addable = not self._stop_after_unaddable
+            if self._clear_on_unaddable:
+                self._value = None
+                self._stopped = True
+            else:
+                self._value = chunk
+                self._addable = not self._stop_after_unaddable
 
 
 class Runnable(ABC, Generic[Input, Output]):
