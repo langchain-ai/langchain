@@ -83,6 +83,11 @@ class AnthropicPauseTurnMiddleware(AgentMiddleware):
     Responses from models other than Anthropic's never pause, so they pass through
     unchanged.
 
+    Tools that run in a code execution container, including the `_20260209` and
+    later versions of web search and web fetch, need
+    `ChatAnthropic(reuse_last_container=True)` so continuations run in the same
+    container as the paused turn.
+
     Example:
         ```python
         from langchain.agents import create_agent
@@ -90,7 +95,7 @@ class AnthropicPauseTurnMiddleware(AgentMiddleware):
         from langchain_anthropic.middleware import AnthropicPauseTurnMiddleware
 
         agent = create_agent(
-            model=ChatAnthropic(model="claude-sonnet-5-5"),
+            model=ChatAnthropic(model="claude-sonnet-5-5", reuse_last_container=True),
             tools=[{"type": "web_search_20260209", "name": "web_search"}],
             middleware=[AnthropicPauseTurnMiddleware()],
         )
