@@ -1903,10 +1903,7 @@ class ChatAnthropic(BaseChatModel):
         return values
 
     def _resolve_model_profile(self) -> ModelProfile | None:
-        profile = _get_default_model_profile(self.model) or None
-        if profile is not None and self.betas and "context-1m-2025-08-07" in self.betas:
-            profile["max_input_tokens"] = 1_000_000
-        return profile
+        return _get_default_model_profile(self.model) or None
 
     @cached_property
     def _client_params(self) -> dict[str, Any]:

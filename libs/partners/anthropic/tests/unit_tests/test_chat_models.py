@@ -5026,25 +5026,10 @@ def test_retired_sonnet_45_has_no_profile(model_name: str) -> None:
     assert model.max_tokens == 4096
 
 
-@patch.dict(
-    "langchain_anthropic.chat_models._MODEL_PROFILES",
-    {"test-model": {"max_input_tokens": 200000}},
-)
-def test_profile_1m_context_beta() -> None:
-    model = ChatAnthropic(model="test-model")
+def test_retired_context_beta_does_not_change_profile() -> None:
+    model = ChatAnthropic(model="claude-haiku-4-5", betas=["context-1m-2025-08-07"])
     assert model.profile
-    assert model.profile["max_input_tokens"] == 200000
-
-    model = ChatAnthropic(model="test-model", betas=["context-1m-2025-08-07"])
-    assert model.profile
-    assert model.profile["max_input_tokens"] == 1000000
-
-    model = ChatAnthropic(
-        model="test-model",
-        betas=["token-efficient-tools-2025-02-19"],
-    )
-    assert model.profile
-    assert model.profile["max_input_tokens"] == 200000
+    assert model.profile["max_input_tokens"] == 200_000
 
 
 async def test_model_profile_not_blocking() -> None:
