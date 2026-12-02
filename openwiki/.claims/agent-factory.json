@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:05ec9cf83d64fd275b2a0e1adba90063fa3b558ef7819d365e213c5c671b0e3d",
+  "pageVersion": "sha256:1bf7e8385fd26f89b1aec9be72b1b7a7b81c7907382924dbdc2aa224a9c8268d",
   "claims": [
     {
       "id": "claim_0d3a898647bd4d1d9c08eb386919394b",
-      "statement": "The create_agent function is the primary factory entry point for building agents. It accepts a model (string or BaseChatModel instance), optional tools, system prompt, middleware, response format, and state schema, and returns a compiled LangGraph StateGraph that implements a model-tool loop.",
+      "statement": "The create_agent function is the primary factory entry point for building agents. It accepts a model (string or BaseChatModel instance), optional tools (BaseTool, callable, or dict), system prompt, middleware, response format (Pydantic model, ResponseFormat, or dict), state schema, and optional checkpointer, store, interrupts, debug, name, cache, and transformers parameters. It returns a compiled CompiledStateGraph that implements a model-tool loop with middleware composition.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L840-L993",
-          "version": "repo-lines-v1:sha256:95ec9d7e14e22e1dc6f068eaa3246a9290e730715df1cd510e1445b1b17cd69d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkNjg5OTkzM2ZhODgwYTBlZjI2YzJhOGI0OTAwZTM3MTc0Nzg4YWRiNWFlYjA3YmVkNTczMjY0MmIwNDU1ZTBlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhNmE3MTUyNTcyZWU4NGYxMDkwNmM3NGI5ZjJhOTI0MzRkZGFiMGUzYzQyODEzYjA0ZTU5N2VmY2VjOTUxYjI2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkNjBmZTg2NTMxMGRlMzMwZjE2YzQyZTY4ZjMwMWMzODNhZjg3MDk2NzVhYjYyN2E0OTcxNmY0YzQ2OWFiOGU0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0ZjE2MTA3ZTE5NjcwOTVkMDA0NTZmNTFkMzc1ZjYxYTQ1ZjkyN2U4YjAyOGRlMGZlNDUyMGIzNzM4OWMyMTU0In0"
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L895-L1048",
+          "version": "repo-lines-v1:sha256:766e0b3787f7acfa1b4ba67c9e8553bb35e1fd2fd9462420de2c4768948c554f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkNjg5OTkzM2ZhODgwYTBlZjI2YzJhOGI0OTAwZTM3MTc0Nzg4YWRiNWFlYjA3YmVkNTczMjY0MmIwNDU1ZTBlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhNmE3MTUyNTcyZWU4NGYxMDkwNmM3NGI5ZjJhOTI0MzRkZGFiMGUzYzQyODEzYjA0ZTU5N2VmY2VjOTUxYjI2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkNjBmZTg2NTMxMGRlMzMwZjE2YzQyZTY4ZjMwMWMzODNhZjg3MDk2NzVhYjYyN2E0OTcxNmY0YzQ2OWFiOGU0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0ZjE2MTA3ZTE5NjcwOTVkMDA0NTZmNTFkMzc1ZjYxYTQ1ZjkyN2U4YjAyOGRlMGZlNDUyMGIzNzM4OWMyMTU0In0"
         }
       ]
     },
@@ -41,12 +41,12 @@
       "statement": "ModelRequest encapsulates all inputs needed for a model invocation: model instance, messages, system_message, tools, response_format, state, runtime, tool_choice, and model_settings. Middleware access and transform requests immutably via request.override(). ModelResponse carries result messages and optional structured_response.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L272-L287",
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L274-L289",
           "version": "repo-lines-v1:sha256:4b29b35e7cd99402231b6a07024efadb326a7c5048754fc1b27ace7a459970f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2ZmJhZTBiOTFkNDRmYzBkNDlmNWRlNjkxZGE2ZmM0MzFmMjYwMTM0YmY3MzFlMGUyMWY3NjQ4MDk0MzM0Y2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4NzBmYWYzYzFkNDkwMGI1ODNlZGI3MjYxNzk1YWFiZjZmZDI2NWZjMDllNjliMDQwNmRlNzMyMmQ3ZTMwMDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllM2U3YTMyMjI2YmE0MjQ3MmYwMzZkYTU4ZDAzMjFjOTk2MTZmNDRjNGM3OTRmZDQ1YWMwMzQxMzk2OTlkYjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjMWYwMmZkN2VjMWQ0NjJjMGNiODE4Yjk0OGZmZTRmNzE1YjJjMmM0MzI2MzBjMjMyZGZlMzRkNDI3NDNmYTkifQ"
         },
         {
-          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L87-L269",
-          "version": "repo-lines-v1:sha256:2e092d648db88d84598f61d1f81e0d629676c59f2cd9d2892492f2a466327fb3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmOWE0ZjBkOTIyOWRmY2E0YWM1MDllNDc0OWQyNGFiZGIxMzg2NGIwYWVmMmIxNWViYmQ5ODlkNTgyNjhjZDUzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1NzZhMTRjYWViNDY3MTJkNzBjNmJmOWEyYzhkNWNiZTY4NzdjOTJmMWM3YmFkNGQ2MjA3ZTNiZmUwYzNkN2FiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwYjE2MTg3MTIxNzdiOGJkY2RmZTZmMWFkNTEzNzM1ZmQzMjBiZDAzZWQ2MGJkZTQzZmNiY2FkMjYzYmViZTVmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2YzFmMDJmZDdlYzFkNDYyYzBjYjgxOGI5NDhmZmU0ZjcxNWIyYzJjNDMyNjMwYzIzMmRmZTM0ZDQyNzQzZmE5In0"
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L89-L271",
+          "version": "repo-lines-v1:sha256:600628d5f7060020785d3e286975332bd146042f2590fd05d04a7625c8ba48c2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmOWE0ZjBkOTIyOWRmY2E0YWM1MDllNDc0OWQyNGFiZGIxMzg2NGIwYWVmMmIxNWViYmQ5ODlkNTgyNjhjZDUzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1NzZhMTRjYWViNDY3MTJkNzBjNmJmOWEyYzhkNWNiZTY4NzdjOTJmMWM3YmFkNGQ2MjA3ZTNiZmUwYzNkN2FiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwYjE2MTg3MTIxNzdiOGJkY2RmZTZmMWFkNTEzNzM1ZmQzMjBiZDAzZWQ2MGJkZTQzZmNiY2FkMjYzYmViZTVmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2YzFmMDJmZDdlYzFkNDYyYzBjYjgxOGI5NDhmZmU0ZjcxNWIyYzJjNDMyNjMwYzIzMmRmZTM0ZDQyNzQzZmE5In0"
         }
       ]
     },
@@ -158,11 +158,11 @@
     },
     {
       "id": "claim_4a3da71e41f94163825c83ce79fb8b84",
-      "statement": "The factory ships with middleware for: retry/errors (ModelRetryMiddleware, ToolRetryMiddleware, ToolErrorMiddleware), fallback (ModelFallbackMiddleware), tool filtering (LLMToolSelectorMiddleware, ToolCallLimitMiddleware, ProviderToolSearchMiddleware), execution (ShellToolMiddleware), search (FilesystemFileSearchMiddleware), interaction (HumanInTheLoopMiddleware, SummarizationMiddleware), and protection (PIIMiddleware, ContextEditingMiddleware).",
+      "statement": "The factory ships with middleware for: retry/errors (ModelRetryMiddleware, ToolRetryMiddleware, ToolErrorMiddleware), fallback/routing (ModelFallbackMiddleware, ModelRouterMiddleware, ModelRefusalMiddleware), tool filtering (LLMToolSelectorMiddleware, ToolCallLimitMiddleware, ProviderToolSearchMiddleware, LLMToolEmulator), execution (ShellToolMiddleware), search (FilesystemFileSearchMiddleware), interaction (HumanInTheLoopMiddleware, SummarizationMiddleware, AutoModeMiddleware), state management (ContextEditingMiddleware, TodoListMiddleware), protection (PIIMiddleware), and call limiting (ModelCallLimitMiddleware).",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/__init__.py#L6-L31",
-          "version": "repo-lines-v1:sha256:2ff902554f85be7b4e73f9112238fa0cbeafd02cfa79676037076f26a40963f1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjMzEyYjM1N2NiZGVhMjdiYjI5ZGVkZjcxNWEyNTg1NjEyODFlMzNjZGU2YWYxN2NiMTE1MGUxNTdhZmZmNmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1YjQ2MzA3ZWQ5ZDQyYjQ0MmYxOTY2YzU0ODhmZTEwOTJiZDkwMTEyZTNkYTNhZWE1MGQzOGY0NTIwNjllM2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiMTAxZmNlZWM4YzM5YmZlZjgxYWVlZDc3NWZjNGY3MzYzYWRjZjUzODdmMGU5NjIwN2QyMTVhZWY3Mzk2ZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3YWQ0NzBkMjRmNjkwYzJmZDEwZjdiMmYxM2Y0NDMxNmVjMmVhYjExYWRiOTg1MjExNGRiYzZlYzE5YzA3OTIifQ"
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/__init__.py#L5-L33",
+          "version": "repo-lines-v1:sha256:26bda65dc6d95035bb290d4d40c8499c9b2e07464fb583efdf1d89270b361680:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2YzM4NzFlYjlmMGVlYmUxODIyMTE3MmM5ODNiNDEwZDI4NDU2MzM4NDRmZGI3Y2RkNDBmOTQ0ZGY0MWYwMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMGYxYzljYjUyOGVkMjQ1OWJjNTliYjM4ZDQwYjdkMzExNjRmZDJkMGRmOTcyMjVmYmUwYjE4MmQxMzZiMzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3ZTdjMDdlMTM0MmE5YzI3MGJlMGVmZDY0ZmMxNzVjZWM4ZTI0NGJlNzMwYjEzMTZhZTIwNDdkNDRlMGIyMzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxOWY2YjcwNmJmYjg0NTU5ODlmNTkwMjkyYmU4ODUzMDdmMjNlZDBiMmQ3ZGM1M2UyMDY2YzQ2NWVhNWFjYzAifQ"
         }
       ]
     },
@@ -199,12 +199,20 @@
       "statement": "The factory constructs a StateGraph with resolved state/input/output schemas, adds nodes for model, tools (optional), and middleware hooks, defines conditional edges based on model output and tool results, then compiles with checkpointer, store, interrupts, and transformers. It returns CompiledStateGraph ready for streaming/invoking.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1184-L1192",
-          "version": "repo-lines-v1:sha256:e1e5b640f933c9eed12b1dc48675089e352d8c003b5d2e7d70c0863dc5941b70:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzhkYTFjYzZhMjhlM2U1YjY3NTFhMWIzODNhY2ZiNTRjZjk5OGNmMDU0YmRiNWNhYWZiZmM0MWU4ZWU5ZTBiOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzBjMWYxODhmMTQyZWQ3YTgyNDY4MGIyMDcxNzJjNTUxOWJjNjE0YTQ4ZmRhN2NmMTY3ZWRiOGRkZjc5OTU2YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2Y2ODMzMzdiNGMzZjU0ZWJkYWJlM2IyNjYyZTk1YzU5NDQ2YmFmODg2NjZiMjc5OTk2ODUyYzFjYTc1YTVhZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjcxZTY1ZGNiOTY1MDA2YWI1ZjliZDk5MmY5NmY1Mzc5MzUyODNkOWEzZTBmODkyMjIzZTZjZDVhZGRhNGFjNiJ9"
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1226-L1244",
+          "version": "repo-lines-v1:sha256:9366fe41a85754900ca9a03c09530895b29649e7a1240fb1e67e10c778e08d55:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiZGYxOThjYmM3MDgyMzVjMDExMzM3Y2Y2NDM2ZTYxNzE3OTAwMzg4ODIwODc2NjU2NmZhZDBlNTBmNTNhYmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJhYTdkN2U0OWExOWUzODY4ZTgxNjlmNGQ5NzgwOTc5ZDI2MGUwMTg5MWI5ODEyYzg4YmIxMzc1NWZjMGUxMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3MWU2NWRjYjk2NTAwNmFiNWY5YmQ5OTJmOTZmNTM3OTM1MjgzZDlhM2UwZjg5MjIyM2U2Y2Q1YWRkYTRhYzYifQ"
         },
         {
-          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1829-L1857",
-          "version": "repo-lines-v1:sha256:2d79bb82fd90dd87b4fc2d7da74c23597877e8ad6f5c4a92edaf028bb97dc279:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViYzI2MWNjMzliZmRmZDMwODQ4OTY5YjFhN2IzYTZmYWQ5OGY5MjMyMDM2OWIwYjk5YjRhOWEzYTY4OWYyMzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3ODdmOWY0M2FkM2JlZGJhZWIyN2VhYjljOTAwNzg2MmFlOTNjNTEwZGM1ZTg2YTZkZDMzMWY4MDNiMzAwYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1MDVkZWQxZTkxMTRhNzk3YWJhZWExMTYwMTlhN2FmNmJlMDU1ZTE0YzMwODg4ODUzODEwMDI4ZWJhNzYzNGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxZjIxZWZmMTg3ZDdlZTVjODVmN2JmODJiOGViY2E1MGM5MjEzNWI1ODA3YWI1ZWNhMjljNTM4ZDliNmFiMjIifQ"
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1611-L1715",
+          "version": "repo-lines-v1:sha256:25bde5f48d9c2a38b2ec8a50aa87b6e39c5ee0003483280f032f1f5764f5eb86:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI3MDcxOTNiYTU5NTMwN2Y0ZmM5NmE2OWU2ZWNjMjA3OWZlMDJjODk3ZTRlYzhlNzUyNGJkM2MxNzZlNDJhYWI2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJiMmIzNWYwNzc5YTgyMDA5MzE5M2Q5MzhhM2FhNDkwNTZlYzI5Njg3NmI1YjNhNWFkMmZlNTEwNzAzMjAxM2RkIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0ZjQ2ZDg1N2I0ZDRjNTRiN2UyNzlkMWFiMmUwMGU3NmQ1Y2VmN2Y1ZTZkZjU0NWM2ZTU4Njc3ZGE1YzE2Yjc4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNGRhOWNhMWIwNjIxMTM0MjcyZTBjZWQ1N2MyZTQ1YTY3YjExOGE3YWIyNTI2ZGI0ZGQ5NzI0MWZlMjk2MzZhIn0"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1743-L1811",
+          "version": "repo-lines-v1:sha256:c2cce51192a0295f157a702a058956aae56f4eb5bbd1b0042e1e334e09c35e44:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1YTMwOWY2YzAyM2EwMzYxOTY1YWU4YzFiZTZmMGZhYjIyZWM4N2NjY2YwODM5MGFkNzFjODQ1YzNmZDFhN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkNjZkNmRiOGI1OTk4MmQ4YTE1NDUyYTQ3Yzc2ZGNiM2U4NTMwNDZhOTg1YmViYjRlZjc3MmZiNjZmZDkxMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcxN2UwYTFmMTc1YWZhZGQ2MGViYzMwOGQzMGU4ZDQ3NGExZDVmZGIyMDFlZWZjZWM5NTk0NDRlM2RkZTQ1MDgifQ"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1906-L1922",
+          "version": "repo-lines-v1:sha256:2c016bc18341021900d265969249afc0a0b398d1a9979f911f039a224309512c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4NjgwOGU1NTIzYTJjZTMwNTYxNGZmNDMyNmQ5Nzk0ODc0YjI4NjliZDFkM2M5NTJjZmI2OTUxYTg0YWEzYjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3ODdmOWY0M2FkM2JlZGJhZWIyN2VhYjljOTAwNzg2MmFlOTNjNTEwZGM1ZTg2YTZkZDMzMWY4MDNiMzAwYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2YWU5NjVmMDNlYTQzNDM5OGU4NmMzZDhjNzE4OGZmOWRkNWJmNWQ0NzExNmFiY2JjNjdkMzE2NDJiZTliYzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxZjIxZWZmMTg3ZDdlZTVjODVmN2JmODJiOGViY2E1MGM5MjEzNWI1ODA3YWI1ZWNhMjljNTM4ZDliNmFiMjIifQ"
         }
       ]
     },
@@ -221,10 +229,106 @@
           "version": "repo-lines-v1:sha256:707193ba595307f4fc96a69e6ecc2079fe02c897e4ec8e7524bd3c176e42aab6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzA3MTkzYmE1OTUzMDdmNGZjOTZhNjllNmVjYzIwNzlmZTAyYzg5N2U0ZWM4ZTc1MjRiZDNjMTc2ZTQyYWFiNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzA3MTkzYmE1OTUzMDdmNGZjOTZhNjllNmVjYzIwNzlmZTAyYzg5N2U0ZWM4ZTc1MjRiZDNjMTc2ZTQyYWFiNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGY0NmQ4NTdiNGQ0YzU0YjdlMjc5ZDFhYjJlMDBlNzZkNWNlZjdmNWU2ZGY1NDVjNmU1ODY3N2RhNWMxNmI3OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTkyNmY0ZTljZmY4MjI2N2ZkODcxMTM3YTc4ODcxNjc1NWZhODllODVhNGRkYWNlMWJlZTRmNjQ0NGFmYmNiZCJ9"
         }
       ]
+    },
+    {
+      "id": "claim_c4fcc130084a499289216d4c374ba7a4",
+      "statement": "The create_agent function provides TypeScript-style overloads for type-safe response_format handling. When response_format is None, OutputAgentState has no structured_response field. When response_format is a dict, structured_response is dict[str, Any]. When response_format is a Pydantic model or ResponseFormat[T], structured_response is T, enabling precise type inference at call sites.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L825-L893",
+          "version": "repo-lines-v1:sha256:f4641f6188fabb59e2856b0956dcb6b8eb4230b70b2d33ba05d5b433afe8d38d:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmNDkyYTRiZjI0MTViZWQ3NjU2NzBkOWQzYWQ3YjczNzdkNjZiMzc5YmU1MDkxOTkzMjA2MDU5NjU0NDE2YWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MjIzMTA2ZmQ4NzQyYjcwZWEyMzNmOWRjMzU5ZjRiMDJiYmIwNjliNzI4M2VlZjc2MjQ5OTUxNmJkN2I5YzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1OTQ3Y2ExNDQ4NWVmY2UyNzVmMzZmN2ViNDcwZTZlZDVlNGUwM2M0MDg2ZDVkMTgyNDMwZmU2NTRhOGU5MDYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c73c83c8883d4221b3d26756d5ef9433",
+      "statement": "Stream transformer factories registered via the transformers parameter and middleware.transformers are merged in order: ToolCallTransformer, middleware transformers (in registration order), user-supplied transformers (in parameter order). Duplicates by identity are de-duplicated preserving final order.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1907-L1925",
+          "version": "repo-lines-v1:sha256:a9183e2efe2c8465734f8e0e397bef5a7aa11f716436daa604687d189d027102:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwZGZjOWMwZjQyMTk3YzU4NzA0Y2NmNDU2MTQxYzkzYjc3MTQwNTAxYTE0NGU5OTBjZGYzMmM1NmI5N2ZiMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3ODdmOWY0M2FkM2JlZGJhZWIyN2VhYjljOTAwNzg2MmFlOTNjNTEwZGM1ZTg2YTZkZDMzMWY4MDNiMzAwYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAxM2I0YTk0YTlhOWZjZjkyMzQ4MGY5ZjE4MzJkNTMyYzJjYmJlMDk5NzY1MWMxMWVhMzFkZTFkNzM2ODQ1OWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxZjIxZWZmMTg3ZDdlZTVjODVmN2JmODJiOGViY2E1MGM5MjEzNWI1ODA3YWI1ZWNhMjljNTM4ZDliNmFiMjIifQ"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1928-L1952",
+          "version": "repo-lines-v1:sha256:4c2381e274aea76a51201a4c609a7caa7d4b9513fd3a506241369fa45c8bdc35:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwNGJiZjFjNWZmZDk0MjJkOWQ0MWJhNTI5MTAzMGFlYmNiMmJhMTQzNjZiMjM5ZjVlMDNmOWYyMjk1YWI4NzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmZWM3MDk2MTc1ODg5YzYxNGYxOTllNDE4ZjMyZjMzYjAwYzJmNDE3YTFkYzcwOThmOWFjZDE3NDBmZGNiYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5OGVhYWE3MzFjN2FjYjFiNjNiZWRjNzIxN2YwOTRlMzljMTU3YWU5ZWRmZjJiZDI1Y2E4NDk3NzFjZTIzZTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMxNmZkNTM3MjY0YzY3ZDlmZTMyMjFjNzVkM2Q4Y2FmNWI5ZmUyOGM5Njc1MTc1YzA5MDNlZDVkMTQ2YWNlNDMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_36835783a2bc455eb3a0e41551a0f633",
+      "statement": "The model node is wrapped with a RunnableCallable providing both sync (model_node) and async (amodel_node) implementations. Each implementation constructs a ModelRequest, calls wrap_model_call_handler if middleware is present, normalizes the result to ModelResponse, and builds Command objects with state updates. At runtime, the appropriate variant is selected based on execution context.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1523-L1614",
+          "version": "repo-lines-v1:sha256:27d09ccc21169e1fa9f1ce3c7b864c49d074dcf5421e737dc5e3cefc32243eee:eyJzZWxlY3RlZExpbmVDb3VudCI6OTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxNmM1NDhlYTczZDQ4MDYwYjczZTVkODUwYjE3MWRlNjVjZGZmNWUyYTdhMTg2ZTY0MmEwZWEzMWJmYmNhZTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwNzE5M2JhNTk1MzA3ZjRmYzk2YTY5ZTZlY2MyMDc5ZmUwMmM4OTdlNGVjOGU3NTI0YmQzYzE3NmU0MmFhYjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU3YWEzMjYzMTc0YzhiNjQ4ZTI4YmIxMWI5MmZkYTQ0MGUyMTlkZDIzNzU5ZjhmMTA4MTliZDk4MWQ0OWZhNzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5MjZmNGU5Y2ZmODIyNjdmZDg3MTEzN2E3ODg3MTY3NTVmYTg5ZTg1YTRkZGFjZTFiZWU0ZjY0NDRhZmJjYmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0fb7703f795c487f867adb23a3cb5c61",
+      "statement": "Conditional edges route between model/after_model and tools based on tool_calls, structured output, and jump_to overrides. model_to_tools checks: (1) explicit jump_to, (2) no AIMessage (exit), (3) no tool_calls (exit), (4) pending tool_calls (route to tools), (5) structured_response present (exit), (6) synthetic tool messages (loop back to model). tools_to_model routes to loop_entry unless return_direct, structured output, or no pending calls remain.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1991-L2042",
+          "version": "repo-lines-v1:sha256:90f3484e1db603ca91961271ffe2716ec68518de6b784495775f9e91208d9a21:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1MTk5NmZkM2IyMzMzY2I4NjM2ZDA0ODRiZjE5M2FiMTBkM2EzMDIyYTEzNjVjYjUyMWM1OGViZjBlZDU5NWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2MGIxYjRhOGUzZDA5NTFjMjljOGQ5ZWIxMDA1YmI4ZjJlNTRlMWQyMmJmNWJjNzkzYzdiNWVkODk0NzJkZmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlY2FhN2I3NjczYjkzMmU5YTQ1M2U2ZGJlNWFiN2E2NTQ4ZTkwYzFkMjdiZWQ0NWI2ZDU2NTUwODNmZTg1NmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1YzliZTg2ODgxZmU3ODAyNTYwNGNjZDUxZjUzMTk5OTIwYTc1ODFkZjE4ZDBiMTJkM2JhZTFkYmJlM2ZmMzMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_50d7b38d982d46dbb37a06ff12b4e2b4",
+      "statement": "Middleware wrap_model_call handlers can return ModelResponse, AIMessage (auto-converted), ExtendedModelResponse (with optional Command), or _ComposedExtendedModelResponse (from composed layers). All results are normalized to ModelResponse at composition boundaries so inner middleware see consistent ModelResponse. Commands accumulate inner-first across middleware layers.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L209-L222",
+          "version": "repo-lines-v1:sha256:801db87843e7c7c0e63eda6057dfd6c354481765da1b0e6270a5336ac8902a21:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0OTRkZjBjNzk4MGZiZGY0OWQxNmQ1ZmEzODYxZTcyYWUxNWYwZjQxODcxZjAwMzM1OTE4OGZjNzJkZjUxODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMTFjMDU2N2QwYTVmOWU5YjEzNWY2NWNkMjUzNzJkZmQ2Mjg3NzVmN2MxZWQyNTNmOGJhZDQyZGQyZDY2NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzZDE3MWRlNzU0MzFhMDIxYTBkOTRmYTc2ZmFiZjBkNzEzOWM4OThjMWEwYjQ0YjQzY2E2MDkwM2ZhMWI4NDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmZTRiYTIxYzMzNTVjMjI3NzEyZWVhOGZhNzMwY2Y2ZjgzMTE1ZjhmMTM3YWQ3N2NkNGZhZGU4ZTExNGMxN2YifQ"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L284-L355",
+          "version": "repo-lines-v1:sha256:49d3f7ae8f4e713f0fb57c6fd0f0c20eccc65769e0da3bde58a13a3e429cd3ee:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1Y2IwNmM0MzdmOTk3ODhiZDVjOGM4MDY5MjU0MTI5YmVlN2ExNGYzMzc2ZTFjZWY2MTczYWUyMGE3Y2YyZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwYzU0YTZhOWIyM2NlNDRiMjM4MDBkODQ5N2UxOTk3NWUyNWJiNWJiYmJjYjg4YTA0YjJhYzYzOGZkNDQ2ZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4YjE2YTdhZjFkZDFlYzI4OTY3MWRhMWU5MmExY2UzN2I4MTA0YWFlYjZlYjU3MzY1NmU4NWVhMzU0YTNhY2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA1NDljYmFlMmJkMGQ1NTgxZmJiZWE3Y2U0MDA1M2NkZWU5ZDAzN2ZkNWE2MmU0NTUyYjE5ODlkM2Y1NDZlYWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_008bea6970e0426383d565d2b9643044",
+      "statement": "Middleware trace_policy is resolved at span-creation time (not build time) via _node_trace_policy, allowing configure_trace_policy to set process-wide defaults that apply even to already-built agents. The effective policy is: middleware.trace_policy if set, else _DEFAULT_TRACE_POLICY (from configure_trace_policy). TracePolicy objects define process_inputs and process_outputs functions that filter span payloads.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L158-L171",
+          "version": "repo-lines-v1:sha256:f5f755681b3e03c751d32eb8d04048202fdaa6b6283d42c85ab74a3fd1a62804:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4OWFjMWM2MWIwY2U4MDhjNDFhYmMyYzNlM2NiYjY5ZWJlODY4M2I4ZDA5M2JhNzM3OTU4NDExZjZhMGVhYjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1MjU1YzcyNTUxYWI4MjdiMTY5ZTFkNTA0ZjM2NjM1MDBlYzI3ZmVhMTQzNTdkNWQzNTQ4OTk2ZTEyYzhiZTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3MzFkZDYwOTE5YTQyZjZjODRhNjUyOWY5MTg2YmMxZGFhMzU0YzI2MGQxNTVlOGMxZWMzZWUyMWM3Yzg4N2EifQ"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/_trace_policy.py#L22-L61",
+          "version": "repo-lines-v1:sha256:3f43d0069b7f75e45f45b2716bf3e980ce15c4dcae233f17eadcc1b4bc9f9b7f:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwZTc1NTRkODUzNDAzOGQ5NGY5YTdiYzc3NWU2YTk4ZWU4YjM5MjU0MzI1OWMyN2NkZGI2NWM0ZGJhMTk5YjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1ZTZlNmI2MjBlMmU2MTE4M2ZhNDE0NWExMjMwNjlmODJmNzdiN2JlNjJhNzNkMjdmMTlmYTc3NTIwNWFkZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_33820aed48574313bfc0130b93a5f56f",
+      "statement": "InputAgentState accepts messages as list[AnyMessage | dict[str, Any]], allowing users to pass raw dicts (e.g., {'role': 'user', 'content': '...'}) which are converted to Message objects at graph input validation time. This simplifies client code while maintaining type safety internally.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L359-L363",
+          "version": "repo-lines-v1:sha256:2386bcfd1a1c4d62c44d7e8cdd723b9f6e2d8ba9e859a97f737cf1408f2cf565:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjExYWJkMTYwMTI4YzU4YmM0N2M1OGU0YmZkYmY3MzEwNjAwMmY0MGE5YzU2YzA4NTNiM2I4ZWZjMTUxY2UwYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWEzMGMwYjFiMDZiYTVjOWI2YzFiNDI2YTM5ZDI1YjM4Y2I0MTRhZmJlYjkxZjlhOGM5MzA0M2NjMjEyODljZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTkzYjhlYWU1NTcwOTM1MjNjNmRkYzEzZGZlNDdjZDk1NmIyZDY5MjFiOTJhMGViZTRjOGU2MDlmNzZiZTY5MCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_fa5fd028b07345a3bc78caeba6b906b0",
+      "statement": "When response_format is set, the factory converts raw schemas to AutoStrategy (or uses explicit ToolStrategy), then creates OutputToolBinding instances and registers them as synthetic tools. These structured tools are added to the model binding and tracked separately. If the model calls a structured output tool, that tool is not executed by ToolNode; instead, its arguments are parsed as the structured_response and execution exits the loop.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1066-L1091",
+          "version": "repo-lines-v1:sha256:841f253f36a6fbd547ccbaa91688d19008f2dd85761ab622943c3773adaac549:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwNDhkYmQ0NWVmOWY1YTMwNTRjZDI0YjIzZmM4MWJkMTBhMjU3OTBmNGJlMDc1Y2FkNWI1Njg0NDA2NTA1N2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyMjZhNDMzM2Y3ZmRmODhhYmNiOTQ4Yzk2YmY4Mjc5ZWQ2NzE4ZDYxNTVlZjFmZDRiMzQ2MjdjNzMyYTEwZGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5Y2MyNzA5NDdhOWU5NWViOTFhZTFlMzdkODY3MTFhNzUxYjhkZWE3Y2YwMWMzMzdlMWJlMGNlNTQzMmJlYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwZDdkNjYyMDI4NTk1ODI5Y2RiM2U4OWZlZjI5ZDczMjYxY2ZkNTVlZmUxNTdjNDJmZmMxNWQ1ZTA2ZjQ0OWEifQ"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1277-L1350",
+          "version": "repo-lines-v1:sha256:68cc95985ab4ccb254f448b23262b2deebd14679410afa69085074f4a8ebd50a:eyJzZWxlY3RlZExpbmVDb3VudCI6NzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3OGFiMDE1YTZkN2FhZDQ2MWM3NDgzODFjOTkzODIxMjg0MTRiZGYzZWRmNmNkN2Q1YWZkN2IwNDY4YjExNWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViYTg3NWUwYTNlNzlkYTkwZjdiY2ZhYzYxOWU1ZjU4MWM4MmEwYjU2YzUyMTI3Y2E3YTdmYWM5NzJiNDIxMDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZmZDk4NGVlZDk1Mzc2NzE5NWQ2MWRmMDk5NTEwNmM2NGJjZmZhZDU0YzMwNjQxYWNhYzA5N2E4Mzk1YjI1MjAifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-10-20T08:25:57.412Z"
+    "at": "2026-12-02T08:22:09.653Z"
   }
 }

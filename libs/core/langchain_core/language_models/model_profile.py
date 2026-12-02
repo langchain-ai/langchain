@@ -2,12 +2,46 @@
 
 import logging
 import warnings
-from typing import get_type_hints
+from typing import Literal, get_type_hints
 
 from pydantic import ConfigDict
 from typing_extensions import TypedDict
 
 logger = logging.getLogger(__name__)
+
+
+class ImplicitCachePolicy(TypedDict, total=False):
+    """Provider-advertised automatic prompt caching, matching models.dev v2."""
+
+    __pydantic_config__ = ConfigDict(extra="allow")  # type: ignore[misc]
+
+    ttl: list[str]
+    """Supported retention durations, e.g. `['5m', '1h']`; not an active TTL."""
+
+    min_tokens: int
+    """Minimum cacheable prefix length in tokens."""
+
+
+class ExplicitCachePolicy(ImplicitCachePolicy, total=False):
+    """Provider-advertised opt-in prompt caching, matching models.dev v2."""
+
+    max_breakpoints: int
+    """Maximum number of explicit cache breakpoints per request."""
+
+    targets: list[str]
+    """Cacheable sections, e.g. `tools`, `system`, or `messages`; open-ended."""
+
+
+class CachePolicy(TypedDict, total=False):
+    """Supported prompt-cache mechanisms; omitted details are unknown."""
+
+    __pydantic_config__ = ConfigDict(extra="allow")  # type: ignore[misc]
+
+    implicit: bool | ImplicitCachePolicy
+    """Automatic caching support flag or retention and token limits."""
+
+    explicit: bool | ExplicitCachePolicy
+    """Opt-in caching support flag or retention and breakpoint limits."""
 
 
 class ModelProfile(TypedDict, total=False):
@@ -166,6 +200,21 @@ class ModelProfile(TypedDict, total=False):
 
     temperature: bool
     """Whether the model supports a temperature parameter."""
+
+    cache: Literal[False] | CachePolicy
+    """Provider-advertised prompt-cache policy from models.dev v2.
+
+    Absent means unknown; `False` means unsupported. An object describes
+    implicit and/or explicit caching, with `True` meaning supported without
+    further details and `False` meaning that mechanism is unsupported. Nested
+    keys and target names are open-ended to tolerate upstream additions.
+    Duration strings use `ms`, `s`, `m`, `h`, or `d` units.
+
+    These are supported options, not the effective request configuration or
+    live cache state. They do not guarantee a cache hit or specify whether
+    retention is a minimum or maximum; account for provider semantics and the
+    actual request settings before estimating expiry.
+    """
 
 
 ModelProfileRegistry = dict[str, ModelProfile]

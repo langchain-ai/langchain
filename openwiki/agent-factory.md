@@ -12,10 +12,10 @@ sources:
     resource: repo://libs/langchain_v1/langchain/agents/middleware/_trace_policy.py
   - id: openwiki-source-03e8ca0eebe37feda8566793
     resource: repo://libs/langchain_v1/langchain/agents/middleware/types.py
-generated: { by: "openwiki/0.5.0", at: "2026-09-21T08:30:16.745Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-10-20T08:25:57.412Z
+    at: 2026-12-02T08:22:09.653Z
 ---
 
 ## Overview
@@ -82,16 +82,16 @@ Agent execution flow showing middleware hooks at each stage.
 The agent maintains a typed state dictionary that flows through the graph:
 
 ```python
-class AgentState(TypedDict):
-    messages: list[AnyMessage]              # Conversation history
-    jump_to: JumpTo | None                  # Optional control flow override
-    structured_response: ResponseT | None   # Parsed structured output (if enabled)
+class AgentState(TypedDict, Generic[ResponseT]):
+    messages: Required[Annotated[list[AnyMessage], add_messages]]
+    jump_to: NotRequired[Annotated[JumpTo | None, EphemeralValue, PrivateStateAttr]]
+    structured_response: NotRequired[Annotated[ResponseT, OmitFromInput]]
 ```
 
 **Reducers and Aggregation:**
 - `messages` uses `add_messages` reducer: new messages are merged with existing ones, with duplicates by `id` being replaced.
-- `jump_to` is ephemeral: set by middleware to override default routing (e.g., "model", "tools", "end").
-- `structured_response` is cleared each iteration unless explicitly set, preventing stale values after checkpointing.
+- `jump_to` is ephemeral (cleared each step), set by middleware to override default routing (destinations: `"model"`, `"tools"`, `"end"`).
+- `structured_response` is cleared each iteration unless explicitly set, preventing stale values after checkpointing. Only appears in output schema when `response_format` is set.
 
 ### Input and Output Schemas
 
@@ -99,14 +99,14 @@ The factory derives input and output schemas from the base `AgentState` and any 
 
 ```python
 class InputAgentState(TypedDict):
-    messages: list[AnyMessage | dict[str, Any]]  # User can pass plain dicts
+    messages: Required[Annotated[list[AnyMessage | dict[str, Any]], add_messages]]
 
-class OutputAgentState(TypedDict):
-    messages: list[AnyMessage]
-    structured_response: ResponseT | None  # Only if response_format is set
+class OutputAgentState(TypedDict, Generic[ResponseT]):
+    messages: Required[Annotated[list[AnyMessage], add_messages]]
+    structured_response: NotRequired[ResponseT]  # Only if response_format is set
 ```
 
-Middleware can extend state by declaring a `state_schema` attribute (a `TypedDict`), which is merged during graph construction.
+Middleware can extend state by declaring a `state_schema` attribute (a `TypedDict`), which is merged during graph construction. The user-provided `state_schema` parameter (if any) wins on field conflicts.
 
 ### ModelRequest and ModelResponse
 
@@ -123,7 +123,7 @@ All middleware hooks operate on structured request/response objects:
 - `tool_choice`: Override tool selection behavior
 - `model_settings`: Extra kwargs to pass to `model.bind()`
 
-Middleware can call `request.override(**changes)` to create a new request immutably, enabling request transformation before the model is invoked.
+Middleware can call `request.override(**changes)` to create a new request immutably, enabling request transformation before the model is invoked. The deprecated direct attribute assignment pattern (e.g., `request.tools = [...]`) raises a `DeprecationWarning`.
 
 **ModelResponse** carries the result:
 - `result`: List of messages (usually one `AIMessage`, sometimes with `ToolMessage` for structured output)
@@ -145,7 +145,7 @@ When `response_format` is set, the factory:
 
 ## Entry Point: create_agent
 
-The `create_agent(model, tools, ...)` function is the primary factory. Signature highlights:
+The `create_agent(model, tools, ...)` function is the primary factory. Full signature:
 
 ```python
 def create_agent(
@@ -168,6 +168,11 @@ def create_agent(
 ) -> CompiledStateGraph[AgentState, ContextT, InputAgentState, OutputAgentState]
 ```
 
+The function supports overloads to provide precise type inference for `response_format`:
+- When `response_format` is `None`, `OutputAgentState` has no `structured_response` field
+- When `response_format` is a dict, `structured_response` is `dict[str, Any]`
+- When `response_format` is a Pydantic model or `ResponseFormat[T]`, `structured_response` is `T`
+
 **Arguments:**
 
 - **model**: Model string (e.g., `"openai:gpt-4o"`) or `BaseChatModel` instance. String models are resolved via `init_chat_model`.
@@ -176,13 +181,15 @@ def create_agent(
 - **middleware**: Ordered sequence of `AgentMiddleware` instances. Composing happens in list order (first = outermost).
 - **response_format**: Structured output spec. Can be a Pydantic model, `ResponseFormat` subclass, or raw `dict` schema.
 - **state_schema**: Custom state base class extending `AgentState`. Merged with middleware schemas; user's schema wins on conflicts.
+- **context_schema**: Optional schema for runtime context passed to middleware.
 - **checkpointer**: Thread-level persistence (e.g., chat memory across turns).
 - **store**: Cross-thread persistence (e.g., user profiles, document stores).
-- **interrupt_before/after**: Node names to suspend execution for user intervention.
+- **interrupt_before**: Node names to suspend execution for user intervention (before node runs).
+- **interrupt_after**: Node names to suspend execution for user intervention (after node runs).
 - **debug**: Enable verbose logging.
 - **name**: Graph name; used in LangSmith tracing and subgraph imports.
 - **cache**: Execution cache (LangGraph feature).
-- **transformers**: Additional stream transformer factories (e.g., for custom event filtering).
+- **transformers**: Additional stream transformer factories (e.g., for custom event filtering). The final order is: `ToolCallTransformer`, then middleware-declared transformers, then user-supplied transformers.
 
 ## Middleware Composition
 
@@ -213,18 +220,18 @@ class MyMiddleware(AgentMiddleware):
         """Runs after each model call."""
         return None
     
-    def after_agent(self, state: AgentState, runtime: Runtime) -> dict | None:
-        """Runs once at the end after all iterations."""
-        return None
-    
     def wrap_tool_call(
         self, request: ToolCallRequest, execute: Callable
     ) -> ToolMessage | Command:
         """Wraps tool execution (validation, retry, auth, etc.)."""
         return execute(request)  # Call inner layer
+
+    def after_agent(self, state: AgentState, runtime: Runtime) -> dict | None:
+        """Runs once at the end after all iterations."""
+        return None
 ```
 
-**Async Versions**: Prefix with `a` (e.g., `abefore_agent`, `awrap_model_call`). If only async is defined, sync invocation raises; if only sync is defined, async falls back.
+**Async Versions**: Prefix with `a` (e.g., `abefore_agent`, `awrap_model_call`). If only async is defined, sync invocation raises `NotImplementedError`; if only sync is defined, async falls back.
 
 ### Middleware Composition Rules
 
@@ -233,7 +240,7 @@ class MyMiddleware(AgentMiddleware):
   - Example: `middleware=[A, B, C]` → `A.before_model → B.before_model → C.before_model`
   - For `wrap_*` hooks (outermost matters for retry/caching): `A.wrap_model_call(request, B.wrap_model_call(request, C.wrap_model_call(request, execute)))`
 - **Sync/Async**: Sync and async paths are kept separate. Each hook can choose to implement sync, async, or both. The factory selects the appropriate variant at runtime.
-- **Commands**: Middleware can return `Command` objects from `wrap_model_call` to update state (e.g., add synthetic tool messages). Commands accumulate inner-first and are applied after the model response.
+- **Commands**: Middleware can return `Command` objects from `wrap_model_call` to update state (e.g., add synthetic tool messages). Commands accumulate inner-first and are applied after the model response via graph reducers.
 
 ### Request/Response Immutability
 
@@ -260,6 +267,15 @@ def before_model(self, state, runtime):
 
 Valid destinations: `"model"`, `"tools"`, `"end"`. The hook method must declare `@before_model(can_jump_to=["end"])` to enable conditional routing.
 
+### Jump-Capable Hooks
+
+The following hook decorators support optional `can_jump_to` parameter:
+- `@before_agent(can_jump_to=[...])`
+- `@before_model(can_jump_to=[...])`
+- `@after_model(can_jump_to=[...])`
+
+When declared, middleware returning `{"jump_to": "end"}` or other destinations will override the default graph edge routing.
+
 ## Core Middleware
 
 The factory ships with a comprehensive middleware library:
@@ -273,6 +289,8 @@ The factory ships with a comprehensive middleware library:
 ### Model Variants and Fallback
 
 - **ModelFallbackMiddleware**: Fallback to alternate models on failure. Useful for resilience (e.g., try GPT-4o, fall back to Claude).
+- **ModelRouterMiddleware**: Route between multiple models based on custom criteria.
+- **ModelRefusalMiddleware**: Handle model refusals and safety guardrails.
 
 ### Tool-Related
 
@@ -293,6 +311,7 @@ The factory ships with a comprehensive middleware library:
 
 - **HumanInTheLoopMiddleware**: Pause execution to collect human feedback or approval before critical actions.
 - **SummarizationMiddleware**: Automatically summarize long conversation histories to manage context length.
+- **AutoModeMiddleware**: Automatically switch agent mode based on the conversation context.
 
 ### Data Protection
 
@@ -346,7 +365,7 @@ Middleware can add tools dynamically via `request.override(tools=[...])` in `wra
 1. Tools registered upfront at agent creation, OR
 2. Middleware implementing `wrap_tool_call` to execute dynamic tools
 
-If a tool is in the model's binding but not in the `ToolNode`, the factory raises `DYNAMIC_TOOL_ERROR_TEMPLATE` with guidance.
+If a tool is in the model's binding but not in the `ToolNode`, the factory raises `ValueError` with guidance.
 
 ## Structured Output Integration
 
@@ -432,6 +451,40 @@ agent = create_agent(
 
 The final graph uses a merged schema with all fields.
 
+## Graph Construction Details
+
+### Schema Resolution
+
+The factory calls `_resolve_schemas(state_schemas)` to merge middleware and user schemas, respecting field annotations like `OmitFromInput` and `OmitFromOutput`. This generates three schemas:
+- **State schema**: All fields (used internally for graph state)
+- **Input schema**: Accepts `list[AnyMessage | dict]` for messages; omits fields marked `OmitFromInput`
+- **Output schema**: Returns `list[AnyMessage]` and optional `structured_response`; omits fields marked `OmitFromOutput`
+
+### Nodes and Edges
+
+The factory constructs nodes for:
+1. **Model node**: Wrapped with both sync and async implementations via `RunnableCallable`
+2. **Tools node** (optional): Only if tools are defined or middleware has wrap_tool_call
+3. **Middleware nodes**: For each middleware implementing before_agent, before_model, after_model, or after_agent
+
+Edges are added based on:
+- Presence of tools
+- Presence of structured output tools
+- Middleware hook configuration
+- Tool return_direct flags
+
+Conditional edges use routing functions:
+- `model_to_tools`: Routes from model/after_model to tools or end based on tool_calls, structured output, and jump_to
+- `tools_to_model`: Routes from tools back to loop_entry or end based on return_direct, structured output, and remaining tool calls
+
+### Middleware Node Integration
+
+Each middleware hook becomes a graph node named `{middleware.name}.{hook_name}` (e.g., `RetryMiddleware.before_model`). Middleware hooks are chained:
+- **before_agent chain**: First middleware before_agent → next middleware before_agent → ... → loop_entry_node
+- **before_model chain**: First middleware before_model → next before_model → ... → model
+- **after_model chain**: First middleware after_model → next after_model → ... (conditional routing based on tools)
+- **after_agent chain**: model/tools → first after_agent → next after_agent → ... → END
+
 ## Graph Compilation and Execution
 
 Once the factory constructs the graph, it compiles it with LangGraph's `StateGraph.compile()`. This:
@@ -495,106 +548,58 @@ The factory integrates with LangSmith for tracing:
 Middleware can declare a `trace_policy` to shape what is recorded:
 
 ```python
-from langgraph.types import TracePolicy, omit_payload
+from langchain.agents.middleware import TracePolicy, omit_payload
 
 class MyMiddleware(AgentMiddleware):
     trace_policy = TracePolicy(process_inputs=omit_payload)
     
     def wrap_model_call(self, request, handler):
-        # This hook's span will not include request payloads
-        ...
+        return handler(request)
 ```
 
-A process-wide default can be set:
+Trace policies control what `process_inputs` and `process_outputs` functions record. They are resolved at **call time**, allowing `configure_trace_policy` to set process-wide defaults that apply even to already-built agents.
+
+### Global Trace Defaults
 
 ```python
-from langchain.agents.middleware import configure_trace_policy
+from langchain.agents.middleware import configure_trace_policy, TracePolicy, omit_payload
 
+# Set once at startup
 configure_trace_policy(TracePolicy(process_inputs=omit_payload))
+
+# All agents built before or after this call inherit the default
+agent = create_agent(model, tools)
 ```
 
-This applies to all agents created after the call, even those already instantiated.
+Middleware `trace_policy` takes precedence over the global default.
 
 ## Error Handling
 
+### Dynamic Tool Validation
+
+If middleware adds tools to `request.tools` in `wrap_model_call` that aren't registered upfront, the factory raises `ValueError` unless `wrap_tool_call` is defined (which can handle dynamic tools). The error message lists available tool names and guidance.
+
 ### Structured Output Errors
 
-If structured output parsing fails:
-- `StructuredOutputValidationError`: Raised if the parsed JSON doesn't match the schema
-- `MultipleStructuredOutputsError`: Raised if the model tried to return multiple structured outputs
+- **MultipleStructuredOutputsError**: Raised when model returns multiple structured output tool calls when only one is expected.
+- **StructuredOutputValidationError**: Raised when structured output tool call arguments fail to parse according to the schema.
 
-The `response_format`'s `handle_errors` parameter controls retry behavior:
-```python
-response_format = ToolStrategy(
-    schema=MySchema,
-    handle_errors=True,  # Retry with error message
-    # or handle_errors="Custom error message"
-    # or handle_errors=(ValueError, TypeError)  # Retry on these exceptions only
-)
-```
-
-When retry is enabled, the factory adds an error `ToolMessage` to the state and loops back to the model.
-
-### Dynamic Tool Errors
-
-If middleware adds tools to `request.tools` that aren't in the client-side `ToolNode`:
-- Factory raises `ValueError` with `DYNAMIC_TOOL_ERROR_TEMPLATE`
-- Message includes registered tools and guidance on fixing it
-- Mitigation: Either register tools upfront, or implement `wrap_tool_call` to execute dynamic tools
+Middleware can implement custom error handling in `wrap_model_call` or via error messages in `ToolMessage` responses.
 
 ## Extension Points
 
-Developers can customize agents via:
+### Custom Middleware
 
-1. **Custom middleware**: Subclass `AgentMiddleware` and implement desired hooks
-2. **State extensions**: Declare `state_schema` to add custom fields
-3. **Custom nodes**: Add nodes to the graph before compiling (advanced)
-4. **Transformers**: Register stream transformers for event filtering (advanced)
+Extend `AgentMiddleware` and implement any combination of hooks. Declare `state_schema` to extend state, `tools` to register tools, or `trace_policy` to customize tracing.
 
-Example custom middleware:
+### Custom Transformers
 
-```python
-from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
+Pass `transformers` to `create_agent` to register stream transformers that filter or enrich event streams. Transformers are scope-aware factories invoked at each stream invocation.
 
-class LoggingMiddleware(AgentMiddleware):
-    def before_model(self, state, runtime):
-        print(f"Model call #{len(state['messages']) // 2}")
-        return None
-    
-    def wrap_model_call(self, request, handler):
-        print(f"  Tools: {[t.name for t in request.tools]}")
-        response = handler(request)
-        print(f"  Output: {response.result[0].content[:100]}...")
-        return response
+### Custom State
 
-agent = create_agent(
-    model, tools,
-    middleware=[LoggingMiddleware()],
-)
-```
+Pass `state_schema` to extend `AgentState` with custom fields. Middleware also define state extensions, merged in order with user schema winning on conflicts.
 
-## Configuration Reference
+### Hook Decorators
 
-### Key Parameters Summary
-
-| Parameter | Type | Default | Purpose |
-|-----------|------|---------|---------|
-| `model` | `str \| BaseChatModel` | required | Language model for the agent |
-| `tools` | `Sequence[...]` | `None` | Available tools |
-| `system_prompt` | `str \| SystemMessage` | `None` | System context for model |
-| `middleware` | `Sequence[AgentMiddleware]` | `()` | Behavior customization |
-| `response_format` | `ResponseFormat \| type \| dict` | `None` | Structured output spec |
-| `state_schema` | `type[AgentState]` | `None` | Custom state fields |
-| `checkpointer` | `Checkpointer` | `None` | State persistence |
-| `interrupt_before` | `list[str]` | `None` | Pause before these nodes |
-| `interrupt_after` | `list[str]` | `None` | Pause after these nodes |
-| `debug` | `bool` | `False` | Verbose logging |
-| `name` | `str` | `None` | Graph identifier |
-
-## See Also
-
-- **[Middleware](/openwiki/middleware.md)**: Detailed middleware API and patterns
-- **[Structured Output](/openwiki/structured-output.md)**: Deep dive on response schemas
-- **[Tools](/openwiki/tools.md)**: Tool definition and integration
-- **[Chat Models](/openwiki/chat-models.md)**: Model initialization and binding
-- **[Agent Execution](/openwiki/agent-execution.md)**: Runtime behavior and streaming
+The `@before_agent`, `@before_model`, `@after_model`, `@after_agent`, `@wrap_model_call`, and `@wrap_tool_call` decorators enable functional middleware composition outside of class definitions (useful for standalone functions or simpler patterns).

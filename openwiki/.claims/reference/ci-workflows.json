@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:27680f1e9ea4e304142f9ad494c2a7c1ac96a94202493b7b678ee81dc3210352",
+  "pageVersion": "sha256:d62d17f6eb0c5d6b422e4d1922f9f9637487e6d7704a173ac93f9620b18de3bb",
   "claims": [
     {
       "id": "claim_582624e6ba514810bdb789729d4765b2",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://.github/workflows/_release.yml",
-          "version": "repo-file-v1:sha256:822fa4bb71af65076a9d218a02365d95d9c0f461f36a5f790b0558ce9de80763"
+          "version": "repo-file-v1:sha256:723bb4c7ea80225b2d365c106e545194ff8147734d48981d7bf76262bb770bd2"
         },
         {
           "resource": "repo://.github/workflows/check_diffs.yml",
@@ -16,13 +16,13 @@
         },
         {
           "resource": "repo://.github/workflows/integration_tests.yml",
-          "version": "repo-file-v1:sha256:859418e2d625a4943f289edae6c9b3a43f1054ae95ef036ab49fbc1e9ae38efa"
+          "version": "repo-file-v1:sha256:5c2d3b82292d3d9b1e1e22058be004c25f94be4aa9c21206c6200b15750f95c6"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-10-29T08:20:01.046Z"
+    "at": "2026-12-02T08:22:09.653Z"
   }
 }
