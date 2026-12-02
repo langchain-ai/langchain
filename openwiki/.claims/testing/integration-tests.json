@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0d27031cc8a8369cd3ee3f8d51e01e874adf07ea012db732dfa78f321cce6c67",
+  "pageVersion": "sha256:d2dddfb3b0f74ca2c4e3648783cc48120e0fadbfd0edcac488644b02531c033f",
   "claims": [
     {
       "id": "claim_1d60970c94894e56b803c4a5dd29b5e1",
@@ -103,8 +103,8 @@
       "statement": "External partner packages (langchain-google, langchain-aws) live in separate GitHub repositories and are checked out and reorganized into libs/partners/ structure during integration_tests.yml, with local editable installs overlaid to test against the current branch's langchain code.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/integration_tests.yml#L180-L207",
-          "version": "repo-lines-v1:sha256:5b9aaeae8e8e4147295198397e709dfe42465c2d5367cb333e622ee4852257ef:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1NjM5ZDFjYzRlNzE2NmUyYzlhYjNhM2Y4YTllMmIwMzNjYjcxNDZiYWU2MWU1YzZkOWM4YjIwYzEzYTNlZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmNTRlMjI4NzhmYTFiNzg5MjAyZDA3NDkyOGM3ODBjN2I5MWJhNDIzODI1ZjI5MTJiZTI3YTZkN2YwOTRhODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0NmZmMzU1ZGZmZDExNTNiMDQ2NzhiMGIzMDVjNDBhNmU0MDNmYjk1YzEzNDUxNzZlODRmNTEzZTQyZmFiNjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQyYjcxOWQ0ZDdiY2UyYzFkNTdjZjQ1NjhhYWY3ZjMxYjY3ZjhhMmFkZDEzYWUzMDQxODRiMjMwOTU5ZGE2ZGEifQ"
+          "resource": "repo://.github/workflows/integration_tests.yml#L176-L245",
+          "version": "repo-lines-v1:sha256:5e9ef6638a0644ba20c985677bec7194d1e19113d7e97a64e6b892334b3090c0:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1NjM5ZDFjYzRlNzE2NmUyYzlhYjNhM2Y4YTllMmIwMzNjYjcxNDZiYWU2MWU1YzZkOWM4YjIwYzEzYTNlZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyMzA3MzdhMjFmYWIzYjUzMjU2OWUxNGJkYTkyMzc0YjQ4NDc4NGNhZWZhOTgyZDIzYjU0ZjRhNjhjNDc4YTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0NmZmMzU1ZGZmZDExNTNiMDQ2NzhiMGIzMDVjNDBhNmU0MDNmYjk1YzEzNDUxNzZlODRmNTEzZTQyZmFiNjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVjNTZmYTBhMzEzZjc0ZGRkZTRkMWM2M2UxY2RmMGJhMWExMDQ4ZTY3NmQ4OTI0YTZjOTNjYmEyMjc4MTNiNDYifQ"
         }
       ]
     },
@@ -262,21 +262,49 @@
     },
     {
       "id": "claim_bf080525965244f9846fcbcbaec5cc50",
-      "statement": "Extended testing installs conditional dependencies from extended_testing_deps.txt and runs with --only-extended marker for complex multi-package workflows; test-dependents job in integration_tests.yml tests external packages like deepagents against local langchain to catch breaking changes.",
+      "statement": "Integration test concurrency is managed per (working-directory, python-version) tuple; same-package runs are serialized via GitHub Actions concurrency groups to prevent racing credential usage, while different Python version matrix legs within one workflow run execute in parallel.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/integration_tests.yml#L354-L406",
-          "version": "repo-lines-v1:sha256:aa7a8a8922797f600a88b5b27ff8eaa39f43dc7bcca7ca01a75e6efaa2fcc069:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0N2IyY2U4MjMxZjEyYzFjYzFhYjEyYjRkM2VhNTcyNTkzZDgzYTU3OTBlMTk0NDBkNmQ0NTAzZTYwM2NlZjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwY2ZkMjNkZTlmZWFmNjJmYzcwNGZmMWQyZGNiOTUwYzhmYWI2ZTExOTA0MzkzYTAzNGZjNDc5ZDE1NWIxMGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzZjkxNmFjMTExYTM3ZTRlOTRkMzBiNTE1Y2Y2ODMyYmQ0OWI2ZWI1MzcyYzEzMTExNzNiOWQ3MzVjOWEyYWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://.github/workflows/integration_tests.yml#L159-L169",
+          "version": "repo-lines-v1:sha256:928877c401e9b393216be78eb40b533b1780cbf33447825997019808aa67dca3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3NDQ0NTU2YTI3OGIzOGNmNjU1NzVmMWYxNGQwZDIzMjdlNTlmNzk2Yjg1NjkwY2QzYmIzNDlmZmIyYzlhNjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkM2RkODg0ODY1MWI5ZWY5OTAzY2FiNmQ1YzdmNGQ5MjBiMWY4M2E2ZTM4YWU4NTA1ZjhhNTA5YjU4YzgwZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIzYWZiOGExNzQ0MzZkNTk1MTZjMGEwNjliYTdmN2UyMTJlMDAyMDk0ZWNlNzI1YWFjODBiODhlMDdlNTFlYTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVlYjBmYzNmMGY1Zjc2ODY3YmUzOTQyMTAzY2EzZTA2MThmYTU4ZTFkY2M4NTZiMzljODNjZjk2ZWNiNjM2NTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_91261f2d66d743ebb5a4aa031ef44b10",
+      "statement": "Module-scoped vcr_cassette_dir fixtures organize cassettes by test module name in langchain_v1 and partner packages, with custom conftest.py files in each package registering VCR serializers and redaction handlers via pytest_recording_configure hooks.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/tests/integration_tests/conftest.py#L28-L33",
+          "version": "repo-lines-v1:sha256:c07f93990d02fa5f77fa71acb95580ada8744a98c94f91d72e1381f0077d3147:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWI1NmVlNDI4YWJmYjA5YjhmNTYxMmYwNmVjMTMwMDdlZWM4MWNhNTQyNWZmNmIyMGNhZWZmZjFlYjhjMDQ2MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWJjZDJhYmU5MTg5M2Y3YmI0YTQzYjE2NDJkZjA3M2VkNzAyODdlOTNmNjE1MTY4YzE1OTNjNDM0ZDE5NzVjMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDFjNGI2NjE0MWY3MWE4OWJmOGRhZjNlM2E1YTNjMTA1NTgxYWZlYTZhYmNmYTczYTlmNWVjYTE3YmExN2IxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         },
         {
-          "resource": "repo://libs/core/extended_testing_deps.txt",
-          "version": "repo-file-v1:sha256:57f239031cda372f4fb76bd1a27c2e0054ca593a32b6c3f6827802598437f2e7"
+          "resource": "repo://libs/partners/anthropic/tests/conftest.py#L43-L45",
+          "version": "repo-lines-v1:sha256:4e1bed4a5f6a089ec36133cb8049f3d077fdf4ba63dc15af1280cbeff264c095:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWY1OTEzZGY3NGE2ZjM1ODI1ZWFmYWQ3NjU3N2NjYmIyMmRkM2ZmMzE1NzllYTZiNDA5M2IxZDNkMmViZmQyNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDYxODVjMDU3NjFhMjEwY2Y0MjQ3OTQ1NTM3MTE5YTQyOTBmOGYwNDM0YTRhZDMzYmUwMmYxNmUzNzU4YmI1ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWQ1Mzg2ODkwYjFkNzdhYzM2MjlmNzg1ZjRhODA0NjU2MDg4ODJjNjczYTY1NWRmNmI0NDNhOGZiOWI4MjhhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://libs/partners/openai/tests/conftest.py#L1-L10",
+          "version": "repo-lines-v1:sha256:178a83406b111cae8b9945220d636751deb8ed3bd88e5f84b74a590e38709789:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmMjM0NzlhNmI0MWE4ZTk0ZGQ1OTk5ZTM2ODM0MWEwNGIxMzU5NDc5ZmIzMzgxMDgwOTYwYjlhZWUyMmUyOTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmZjI1MDY3NDRlNzQ5NDAzNzkyODEwNTU5ZTYwNTkzNGRhNzUzMmFiMTcxYmQxNTdkN2E0ODBjNTgzOWU4YWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_661cdb93b48b4a66a73d11b940d9f416",
+      "statement": "LangChain core organizes middleware integration tests (ShellToolMiddleware, HumanInTheLoopMiddleware) in libs/langchain_v1/tests/integration_tests/agents/middleware/, parameterized across multiple provider models (Anthropic, OpenAI) to validate end-to-end agent behavior.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/tests/integration_tests/agents/middleware/test_human_in_the_loop_integration.py#L1-L80",
+          "version": "repo-lines-v1:sha256:64cff1edba5bb20e07e95dc6e4dfdf4603a2ecc2a72305d700aa86073e84d43d:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzODI4NGEwZWJiZTAxYWMzMzJkOWI3MTI0ZWMzZjdjZGRjNjg3OThiNDU1ZTRlNDJiZDhmNzZmNTYyYWU2M2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2YmJjZDM5YjkwYTc1NTYyZDMyNTUwZGVmZTlhOWRhMmZmOGQzZWM2NmQ4NWY5ODdmMzBiOThlMWMyMzJkNGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiZmYzZDFmYzE0YjE4Njc4Mzg4NTg5ODcwOTI3OWNkYmJjM2FhZThiZWQ0OWU1MmVkNzgwMGE0NTkzOTJmZWUifQ"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/tests/integration_tests/agents/middleware/test_shell_tool_integration.py#L1-L48",
+          "version": "repo-lines-v1:sha256:f4dd2ad8ba20d34db7707ecdddf6560926d9715cbdf874e84e4fc5eacf7d59d3:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0ODA1OGZlZDIxZWI5MGVlOWFjYTViZjJiMWViYmQ1NjdhY2VhNWM5ODQzYTFkMGMxZWE1Y2YyYjI0YmVjMTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5YjFlODM0ODM2OWU4N2RhZWI3MmYxNjkxZWVhNjJmYzUyZjdjNTEwM2ExMzRkZTY5YjE3YzExNmYwMmZkZTYifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-18T08:17:15.497Z"
+    "at": "2026-12-02T08:22:09.653Z"
   }
 }

@@ -3,15 +3,15 @@ type: "Workflow"
 title: "Agent Execution: Agentic Loops and State Management"
 description: "Detailed walkthrough of agent lifecycle, execution loops, state management, tool calling, error handling, and observability in LangChain agents."
 tags: ["agents", "agentic-loop", "middleware", "tool-calling", "state-management", "observability"]
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-11-18T08:17:15.497Z
 sources:
   - id: openwiki-source-71e882e1ac9757ea8e959a7c
     resource: repo://libs/langchain_v1/langchain/agents/factory.py
   - id: openwiki-source-03e8ca0eebe37feda8566793
     resource: repo://libs/langchain_v1/langchain/agents/middleware/types.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-06T08:17:28.425Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-02T08:22:09.653Z
 ---
 
 # Agent Execution: Agentic Loops and State Management
@@ -29,14 +29,25 @@ This document explains the agent lifecycle, loop control, state management, midd
 
 ### Initialization Phase
 
-When `create_agent()` is called, the factory:
+When `create_agent()` is called, the factory orchestrates a multi-stage initialization:
 
-1. **Resolves the model**: Converts string identifiers (e.g., `"openai:gpt-4o"`) to `BaseChatModel` instances via `init_chat_model()`.
-2. **Normalizes tools**: Converts callables to `BaseTool` instances, preserves `BaseTool` and dict-based tools.
-3. **Sets up structured output**: Creates pseudo-tools if `response_format` is provided (for `ToolStrategy`).
-4. **Composes middleware**: Chains `wrap_model_call` and `wrap_tool_call` handlers, merges state schemas, registers node hooks.
-5. **Constructs the graph**: Builds a LangGraph `StateGraph` with model, tools, and middleware nodes.
-6. **Compiles**: Returns a `CompiledStateGraph` ready for execution.
+1. **Resolves the model**: Converts string identifiers (e.g., `"openai:gpt-4o"`) to `BaseChatModel` instances via `init_chat_model()`. Direct model instances are used as-is.
+
+2. **Normalizes tools**: Converts Python callables to `BaseTool` instances via auto-wrapping. Preserves `BaseTool` instances and dict-based provider tools (unchanged). Collects tools from middleware via their `tools` attribute.
+
+3. **Sets up structured output**: If `response_format` is provided, normalizes it to a strategy (ToolStrategy, ProviderStrategy, or AutoStrategy). For AutoStrategy (auto-detection), converts to ToolStrategy upfront to calculate pseudo-tools, with possible replacement later based on model capabilities.
+
+4. **Composes middleware**: Collects middleware hooks by type (before_agent, after_agent, before_model, after_model, wrap_model_call, awrap_model_call, wrap_tool_call, awrap_tool_call). Chains handlers into single composed functions via `_chain_model_call_handlers()` and `_chain_tool_call_wrappers()`. Registers individual hook nodes in the graph (one per middleware instance per hook type).
+
+5. **Merges state schemas**: Combines middleware state schemas in order, then the user's optional `state_schema` parameter (which always wins conflicts). Resolves merged schemas into a single `AgentState` subclass.
+
+6. **Constructs the graph**: Builds a LangGraph `StateGraph` with:
+   - Model node (with sync/async support via RunnableCallable)
+   - Tools node (ToolNode if tools are present)
+   - Individual middleware hook nodes (before_agent, before_model, after_model, after_agent per middleware)
+   - Conditional edges for routing based on tool calls, jump_to state, and return_direct flags
+
+7. **Compiles and returns**: Calls `graph.compile()` with checkpointer, store, interrupts, debug mode, name, cache, and transformers (ToolCallTransformer, SubagentTransformer, then middleware and user transformers). Sets recursion limit to 9,999. Returns `CompiledStateGraph` ready for invoke/stream/ainvoke/astream.
 
 ### Agent State and State Schema
 
@@ -52,7 +63,7 @@ class AgentState(TypedDict, Generic[ResponseT]):
 
 **State fields:**
 - **`messages`**: Conversation history, merged via `add_messages` reducer (new messages append, not replace).
-- **`jump_to`**: Ephemeral routing hint set by middleware to override default flow ("tools", "model", or "end").
+- **`jump_to`**: Ephemeral routing hint set by middleware to override default flow ("tools", "model", or "end"). Automatically cleared per iteration.
 - **`structured_response`**: Parsed output when `response_format` is configured (omitted from input schema).
 
 Middleware can extend `AgentState` via `state_schema` parameter. When multiple middleware extend state, schemas are merged in order with user-provided `state_schema` winning conflicts.
@@ -66,37 +77,46 @@ The core loop iterates through three main phases until a stopping condition is m
 The model node calls the language model with the current message history and bound tools. Returns an `AIMessage` with optional `tool_calls`.
 
 **Flow:**
-1. `before_model` middleware hooks execute (state updates applied).
-2. Model is invoked with system prompt, messages, and bound tools.
-3. `after_model` middleware hooks execute (state updates applied).
-4. Response is handled (structured output parsing, invalid tool repair).
+1. `before_model` middleware hooks execute in order (state updates applied via reducers).
+2. Invalid tool calls are patched by inserting error ToolMessages into the message history.
+3. Model is invoked with system prompt, messages, and bound tools (via wrapped handler if middleware present).
+4. `wrap_model_call` middleware intercepts the model execution (outermost-first) and can retry, modify request, rewrite response, or short-circuit.
+5. `after_model` middleware hooks execute in reverse order (state updates applied).
+6. Response is handled: structured output parsed, invalid tool repair applied.
 
 ### Phase 2: Conditional Routing
 
 After the model produces a response, the agent decides what to do next:
 
-- **If `AIMessage.tool_calls` is present**: Route to tools node.
-- **If `state["jump_to"] == "model"`**: Loop back to `before_model`.
-- **If `state["jump_to"] == "end"`**: Skip to termination.
+- **If `state["jump_to"] == "end"`**: Skip to termination immediately.
+- **If `state["jump_to"] == "model"`**: Loop back to `before_model` (bypass tools).
+- **If `state["jump_to"] == "tools"`**: Route to tools node (even without tool_calls).
+- **If `AIMessage.tool_calls` is present and no pending structured output**: Route to tools node.
+- **If structured output tool was called**: Route to termination (instead of looping).
 - **If no tool calls and no structured output**: Terminate.
 
 ### Phase 3: Tool Execution
 
 If routing to tools, the agent:
 
-1. Matches each tool call to a registered tool.
+1. Matches each tool call to a registered tool by name.
 2. Executes the tool (wrapped by middleware `wrap_tool_call` handlers).
-3. Returns `ToolMessage` with result.
-4. Determines routing: loop back to model, or exit if `return_direct=True` or structured output was produced.
+3. Applies error handling: exceptions are caught and returned as error `ToolMessage` objects.
+4. Returns `ToolMessage` with result, tool call ID, and tool name.
+5. Determines routing: 
+   - If `return_direct=True` on the executed tool → terminate.
+   - If a structured output tool completed successfully → terminate.
+   - Otherwise → loop back to `before_model`.
 
 ### Loop Termination
 
 The agent stops when:
 
-- The model produces an `AIMessage` with no tool calls.
+- The model produces an `AIMessage` with no tool calls and no structured output pending.
 - A tool has `return_direct=True` and produces output.
 - A structured output tool completes (automatic termination with `ToolStrategy`).
 - `state["jump_to"] == "end"` is set by middleware.
+- Recursion limit (default 9,999) is exceeded.
 
 **Termination phase:**
 1. `after_agent` middleware hooks execute once (cleanup, logging, state finalization).
@@ -106,15 +126,15 @@ The agent stops when:
 
 ```mermaid
 graph TD
-    START["START"] --> BEFORE_AGENT["before_agent hooks<br/>(run once)"]
-    BEFORE_AGENT --> BEFORE_MODEL["before_model hooks<br/>(before each model call)"]
+    START["START"] --> ENTRY["Entry Node<br/>(before_agent or before_model)"]
+    ENTRY --> BEFORE_MODEL["before_model hooks<br/>(in loop)"]
     BEFORE_MODEL --> MODEL["Model Node<br/>(invoke LLM)"]
-    MODEL --> AFTER_MODEL["after_model hooks<br/>(after each model call)"]
+    MODEL --> AFTER_MODEL["after_model hooks<br/>(in loop)"]
     
-    AFTER_MODEL --> ROUTE{jump_to set?}
-    ROUTE -->|jump_to=='end'| AFTER_AGENT["after_agent hooks<br/>(run once)"]
-    ROUTE -->|jump_to=='model'| BEFORE_MODEL
-    ROUTE -->|no jump_to| ROUTE2{Tool calls?}
+    AFTER_MODEL --> ROUTE1{jump_to set?}
+    ROUTE1 -->|jump_to=='end'| AFTER_AGENT["after_agent hooks<br/>(run once)"]
+    ROUTE1 -->|jump_to=='model'| BEFORE_MODEL
+    ROUTE1 -->|no jump_to| ROUTE2{Tool calls<br/>present?}
     
     ROUTE2 -->|No| ROUTE3{Structured<br/>output?}
     ROUTE3 -->|Yes| TOOLS["Tools Node<br/>(structured tools)"]
@@ -182,15 +202,15 @@ def create_agent(
 | `tools` | Tool functions/schemas | `BaseTool`, callables, or dict schemas; can be empty |
 | `system_prompt` | System instructions | String or `SystemMessage`; prefixed to every model call |
 | `middleware` | Pre/post hooks and wrappers | Ordered list; first = outermost layer |
-| `response_format` | Structured output schema | `ToolStrategy`, `ProviderStrategy`, or Pydantic class |
-| `state_schema` | Custom state fields | Extends `AgentState` with application state |
+| `response_format` | Structured output schema | `ToolStrategy`, `ProviderStrategy`, `AutoStrategy`, or Pydantic class |
+| `state_schema` | Custom state fields | Extends `AgentState` with application state; wins field conflicts |
 | `checkpointer` | Conversation memory | Saves state per thread; enables resumption |
 | `store` | Cross-thread persistence | Retrieve context across conversations |
 | `interrupt_before/after` | Human-in-the-loop | Pause before/after named nodes |
-| `debug` | Verbose logging | Prints execution trace |
+| `debug` | Verbose logging | Prints execution trace (node transitions, state updates) |
 | `name` | Graph name | Used for subagent identification in multi-agent systems |
 | `cache` | Graph-level caching | Cache entire graph outputs |
-| `transformers` | Stream output formatters | Custom `StreamTransformer` factories |
+| `transformers` | Stream output formatters | Custom `StreamTransformer` factories (after ToolCallTransformer) |
 
 ## Tool Binding and Execution
 
@@ -201,7 +221,7 @@ Tools are bound to the model during agent creation. The factory accepts three fo
 1. **BaseTool instances** (preferred):
    ```python
    from langchain_core.tools import tool
-   
+
    @tool
    def search(query: str) -> str:
        """Search for information."""
@@ -335,7 +355,7 @@ class RetryMiddleware(AgentMiddleware):
 - **Retry** on transient errors (exponential backoff).
 - **Cache** responses by request hash.
 - **Fallback** to a different model.
-- **Modify request** (tools, system message, model settings).
+- **Modify request** (tools, system message, model settings) via `request.override()`.
 - **Rewrite response** (transform AI message content).
 - **Short-circuit** by not calling the handler (return cached result).
 
@@ -388,6 +408,9 @@ agent = create_agent(model="openai:gpt-4o", tools=[...], middleware=middleware)
 **State schema composition:**
 Middleware state schemas are merged in order: `middleware[0].state_schema`, `middleware[1].state_schema`, ..., then `agent.state_schema` (if provided). The agent's explicit `state_schema` always wins field conflicts, allowing users to override middleware annotations.
 
+**Node hook ordering:**
+Node hooks are registered individually per middleware. First middleware's before_agent runs first, last middleware's after_agent runs last. The graph chains them into a sequence using graph edges.
+
 ## Agent Execution Flow
 
 ### Synchronous vs. Asynchronous
@@ -415,28 +438,29 @@ The graph automatically chooses sync or async based on the execution context. If
 ### Detailed Execution Steps
 
 1. **Initialization** (`before_agent`):
-   - Middleware `before_agent` hooks run once, allowing setup and state injection.
+   - Middleware `before_agent` hooks run once in order, allowing setup and state injection.
    - State updates are merged using reducers (e.g., `add_messages` for messages).
 
 2. **Loop iteration**:
-   - **before_model**: Hooks run, allowing message filtering, tool narrowing, etc.
-   - **model**: Model is called with current messages + system prompt + bound tools.
-   - **after_model**: Hooks run for logging, validation, or routing overrides.
+   - **before_model**: Hooks run in order, allowing message filtering, tool narrowing, etc.
+   - **model**: Model is called with current messages + system prompt + bound tools, wrapped by middleware handlers.
+   - **after_model**: Hooks run in reverse order for logging, validation, or routing overrides.
 
 3. **Routing decision**:
    - If `state["jump_to"]` is set: Use it to route to target node.
-   - Else if `AIMessage` has `tool_calls`: Route to tools node.
+   - Else if `AIMessage` has `tool_calls` and no structured output: Route to tools node.
+   - Else if structured output tool call present: Route to tools (will be executed).
    - Else if no tool calls and no structured output: Route to termination.
 
 4. **Tool execution** (if routed to tools):
    - Each tool call is matched to a registered tool.
-   - `wrap_tool_call` middleware intercepts execution.
+   - `wrap_tool_call` middleware intercepts execution (outer-first).
    - Tool result is wrapped in a `ToolMessage`.
    - Routing: If any tool has `return_direct=True` or structured output was produced: skip tools loop, go to termination.
    - Otherwise: Loop back to `before_model`.
 
 5. **Termination** (`after_agent`):
-   - Middleware `after_agent` hooks run once for cleanup, logging, or final state updates.
+   - Middleware `after_agent` hooks run once in reverse order for cleanup, logging, or final state updates.
    - Graph returns the final state (messages + optional structured response).
 
 ## Loop Control: Max Iterations and Stopping Criteria
@@ -457,7 +481,7 @@ result = agent.invoke(
 The agent stops under these conditions:
 
 1. **No tool calls**: Model returns `AIMessage` with empty `tool_calls` list.
-2. **Structured output complete**: A `ToolStrategy` structured tool was executed.
+2. **Structured output complete**: A `ToolStrategy` structured tool was executed successfully.
 3. **return_direct flag**: A tool with `return_direct=True` completes.
 4. **jump_to == "end"**: Middleware explicitly routes to termination.
 5. **Recursion limit exceeded**: Graph hits configured recursion limit.
@@ -678,7 +702,7 @@ When a model generates a tool call with:
 - **Malformed arguments** (JSON parse error, missing required fields)
 - **Unknown tool name**
 
-The agent automatically patches these by inserting error `ToolMessage` objects before retrying the model. Middleware can intercept these via `wrap_model_call` or `after_model` hooks.
+The agent automatically patches these by inserting error `ToolMessage` objects into the message history before retrying the model. This happens during the model invocation phase via `_patch_invalid_tool_calls()`. Middleware can intercept these patched messages via `wrap_model_call` or `after_model` hooks.
 
 ### Middleware-Induced Tool Mismatches
 
@@ -687,6 +711,7 @@ If middleware adds tools via `wrap_model_call` but doesn't handle their executio
 ```
 ValueError: DYNAMIC_TOOL_ERROR_TEMPLATE
 Unknown tools: [dynamic_tool]
+Registered tools: [...]
 ```
 
 **Solutions:**
@@ -803,107 +828,16 @@ class ContextMiddleware(AgentMiddleware):
         return None
 ```
 
-### Caching and Streaming
+### Resource Limits and Timeouts
 
-Enable graph-level caching and configure stream transformers:
+Configure execution constraints:
 
 ```python
-from langgraph.cache.base import BaseCache
-
-agent = create_agent(
-    model="openai:gpt-4o",
-    tools=[...],
-    cache=my_cache,  # Cache entire graph outputs
-    transformers=[my_transformer]  # Custom stream formatters
-)
-
-# Stream with updates
-for chunk in agent.stream(
+result = agent.invoke(
     {"messages": [...]},
-    stream_mode="updates",
-    config={"recursion_limit": 100}
-):
-    print(chunk)
-```
-
-## Testing and Debugging
-
-### Debug Mode
-
-Enable verbose logging:
-
-```python
-agent = create_agent(
-    model="openai:gpt-4o",
-    tools=[...],
-    debug=True
+    config={
+        "recursion_limit": 10,  # Max loop iterations
+        "timeout": 30.0,        # Timeout in seconds
+    }
 )
-
-result = agent.invoke({"messages": [...]}, debug=True)
-# Prints node transitions, state updates, and execution trace
 ```
-
-### Mocking Tools for Unit Tests
-
-```python
-from langchain_core.tools import tool
-
-@tool
-def mock_search(query: str) -> str:
-    """Mock search tool."""
-    if "AI" in query:
-        return "Artificial Intelligence is..."
-    return "No results"
-
-agent = create_agent(
-    model="openai:gpt-4o",
-    tools=[mock_search]
-)
-
-# Test agent
-result = agent.invoke({"messages": [{"role": "user", "content": "Tell me about AI"}]})
-assert "Artificial Intelligence" in result["messages"][-1].content
-```
-
-### Testing Middleware
-
-```python
-from langchain.agents import ModelRequest, ModelResponse
-from langchain_core.messages import AIMessage
-
-def test_retry_middleware():
-    middleware = SmartRetryMiddleware()
-    request = ModelRequest(model=model, messages=[], tools=[])
-    
-    call_count = 0
-    def failing_handler(req):
-        nonlocal call_count
-        call_count += 1
-        if call_count < 2:
-            raise ValueError("Transient error")
-        return ModelResponse(result=[AIMessage(content="Success")])
-    
-    result = middleware.wrap_model_call(request, failing_handler)
-    assert call_count == 2  # Retried once
-    assert "Success" in result.result[0].content
-```
-
-## Integration with LangGraph
-
-Agents created by `create_agent()` are LangGraph `StateGraph` instances that can:
-
-1. **Be subgraphs**: Added to larger agent networks for multi-agent systems.
-2. **Use interrupts**: Pause execution for human review or intervention.
-3. **Stream outputs**: Real-time token-by-token responses.
-4. **Support nested graphs**: Hierarchical agentic structures.
-
-The `name` parameter helps identify subagents in trace logs and error messages.
-
-## Related Concepts
-
-- **Chat Models**: Language models that accept messages and return responses (see `/openwiki/concepts/chat-models.md`)
-- **Tools**: Schema-driven functions that agents can invoke (see `/openwiki/concepts/tools.md`)
-- **Middleware Framework**: Base classes and decorators for custom extensions (see `/openwiki/workflows/middleware.md`)
-- **Streaming**: Real-time output via `stream()` and `astream()`
-- **Structured Output**: Type-safe results from language models
-- **Composability**: Building complex workflows from agents and tools (see `/openwiki/workflows/composability.md`)
