@@ -459,13 +459,22 @@ def test_dispatch_search_result_carries_schemas() -> None:
     assert "call_tool(name, arguments)" in search.content
 
 
-def test_dispatch_rejects_a_tool_that_was_not_found() -> None:
+def test_dispatch_runs_a_searchable_tool_the_model_learned_of_without_a_search() -> None:
+    # Something other than a search, such as a skill, told the model about the tool.
     agent, _ = _dispatch_agent([[_dispatch("refund_order", "c1", order_id="42")]])
     result = agent.invoke({"messages": [HumanMessage("refund 42")]})
 
     reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
-    assert (reply.name, reply.status) == ("call_tool", "error")
-    assert "has not been found yet" in reply.content
+    assert (reply.name, reply.content) == ("refund_order", "Refunded 42")
+
+
+def test_dispatch_checks_arguments_of_a_tool_no_search_returned() -> None:
+    agent, _ = _dispatch_agent([[_dispatch("refund_order", "c1", wrong="42")]])
+    result = agent.invoke({"messages": [HumanMessage("refund 42")]})
+
+    reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert reply.status == "error"
+    assert "order_id" in reply.content
 
 
 def test_dispatch_rejects_an_unknown_tool() -> None:

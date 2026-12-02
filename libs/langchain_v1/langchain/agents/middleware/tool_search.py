@@ -374,13 +374,15 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         )
 
     def _dispatch_problem(
-        self, name: object, arguments: object, catalog: dict[str, BaseTool], loaded: dict[str, str]
+        self, name: object, arguments: object, catalog: dict[str, BaseTool]
     ) -> str | None:
-        """Return why `call_tool(name, arguments)` can't run, or `None` if it can."""
+        """Return why `call_tool(name, arguments)` can't run, or `None` if it can.
+
+        Any searchable tool can run, found or not: the model may have learned its
+        name and schema elsewhere, and hiding a tool does not block it.
+        """
         if not isinstance(name, str) or name not in catalog:
             return f"No tool named {name!r}. Use {SEARCH_TOOL_NAME} to find tools."
-        if name not in loaded:
-            return f"Tool {name!r} has not been found yet. Call {SEARCH_TOOL_NAME} first."
         if not isinstance(arguments, dict):
             return "`arguments` must be an object of the tool's arguments."
         return _schema_problem(catalog[name], arguments)
@@ -390,8 +392,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             name: str, runtime: ToolRuntime, arguments: dict[str, Any] | None = None
         ) -> str:
             catalog = {tool.name: tool for tool in self._catalog(runtime)}
-            loaded = _loaded(runtime.state)
-            problem = self._dispatch_problem(name, _as_object(arguments or {}), catalog, loaded)
+            problem = self._dispatch_problem(name, _as_object(arguments or {}), catalog)
             msg = problem or "The call could not be dispatched."
             raise ToolException(msg)
 
@@ -413,13 +414,12 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         if self.loading != "dispatch":
             return response
         catalog = {t.name: t for t in request.tools if self._is_searchable(t)}
-        loaded = _loaded(request.state)
 
         def direct(call: ToolCall) -> ToolCall:
             name = call["args"].get("name")
             arguments = _as_object(call["args"].get("arguments") or {})
             if call["name"] != DISPATCH_TOOL_NAME or self._dispatch_problem(
-                name, arguments, catalog, loaded
+                name, arguments, catalog
             ):
                 return call
             args = cast("dict[str, Any]", arguments)
