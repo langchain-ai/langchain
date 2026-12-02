@@ -31,7 +31,7 @@ def _paused(index: int) -> AIMessage:
                 "input": {"query": "langgraph latest release"},
             },
         ],
-        response_metadata={"stop_reason": "pause_turn"},
+        response_metadata={"model_provider": "anthropic", "stop_reason": "pause_turn"},
         id=f"paused-{index}",
     )
 
@@ -39,7 +39,7 @@ def _paused(index: int) -> AIMessage:
 def _final() -> AIMessage:
     return AIMessage(
         content="The latest release is 1.2.",
-        response_metadata={"stop_reason": "end_turn"},
+        response_metadata={"model_provider": "anthropic", "stop_reason": "end_turn"},
         id="final",
     )
 
@@ -115,6 +115,25 @@ def test_turn_that_is_not_paused_is_returned_as_is(stop_reason: str | None) -> N
         content="Done.",
         response_metadata={} if stop_reason is None else {"stop_reason": stop_reason},
     )
+    handler = _ScriptedHandler([reply, _final()])
+
+    response = AnthropicPauseTurnMiddleware().wrap_model_call(
+        _request([HumanMessage("Hi")]), handler
+    )
+
+    assert len(handler.requests) == 1
+    assert isinstance(response, ModelResponse)
+    assert response.result == [reply]
+
+
+@pytest.mark.parametrize("model_provider", ["openai", None])
+def test_pause_from_another_provider_is_returned_as_is(
+    model_provider: str | None,
+) -> None:
+    metadata = {"stop_reason": "pause_turn"}
+    if model_provider is not None:
+        metadata["model_provider"] = model_provider
+    reply = AIMessage(content="Done.", response_metadata=metadata)
     handler = _ScriptedHandler([reply, _final()])
 
     response = AnthropicPauseTurnMiddleware().wrap_model_call(

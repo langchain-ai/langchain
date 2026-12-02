@@ -171,7 +171,11 @@ def _is_paused(messages: list[BaseMessage]) -> bool:
     """Return whether the last message is an AI message Anthropic paused."""
     if not messages or not isinstance(messages[-1], AIMessage):
         return False
-    return messages[-1].response_metadata.get("stop_reason") == "pause_turn"
+    metadata = messages[-1].response_metadata
+    return (
+        metadata.get("model_provider") == "anthropic"
+        and metadata.get("stop_reason") == "pause_turn"
+    )
 
 
 def _continuation(request: ModelRequest, turn: list[BaseMessage]) -> ModelRequest:
