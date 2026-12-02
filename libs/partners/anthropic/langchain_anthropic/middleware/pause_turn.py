@@ -39,8 +39,6 @@ def _get_trace_policy() -> Any:
 
 _TRACE_POLICY = _get_trace_policy()
 
-_RESUMABLE_STOP_REASONS = frozenset({"pause_turn", "compaction"})
-
 
 class PauseTurnLimitExceededError(Exception):
     """Raised when a turn is still paused after the allowed continuations.
@@ -59,11 +57,10 @@ class PauseTurnLimitExceededError(Exception):
         """
         self.max_continuations = max_continuations
         self.messages = messages
-        stop_reason = messages[-1].response_metadata.get("stop_reason")
         msg = (
-            f"The model turn was still paused (stop_reason {stop_reason!r}) after "
+            "The model turn was still paused (stop_reason 'pause_turn') after "
             f"{max_continuations} continuations. Raise `max_continuations` on "
-            "`AnthropicPauseTurnMiddleware` to let longer turns finish."
+            "`AnthropicPauseTurnMiddleware` to let longer server-tool turns finish."
         )
         super().__init__(msg)
 
@@ -75,9 +72,7 @@ class AnthropicPauseTurnMiddleware(AgentMiddleware):
     own and can pause a long turn before it finishes. The response then ends with
     `stop_reason: "pause_turn"`, sometimes with a server tool call that has not
     run yet, and carries no client tool calls, so the agent loop would end the run
-    on the unfinished turn. With `pause_after_compaction`, Anthropic likewise ends
-    a response with `stop_reason: "compaction"` after it compacts the context and
-    before the model answers.
+    on the unfinished turn.
 
     This middleware sends a paused response back unchanged, with the same tools
     and no added user message, until the turn ends. Every response, paused or
@@ -198,7 +193,7 @@ def _is_paused(messages: list[BaseMessage]) -> bool:
     metadata = messages[-1].response_metadata
     return (
         metadata.get("model_provider") == "anthropic"
-        and metadata.get("stop_reason") in _RESUMABLE_STOP_REASONS
+        and metadata.get("finish_state") == "suspended"
     )
 
 

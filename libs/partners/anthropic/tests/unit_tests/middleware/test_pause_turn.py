@@ -31,7 +31,11 @@ def _paused(index: int) -> AIMessage:
                 "input": {"query": "langgraph latest release"},
             },
         ],
-        response_metadata={"model_provider": "anthropic", "stop_reason": "pause_turn"},
+        response_metadata={
+            "model_provider": "anthropic",
+            "stop_reason": "pause_turn",
+            "finish_state": "suspended",
+        },
         id=f"paused-{index}",
     )
 
@@ -39,7 +43,11 @@ def _paused(index: int) -> AIMessage:
 def _final() -> AIMessage:
     return AIMessage(
         content="The latest release is 1.2.",
-        response_metadata={"model_provider": "anthropic", "stop_reason": "end_turn"},
+        response_metadata={
+            "model_provider": "anthropic",
+            "stop_reason": "end_turn",
+            "finish_state": "complete",
+        },
         id="final",
     )
 
@@ -47,7 +55,11 @@ def _final() -> AIMessage:
 def _compacted() -> AIMessage:
     return AIMessage(
         content=[{"type": "compaction", "content": "Summary of the conversation."}],
-        response_metadata={"model_provider": "anthropic", "stop_reason": "compaction"},
+        response_metadata={
+            "model_provider": "anthropic",
+            "stop_reason": "compaction",
+            "finish_state": "complete",
+        },
         id="compacted",
     )
 
@@ -117,18 +129,17 @@ def test_continues_until_the_turn_ends() -> None:
     assert response.result == [first, second, _final()]
 
 
-def test_continues_after_compaction() -> None:
-    question = HumanMessage("What is the latest LangGraph release?")
+def test_compaction_is_returned_as_is() -> None:
     compacted = _compacted()
     handler = _ScriptedHandler([compacted, _final()])
 
     response = AnthropicPauseTurnMiddleware().wrap_model_call(
-        _request([question]), handler
+        _request([HumanMessage("Hi")]), handler
     )
 
-    assert [r.messages for r in handler.requests] == [[question], [question, compacted]]
+    assert len(handler.requests) == 1
     assert isinstance(response, ModelResponse)
-    assert response.result == [compacted, _final()]
+    assert response.result == [compacted]
 
 
 @pytest.mark.parametrize("stop_reason", ["end_turn", "tool_use", "max_tokens", None])
@@ -152,7 +163,7 @@ def test_turn_that_is_not_paused_is_returned_as_is(stop_reason: str | None) -> N
 def test_pause_from_another_provider_is_returned_as_is(
     model_provider: str | None,
 ) -> None:
-    metadata = {"stop_reason": "pause_turn"}
+    metadata = {"stop_reason": "pause_turn", "finish_state": "suspended"}
     if model_provider is not None:
         metadata["model_provider"] = model_provider
     reply = AIMessage(content="Done.", response_metadata=metadata)
