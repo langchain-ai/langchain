@@ -682,14 +682,6 @@ _PROFILES: dict[str, dict[str, Any]] = {
             },
         },
     },
-    "claude-sonnet-4-5": {
-        "image_url_inputs": True,
-        "pdf_inputs": True,
-        "pdf_tool_message": True,
-        "image_tool_message": True,
-        "structured_output": True,
-        "tool_call_streaming": True,
-    },
     "claude-sonnet-4-6": {
         "name": "Claude Sonnet 4.6",
         "release_date": "2026-02-17",

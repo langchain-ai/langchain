@@ -411,9 +411,8 @@ def test_anthropic_proxy_from_environment() -> None:
 
 def test_set_default_max_tokens() -> None:
     """Test the set_default_max_tokens function."""
-    # Test claude-sonnet-4-5 models
-    llm = ChatAnthropic(model="claude-sonnet-4-5-20250929", anthropic_api_key="test")
-    assert llm.max_tokens == 64000
+    llm = ChatAnthropic(model="claude-sonnet-5-5", anthropic_api_key="test")
+    assert llm.max_tokens == 128000
 
     # Test claude-haiku-4-5 models
     llm = ChatAnthropic(model="claude-haiku-4-5-20251001", anthropic_api_key="test")
@@ -3958,21 +3957,22 @@ def test_user_profile_id_absent_by_default() -> None:
 
 
 def test_anthropic_model_params() -> None:
-    llm = ChatAnthropic(model=MODEL_NAME)
+    model_name = "claude-sonnet-5-5"
+    llm = ChatAnthropic(model=model_name)
 
     ls_params = llm._get_ls_params()
     assert ls_params == {
         "ls_provider": "anthropic",
         "ls_model_type": "chat",
-        "ls_model_name": MODEL_NAME,
-        "ls_max_tokens": 64000,
+        "ls_model_name": model_name,
+        "ls_max_tokens": 128000,
         "ls_temperature": None,
     }
     assert llm.metadata is not None
     assert llm.metadata["lc_versions"]["langchain-anthropic"] == __version__
 
-    ls_params = llm._get_ls_params(model=MODEL_NAME)
-    assert ls_params.get("ls_model_name") == MODEL_NAME
+    ls_params = llm._get_ls_params(model=model_name)
+    assert ls_params.get("ls_model_name") == model_name
 
 
 def test_streaming_cache_token_reporting() -> None:
@@ -4994,11 +4994,11 @@ def test_claude_opus_5_profile_supports_structured_output() -> None:
 
 
 def test_profile() -> None:
-    model = ChatAnthropic(model="claude-sonnet-4-5-20250929")
+    model = ChatAnthropic(model="claude-haiku-4-5-20251001")
     assert model.profile
     assert not model.profile["structured_output"]
 
-    model = ChatAnthropic(model="claude-sonnet-4-5")
+    model = ChatAnthropic(model="claude-haiku-4-5")
     assert model.profile
     assert model.profile["structured_output"]
     assert model.profile["tool_calling"]
@@ -5008,26 +5008,39 @@ def test_profile() -> None:
     assert not model.profile["tool_calling"]
 
     # Test we didn't mutate
-    model = ChatAnthropic(model="claude-sonnet-4-5")
+    model = ChatAnthropic(model="claude-haiku-4-5")
     assert model.profile
     assert model.profile["tool_calling"]
 
     # Test passing in profile
-    model = ChatAnthropic(model="claude-sonnet-4-5", profile={"tool_calling": False})
+    model = ChatAnthropic(model="claude-haiku-4-5", profile={"tool_calling": False})
     assert model.profile == {"tool_calling": False}
 
 
+@pytest.mark.parametrize(
+    "model_name", ["claude-sonnet-4-5", "claude-sonnet-4-5-20250929"]
+)
+def test_retired_sonnet_45_has_no_profile(model_name: str) -> None:
+    model = ChatAnthropic(model=model_name)
+    assert model.profile is None
+    assert model.max_tokens == 4096
+
+
+@patch.dict(
+    "langchain_anthropic.chat_models._MODEL_PROFILES",
+    {"test-model": {"max_input_tokens": 200000}},
+)
 def test_profile_1m_context_beta() -> None:
-    model = ChatAnthropic(model="claude-sonnet-4-5")
+    model = ChatAnthropic(model="test-model")
     assert model.profile
     assert model.profile["max_input_tokens"] == 200000
 
-    model = ChatAnthropic(model="claude-sonnet-4-5", betas=["context-1m-2025-08-07"])
+    model = ChatAnthropic(model="test-model", betas=["context-1m-2025-08-07"])
     assert model.profile
     assert model.profile["max_input_tokens"] == 1000000
 
     model = ChatAnthropic(
-        model="claude-sonnet-4-5",
+        model="test-model",
         betas=["token-efficient-tools-2025-02-19"],
     )
     assert model.profile
@@ -5036,7 +5049,7 @@ def test_profile_1m_context_beta() -> None:
 
 async def test_model_profile_not_blocking() -> None:
     with blockbuster_ctx():
-        model = ChatAnthropic(model="claude-sonnet-4-5")
+        model = ChatAnthropic(model="claude-sonnet-5-5")
         _ = model.profile
 
 
