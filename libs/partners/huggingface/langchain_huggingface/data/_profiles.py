@@ -16,6 +16,28 @@ https://docs.langchain.com/oss/python/langchain/models#updating-or-overwriting-p
 from typing import Any
 
 _PROFILES: dict[str, dict[str, Any]] = {
+    "Amazon-FMR/Ergo": {
+        "name": "Ergo 1.0",
+        "release_date": "2026-12-01",
+        "last_updated": "2026-12-01",
+        "open_weights": True,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "text_inputs": True,
+        "image_inputs": False,
+        "audio_inputs": False,
+        "video_inputs": False,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": False,
+        "temperature": False,
+        "tool_call_streaming": True,
+    },
     "ByteDance-Seed/UI-TARS-1.5-7B": {
         "name": "UI-TARS 1.5 7B",
         "release_date": "2025-04-16",
