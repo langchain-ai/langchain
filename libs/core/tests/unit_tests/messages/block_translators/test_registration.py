@@ -3,7 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from langchain_core.messages.block_translators import PROVIDER_TRANSLATORS
+from langchain_core.messages import AIMessage
+from langchain_core.messages.block_translators import (
+    PROVIDER_TRANSLATORS,
+    get_translator,
+)
 
 
 def test_all_providers_registered() -> None:
@@ -27,3 +31,32 @@ def test_all_providers_registered() -> None:
 
         if module_name not in PROVIDER_TRANSLATORS:
             pytest.fail(f"Block translator not registered: {module_name}")
+
+
+@pytest.mark.parametrize(
+    ("js_name", "python_name"),
+    [
+        ("google-genai", "google_genai"),
+        ("google-vertexai", "google_vertexai"),
+        ("bedrock-converse", "bedrock_converse"),
+    ],
+)
+def test_hyphenated_provider_names_resolve(js_name: str, python_name: str) -> None:
+    """LangChain.js provider names use hyphens where Python uses underscores."""
+    assert get_translator(js_name) is PROVIDER_TRANSLATORS[python_name]
+
+
+def test_unknown_provider_has_no_translator() -> None:
+    assert get_translator("not-a-provider") is None
+
+
+def test_content_blocks_from_js_labeled_message() -> None:
+    message = AIMessage(
+        content=[
+            {"type": "thinking", "thinking": "Let me think", "signature": "abc"},
+            {"type": "text", "text": "42"},
+        ],
+        response_metadata={"model_provider": "google-genai"},
+    )
+
+    assert [block["type"] for block in message.content_blocks] == ["reasoning", "text"]
