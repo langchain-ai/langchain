@@ -1711,6 +1711,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "gpt-daybreak-blue-latest": {
         "name": "Daybreak Blue",
+        "status": "deprecated",
         "release_date": "2026-08-07",
         "last_updated": "2026-08-07",
         "open_weights": False,
@@ -1751,6 +1752,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "gpt-daybreak-red-latest": {
         "name": "Daybreak Red",
+        "status": "deprecated",
         "release_date": "2026-08-07",
         "last_updated": "2026-08-07",
         "open_weights": False,

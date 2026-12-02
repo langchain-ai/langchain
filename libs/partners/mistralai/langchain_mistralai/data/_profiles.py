@@ -38,6 +38,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "codestral-latest": {
         "name": "Codestral (latest)",
@@ -61,6 +66,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "deepseek-v4-1-flash-1017": {
         "name": "DeepSeek V4.1 Flash 1017",
@@ -83,6 +93,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "magistral-medium-latest": {
         "name": "Magistral Medium (latest)",
@@ -106,6 +119,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "ministral-14b-2512": {
         "name": "Ministral 3 14B",
@@ -128,6 +146,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "ministral-14b-latest": {
         "name": "Ministral 3 14B (latest)",
@@ -150,6 +173,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "ministral-3b-2512": {
         "name": "Ministral 3 3B",
@@ -172,6 +200,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "ministral-3b-latest": {
         "name": "Ministral 3 3B (latest)",
@@ -194,6 +227,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "ministral-8b-2512": {
         "name": "Ministral 3 8B",
@@ -216,6 +254,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "ministral-8b-latest": {
         "name": "Ministral 3 8B (latest)",
@@ -238,6 +281,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-embed": {
         "name": "Mistral Embed",
@@ -281,6 +329,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-large-4": {
         "name": "Mistral Large 4",
@@ -303,6 +356,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-large-latest": {
         "name": "Mistral Large (latest)",
@@ -325,6 +383,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-medium-2604": {
         "name": "Mistral Medium 3.5",
@@ -348,6 +411,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-medium-latest": {
         "name": "Mistral Medium (latest)",
@@ -371,6 +439,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-small-2603": {
         "name": "Mistral Small 4",
@@ -393,6 +466,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-small-latest": {
         "name": "Mistral Small (latest)",
@@ -415,6 +493,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "voxtral-mini-latest": {
         "name": "Voxtral Mini (latest)",
@@ -479,6 +562,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "voxtral-small-latest": {
         "name": "Voxtral Small (latest)",
@@ -501,6 +589,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "zai-glm-5-3": {
         "name": "GLM-5.3",
@@ -522,6 +615,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": False,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "zai-glm-5-3-flash": {
         "name": "GLM-5.3-Flash",
@@ -544,5 +642,10 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
 }
