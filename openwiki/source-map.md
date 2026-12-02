@@ -58,17 +58,17 @@ sources:
     resource: repo://libs/partners/openai/langchain_openai/decisions/base.py
   - id: openwiki-source-bd29e79613d5f366a00068f5
     resource: repo://libs/standard-tests/langchain_tests/base.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-28T08:14:57.553Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-28T08:14:57.553Z
+    at: 2026-12-02T08:22:09.653Z
 ---
 
 ## Overview
 
 This page provides a quick reference for locating code by topic in the LangChain monorepo. The repository is organized as a multi-package workspace with a three-layer architecture:
 
-- **langchain-core** (v1.8.5): Base abstractions for messages, runnables, tools, prompts, language models, callbacks, and refusal handling
+- **langchain-core** (v1.8.6): Base abstractions for messages, runnables, tools, prompts, language models, callbacks, and refusal handling
 - **langchain** (v1.5.2): Orchestration, agent factory, middleware composition, and model initialization
 - **langchain-classic** (v1.0.8): Legacy chains, memory, retrieval abstractions, and backward compatibility
 - **partners** (`langchain-*` packages): Provider-specific implementations (OpenAI, Anthropic, Ollama, etc.)
@@ -129,7 +129,7 @@ Use this map to navigate directly to the code responsible for a given concept, u
 
 ```
 /libs/
-├── core/                           # langchain-core: Base abstractions (v1.8.4)
+├── core/                           # langchain-core: Base abstractions (v1.8.6)
 │   ├── langchain_core/
 │   │   ├── language_models/        # BaseChatModel and language model abstractions
 │   │   │   ├── chat_models.py      # Core chat model interface
@@ -307,7 +307,7 @@ Use this map to navigate directly to the code responsible for a given concept, u
 
 ## Architecture Layers
 
-### Layer 1: langchain-core (Base Abstractions, v1.8.2)
+### Layer 1: langchain-core (Base Abstractions, v1.8.6)
 Core interfaces and implementations used by all other packages:
 - **Message protocol**: AIMessage, HumanMessage, SystemMessage, ToolMessage with rich content blocks, including standard refusal blocks
 - **Runnable protocol**: Composable units with `invoke()`, `stream()`, `batch()` and async variants
