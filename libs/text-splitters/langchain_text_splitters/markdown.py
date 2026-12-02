@@ -184,9 +184,10 @@ class MarkdownHeaderTextSplitter:
             # Check each line against each of the header types (e.g., #, ##)
             for sep, name in self.headers_to_split_on:
                 is_standard_header = stripped_line.startswith(sep) and (
-                    # Header with no text OR header is followed by space
+                    # Header with no text OR header is followed by space or tab
                     # Both are valid conditions that sep is being used a header
-                    len(stripped_line) == len(sep) or stripped_line[len(sep)] == " "
+                    len(stripped_line) == len(sep)
+                    or stripped_line[len(sep)] in (" ", "\t")
                 )
                 is_custom_header = self._is_custom_header(stripped_line, sep)
 
@@ -463,7 +464,7 @@ class ExperimentalMarkdownSyntaxTextSplitter:
 
     # Match methods
     def _match_header(self, line: str) -> re.Match[str] | None:
-        match = re.match(r"^(#{1,6}) (.*)", line)
+        match = re.match(r"^(#{1,6})[ \t](.*)", line)
         # Only matches on the configured headers
         if match and match.group(1) in self.splittable_headers:
             return match
