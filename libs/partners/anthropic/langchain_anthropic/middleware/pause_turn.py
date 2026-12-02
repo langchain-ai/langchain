@@ -8,7 +8,7 @@ Requires:
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import cast
+from typing import Any, cast
 
 from langchain_core.messages import AIMessage, AnyMessage, BaseMessage
 
@@ -26,6 +26,18 @@ except ImportError as e:
         "Install it with: pip install langchain"
     )
     raise ImportError(msg) from e
+
+
+def _get_trace_policy() -> Any:
+    """Use tracing optimizations when supported by the installed LangChain."""
+    try:
+        from langchain.agents.middleware.types import TracePolicy, omit_payload
+    except ImportError:
+        return None
+    return TracePolicy(process_inputs=omit_payload)
+
+
+_TRACE_POLICY = _get_trace_policy()
 
 
 class PauseTurnLimitExceededError(Exception):
@@ -87,6 +99,8 @@ class AnthropicPauseTurnMiddleware(AgentMiddleware):
     Learn more about paused turns
     [here](https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools).
     """
+
+    trace_policy = _TRACE_POLICY
 
     def __init__(self, max_continuations: int = 5) -> None:
         """Initialize the middleware.
