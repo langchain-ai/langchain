@@ -44,6 +44,14 @@ def _final() -> AIMessage:
     )
 
 
+def _compacted() -> AIMessage:
+    return AIMessage(
+        content=[{"type": "compaction", "content": "Summary of the conversation."}],
+        response_metadata={"model_provider": "anthropic", "stop_reason": "compaction"},
+        id="compacted",
+    )
+
+
 def _request(messages: list[AnyMessage]) -> ModelRequest:
     return ModelRequest(
         model=cast(BaseChatModel, object()),
@@ -107,6 +115,20 @@ def test_continues_until_the_turn_ends() -> None:
     ]
     assert isinstance(response, ModelResponse)
     assert response.result == [first, second, _final()]
+
+
+def test_continues_after_compaction() -> None:
+    question = HumanMessage("What is the latest LangGraph release?")
+    compacted = _compacted()
+    handler = _ScriptedHandler([compacted, _final()])
+
+    response = AnthropicPauseTurnMiddleware().wrap_model_call(
+        _request([question]), handler
+    )
+
+    assert [r.messages for r in handler.requests] == [[question], [question, compacted]]
+    assert isinstance(response, ModelResponse)
+    assert response.result == [compacted, _final()]
 
 
 @pytest.mark.parametrize("stop_reason", ["end_turn", "tool_use", "max_tokens", None])
