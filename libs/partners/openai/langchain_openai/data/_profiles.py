@@ -80,6 +80,14 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "ttl": [
+                    "24h",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-4.1-mini": {
         "name": "GPT-4.1 mini",
@@ -110,6 +118,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-4.1-nano": {
         "image_url_inputs": True,
@@ -148,6 +161,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "image_tool_message": True,
         "tool_choice": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-4o-2024-08-06": {
         "name": "GPT-4o (2024-08-06)",
@@ -176,6 +194,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "image_tool_message": True,
         "tool_choice": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-4o-2024-11-20": {
         "name": "GPT-4o (2024-11-20)",
@@ -204,6 +227,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "image_tool_message": True,
         "tool_choice": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-4o-mini": {
         "name": "GPT-4o mini",
@@ -232,6 +260,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "image_tool_message": True,
         "tool_choice": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5": {
         "name": "GPT-5",
@@ -268,6 +301,14 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "ttl": [
+                    "24h",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5-chat-latest": {
         "image_url_inputs": True,
@@ -340,6 +381,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5-nano": {
         "name": "GPT-5 Nano",
@@ -376,6 +422,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5-pro": {
         "name": "GPT-5 Pro",
@@ -413,6 +464,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": False,
     },
     "gpt-5.1": {
         "name": "GPT-5.1",
@@ -449,6 +501,14 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "ttl": [
+                    "24h",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5.1-chat-latest": {
         "image_url_inputs": True,
@@ -557,6 +617,14 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "ttl": [
+                    "24h",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5.2-chat-latest": {
         "image_url_inputs": True,
@@ -628,6 +696,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": False,
     },
     "gpt-5.3-chat-latest": {
         "image_url_inputs": True,
@@ -675,6 +744,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5.3-codex-spark": {
         "image_url_inputs": True,
@@ -728,6 +802,14 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "ttl": [
+                    "24h",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5.4-mini": {
         "name": "GPT-5.4 mini",
@@ -764,6 +846,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5.4-nano": {
         "name": "GPT-5.4 nano",
@@ -801,6 +888,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5.4-pro": {
         "name": "GPT-5.4 Pro",
@@ -837,6 +929,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": False,
     },
     "gpt-5.5": {
         "name": "GPT-5.5",
@@ -874,6 +967,14 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "medium",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "ttl": [
+                    "24h",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5.5-pro": {
         "name": "GPT-5.5 Pro",
@@ -911,6 +1012,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "medium",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": False,
     },
     "gpt-5.6": {
         "name": "GPT-5.6",
@@ -949,6 +1051,19 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "medium",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5.6-luna": {
         "name": "GPT-5.6 Luna",
@@ -987,6 +1102,19 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "medium",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5.6-sol": {
         "name": "GPT-5.6 Sol",
@@ -1025,6 +1153,19 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "medium",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-5.6-terra": {
         "name": "GPT-5.6 Terra",
@@ -1063,6 +1204,19 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "medium",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-6-astra": {
         "name": "GPT-6 Astra",
@@ -1099,6 +1253,59 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
+    },
+    "gpt-6-astra-healthcare": {
+        "name": "GPT-6 Astra Healthcare",
+        "release_date": "2026-11-24",
+        "last_updated": "2026-11-24",
+        "open_weights": False,
+        "max_input_tokens": 1050000,
+        "max_output_tokens": 128000,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": False,
+        "pdf_inputs": True,
+        "video_inputs": False,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": False,
+        "image_url_inputs": True,
+        "pdf_tool_message": True,
+        "image_tool_message": True,
+        "tool_choice": True,
+        "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-6-luna": {
         "name": "GPT-6 Luna",
@@ -1137,6 +1344,19 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "medium",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-6-sol": {
         "name": "GPT-6 Sol",
@@ -1175,6 +1395,19 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "medium",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-6.1-sol": {
         "name": "GPT-6.1 Sol",
@@ -1204,6 +1437,59 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
+    },
+    "gpt-6.1-sol-healthcare": {
+        "name": "GPT-6.1 Sol Healthcare",
+        "release_date": "2026-11-24",
+        "last_updated": "2026-11-24",
+        "open_weights": False,
+        "max_input_tokens": 1050000,
+        "max_output_tokens": 128000,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": False,
+        "pdf_inputs": True,
+        "video_inputs": False,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": False,
+        "image_url_inputs": True,
+        "pdf_tool_message": True,
+        "image_tool_message": True,
+        "tool_choice": True,
+        "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-6.1-terra": {
         "name": "GPT-6.1 Terra",
@@ -1231,6 +1517,19 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "image_tool_message": True,
         "tool_choice": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-6.2-astra": {
         "name": "GPT-6.2 Astra",
@@ -1267,6 +1566,59 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
+    },
+    "gpt-6.2-astra-healthcare": {
+        "name": "GPT-6.2 Astra Healthcare",
+        "release_date": "2026-11-24",
+        "last_updated": "2026-11-24",
+        "open_weights": False,
+        "max_input_tokens": 1050000,
+        "max_output_tokens": 128000,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": False,
+        "pdf_inputs": True,
+        "video_inputs": False,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": False,
+        "image_url_inputs": True,
+        "pdf_tool_message": True,
+        "image_tool_message": True,
+        "tool_choice": True,
+        "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-6.2-sol": {
         "name": "GPT-6.2 Sol",
@@ -1303,9 +1655,63 @@ _PROFILES: dict[str, dict[str, Any]] = {
         ],
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
+    },
+    "gpt-6.2-sol-healthcare": {
+        "name": "GPT-6.2 Sol Healthcare",
+        "release_date": "2026-11-24",
+        "last_updated": "2026-11-24",
+        "open_weights": False,
+        "max_input_tokens": 1050000,
+        "max_output_tokens": 128000,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": False,
+        "pdf_inputs": True,
+        "video_inputs": False,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": False,
+        "image_url_inputs": True,
+        "pdf_tool_message": True,
+        "image_tool_message": True,
+        "tool_choice": True,
+        "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-daybreak-blue-latest": {
         "name": "Daybreak Blue",
+        "status": "deprecated",
         "release_date": "2026-08-07",
         "last_updated": "2026-08-07",
         "open_weights": False,
@@ -1330,9 +1736,23 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "image_tool_message": True,
         "tool_choice": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-daybreak-red-latest": {
         "name": "Daybreak Red",
+        "status": "deprecated",
         "release_date": "2026-08-07",
         "last_updated": "2026-08-07",
         "open_weights": False,
@@ -1357,6 +1777,19 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "image_tool_message": True,
         "tool_choice": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                    "12h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "gpt-image-1-mini": {
         "name": "gpt-image-1-mini",
@@ -1468,6 +1901,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "o3-mini": {
         "image_url_inputs": True,
@@ -1508,6 +1946,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": False,
     },
     "text-embedding-3-large": {
         "name": "text-embedding-3-large",

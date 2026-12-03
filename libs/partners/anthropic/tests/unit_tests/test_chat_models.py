@@ -411,9 +411,8 @@ def test_anthropic_proxy_from_environment() -> None:
 
 def test_set_default_max_tokens() -> None:
     """Test the set_default_max_tokens function."""
-    # Test claude-sonnet-4-5 models
-    llm = ChatAnthropic(model="claude-sonnet-4-5-20250929", anthropic_api_key="test")
-    assert llm.max_tokens == 64000
+    llm = ChatAnthropic(model="claude-sonnet-5-5", anthropic_api_key="test")
+    assert llm.max_tokens == 128000
 
     # Test claude-haiku-4-5 models
     llm = ChatAnthropic(model="claude-haiku-4-5-20251001", anthropic_api_key="test")
@@ -3958,21 +3957,22 @@ def test_user_profile_id_absent_by_default() -> None:
 
 
 def test_anthropic_model_params() -> None:
-    llm = ChatAnthropic(model=MODEL_NAME)
+    model_name = "claude-sonnet-5-5"
+    llm = ChatAnthropic(model=model_name)
 
     ls_params = llm._get_ls_params()
     assert ls_params == {
         "ls_provider": "anthropic",
         "ls_model_type": "chat",
-        "ls_model_name": MODEL_NAME,
-        "ls_max_tokens": 64000,
+        "ls_model_name": model_name,
+        "ls_max_tokens": 128000,
         "ls_temperature": None,
     }
     assert llm.metadata is not None
     assert llm.metadata["lc_versions"]["langchain-anthropic"] == __version__
 
-    ls_params = llm._get_ls_params(model=MODEL_NAME)
-    assert ls_params.get("ls_model_name") == MODEL_NAME
+    ls_params = llm._get_ls_params(model=model_name)
+    assert ls_params.get("ls_model_name") == model_name
 
 
 def test_streaming_cache_token_reporting() -> None:
@@ -4994,11 +4994,11 @@ def test_claude_opus_5_profile_supports_structured_output() -> None:
 
 
 def test_profile() -> None:
-    model = ChatAnthropic(model="claude-sonnet-4-5-20250929")
+    model = ChatAnthropic(model="claude-haiku-4-5-20251001")
     assert model.profile
     assert not model.profile["structured_output"]
 
-    model = ChatAnthropic(model="claude-sonnet-4-5")
+    model = ChatAnthropic(model="claude-haiku-4-5")
     assert model.profile
     assert model.profile["structured_output"]
     assert model.profile["tool_calling"]
@@ -5008,35 +5008,33 @@ def test_profile() -> None:
     assert not model.profile["tool_calling"]
 
     # Test we didn't mutate
-    model = ChatAnthropic(model="claude-sonnet-4-5")
+    model = ChatAnthropic(model="claude-haiku-4-5")
     assert model.profile
     assert model.profile["tool_calling"]
 
     # Test passing in profile
-    model = ChatAnthropic(model="claude-sonnet-4-5", profile={"tool_calling": False})
+    model = ChatAnthropic(model="claude-haiku-4-5", profile={"tool_calling": False})
     assert model.profile == {"tool_calling": False}
 
 
-def test_profile_1m_context_beta() -> None:
-    model = ChatAnthropic(model="claude-sonnet-4-5")
-    assert model.profile
-    assert model.profile["max_input_tokens"] == 200000
+@pytest.mark.parametrize(
+    "model_name", ["claude-sonnet-4-5", "claude-sonnet-4-5-20250929"]
+)
+def test_retired_sonnet_45_has_no_profile(model_name: str) -> None:
+    model = ChatAnthropic(model=model_name)
+    assert model.profile is None
+    assert model.max_tokens == 4096
 
-    model = ChatAnthropic(model="claude-sonnet-4-5", betas=["context-1m-2025-08-07"])
-    assert model.profile
-    assert model.profile["max_input_tokens"] == 1000000
 
-    model = ChatAnthropic(
-        model="claude-sonnet-4-5",
-        betas=["token-efficient-tools-2025-02-19"],
-    )
+def test_retired_context_beta_does_not_change_profile() -> None:
+    model = ChatAnthropic(model="claude-haiku-4-5", betas=["context-1m-2025-08-07"])
     assert model.profile
-    assert model.profile["max_input_tokens"] == 200000
+    assert model.profile["max_input_tokens"] == 200_000
 
 
 async def test_model_profile_not_blocking() -> None:
     with blockbuster_ctx():
-        model = ChatAnthropic(model="claude-sonnet-4-5")
+        model = ChatAnthropic(model="claude-sonnet-5-5")
         _ = model.profile
 
 
@@ -6808,3 +6806,174 @@ def test_message_delta_finish_reason() -> None:
     assert chunk.response_metadata["finish_reason"] == "pause_turn"
     assert chunk.response_metadata["normalized_finish_reason"] == "other"
     assert chunk.response_metadata["finish_state"] == "suspended"
+
+
+# Annotated `Any`: `httpx` here is whichever library the installed SDK is built on.
+def _recording_handler(seen: list[Any]) -> Callable[[Any], Any]:
+    def handler(request: Any) -> Any:
+        seen.append(request)
+        return httpx.Response(200, json=_MESSAGE_RESPONSE)
+
+    return handler
+
+
+def _per_request_bearer() -> Callable[[Any], Any]:
+    """Auth that mints a new bearer token per request, like short-lived OAuth."""
+    calls = 0
+
+    def auth(request: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        request.headers["Authorization"] = f"Bearer token-{calls}"
+        return request
+
+    return auth
+
+
+def test_http_client_is_used_for_sync_requests() -> None:
+    seen: list[Any] = []
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        api_key="sk-placeholder",
+        base_url="https://gateway.example.com",
+        default_headers={"X-Custom": "1"},
+        max_tokens=10,
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(_recording_handler(seen)),
+            auth=_per_request_bearer(),
+        ),
+    )
+
+    llm.invoke("hi")
+    llm.invoke("hi again")
+
+    assert llm._client._client is llm.http_client
+    assert [r.headers["Authorization"] for r in seen] == [
+        "Bearer token-1",
+        "Bearer token-2",
+    ]
+    # The model's base URL and headers still apply over a custom client.
+    assert seen[0].url.host == "gateway.example.com"
+    assert seen[0].headers["X-Custom"] == "1"
+
+
+async def test_http_async_client_is_used_for_async_requests() -> None:
+    seen: list[Any] = []
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        api_key="sk-placeholder",
+        max_tokens=10,
+        http_async_client=httpx.AsyncClient(
+            transport=httpx.MockTransport(_recording_handler(seen)),
+            auth=_per_request_bearer(),
+        ),
+    )
+
+    await llm.ainvoke("hi")
+    await llm.ainvoke("hi again")
+
+    assert llm._async_client._client is llm.http_async_client
+    assert [r.headers["Authorization"] for r in seen] == [
+        "Bearer token-1",
+        "Bearer token-2",
+    ]
+    # The sync path keeps building its own client.
+    assert llm._client._client is not llm.http_async_client
+
+
+def test_http_client_with_anthropic_proxy_raises() -> None:
+    with pytest.raises(ValueError, match="anthropic_proxy"):
+        ChatAnthropic(
+            model=MODEL_NAME,
+            anthropic_proxy="http://proxy.example.com:8080",
+            http_async_client=httpx.AsyncClient(),
+        )
+
+
+def test_custom_clients_are_not_serialized() -> None:
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        http_client=httpx.Client(),
+        http_async_client=httpx.AsyncClient(),
+    )
+    dumped = llm.model_dump()
+    assert "http_client" not in dumped
+    assert "http_async_client" not in dumped
+
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        client=anthropic.Client(api_key="sk-placeholder"),
+        async_client=anthropic.AsyncClient(api_key="sk-placeholder"),
+    )
+    dumped = llm.model_dump()
+    assert "client" not in dumped
+    assert "async_client" not in dumped
+
+
+def test_sdk_client_is_used_as_is() -> None:
+    seen: list[Any] = []
+    client = anthropic.Client(
+        api_key="sk-placeholder",
+        base_url="https://bedrock-like.example.com",
+        default_headers={"X-Client": "sdk"},
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(_recording_handler(seen))
+        ),
+    )
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        base_url="https://ignored.example.com",
+        default_headers={"X-Client": "model"},
+        max_tokens=10,
+        client=client,
+    )
+
+    llm.invoke("hi")
+
+    assert llm._client is client
+    # The client's own connection settings win; the model's are not applied.
+    assert seen[0].url.host == "bedrock-like.example.com"
+    assert seen[0].headers["X-Client"] == "sdk"
+
+
+async def test_async_sdk_client_is_used_as_is() -> None:
+    seen: list[Any] = []
+    async_client = anthropic.AsyncClient(
+        api_key="sk-placeholder",
+        default_headers={"X-Client": "sdk"},
+        http_client=httpx.AsyncClient(
+            transport=httpx.MockTransport(_recording_handler(seen))
+        ),
+    )
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        default_headers={"X-Client": "model"},
+        max_tokens=10,
+        async_client=async_client,
+    )
+
+    await llm.ainvoke("hi")
+
+    assert llm._async_client is async_client
+    assert seen[0].headers["X-Client"] == "sdk"
+    # The sync path keeps building its own client.
+    assert llm._client is not async_client
+
+
+@pytest.mark.parametrize(
+    ("sdk_field", "http_field"),
+    [("client", "http_client"), ("async_client", "http_async_client")],
+)
+def test_sdk_client_with_http_client_raises(sdk_field: str, http_field: str) -> None:
+    http_client: Any = (
+        httpx.Client() if http_field == "http_client" else httpx.AsyncClient()
+    )
+    sdk_client: Any = (
+        anthropic.Client(api_key="sk-placeholder")
+        if sdk_field == "client"
+        else anthropic.AsyncClient(api_key="sk-placeholder")
+    )
+    with pytest.raises(ValueError, match=f"'{sdk_field}' and '{http_field}'"):
+        ChatAnthropic(
+            model=MODEL_NAME, **{sdk_field: sdk_client, http_field: http_client}
+        )

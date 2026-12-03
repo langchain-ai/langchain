@@ -18,6 +18,7 @@ from typing import Any
 _PROFILES: dict[str, dict[str, Any]] = {
     "codestral-2508": {
         "name": "Codestral 25.08",
+        "status": "deprecated",
         "release_date": "2025-07-30",
         "last_updated": "2025-07-30",
         "open_weights": False,
@@ -37,9 +38,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "codestral-latest": {
         "name": "Codestral (latest)",
+        "status": "deprecated",
         "release_date": "2024-05-29",
         "last_updated": "2025-01-04",
         "open_weights": True,
@@ -59,9 +66,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "deepseek-v4-1-flash-1017": {
         "name": "DeepSeek V4.1 Flash 1017",
+        "status": "beta",
         "release_date": "2026-10-17",
         "last_updated": "2026-10-17",
         "open_weights": True,
@@ -80,28 +93,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
-    },
-    "glm-5-2": {
-        "name": "GLM-5.2",
-        "status": "deprecated",
-        "release_date": "2026-06-13",
-        "last_updated": "2026-06-13",
-        "open_weights": True,
-        "max_input_tokens": 1048576,
-        "max_output_tokens": 131072,
-        "text_inputs": True,
-        "image_inputs": False,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": False,
-        "temperature": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "magistral-medium-latest": {
         "name": "Magistral Medium (latest)",
@@ -125,6 +119,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "ministral-14b-2512": {
         "name": "Ministral 3 14B",
@@ -147,6 +146,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "ministral-14b-latest": {
         "name": "Ministral 3 14B (latest)",
@@ -169,6 +173,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "ministral-3b-2512": {
         "name": "Ministral 3 3B",
@@ -191,6 +200,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "ministral-3b-latest": {
         "name": "Ministral 3 3B (latest)",
@@ -213,6 +227,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "ministral-8b-2512": {
         "name": "Ministral 3 8B",
@@ -235,6 +254,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "ministral-8b-latest": {
         "name": "Ministral 3 8B (latest)",
@@ -257,6 +281,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-embed": {
         "name": "Mistral Embed",
@@ -300,12 +329,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-large-4": {
         "name": "Mistral Large 4",
-        "release_date": "2026-10-06",
-        "last_updated": "2026-10-06",
-        "open_weights": False,
+        "release_date": "2026-10-05",
+        "last_updated": "2026-10-05",
+        "open_weights": True,
         "max_input_tokens": 1048576,
         "max_output_tokens": 262144,
         "text_inputs": True,
@@ -322,12 +356,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-large-latest": {
         "name": "Mistral Large (latest)",
-        "release_date": "2026-10-06",
-        "last_updated": "2026-10-06",
-        "open_weights": False,
+        "release_date": "2026-10-05",
+        "last_updated": "2026-10-05",
+        "open_weights": True,
         "max_input_tokens": 1048576,
         "max_output_tokens": 262144,
         "text_inputs": True,
@@ -344,12 +383,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-medium-2604": {
         "name": "Mistral Medium 3.5",
         "status": "deprecated",
-        "release_date": "2026-04-29",
-        "last_updated": "2026-04-29",
+        "release_date": "2026-04-28",
+        "last_updated": "2026-04-28",
         "open_weights": True,
         "max_input_tokens": 262144,
         "max_output_tokens": 262144,
@@ -367,12 +411,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-medium-latest": {
         "name": "Mistral Medium (latest)",
         "status": "deprecated",
-        "release_date": "2026-04-29",
-        "last_updated": "2026-04-29",
+        "release_date": "2026-04-28",
+        "last_updated": "2026-04-28",
         "open_weights": True,
         "max_input_tokens": 262144,
         "max_output_tokens": 262144,
@@ -390,6 +439,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-small-2603": {
         "name": "Mistral Small 4",
@@ -412,6 +466,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "mistral-small-latest": {
         "name": "Mistral Small (latest)",
@@ -434,6 +493,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "voxtral-mini-latest": {
         "name": "Voxtral Mini (latest)",
@@ -498,6 +562,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "voxtral-small-latest": {
         "name": "Voxtral Small (latest)",
@@ -520,28 +589,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
-    },
-    "zai-glm-5-2": {
-        "name": "GLM-5.2",
-        "status": "deprecated",
-        "release_date": "2026-06-13",
-        "last_updated": "2026-06-13",
-        "open_weights": True,
-        "max_input_tokens": 1048576,
-        "max_output_tokens": 131072,
-        "text_inputs": True,
-        "image_inputs": False,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": False,
-        "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "zai-glm-5-3": {
         "name": "GLM-5.3",
@@ -563,6 +615,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": False,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
     "zai-glm-5-3-flash": {
         "name": "GLM-5.3-Flash",
@@ -585,5 +642,10 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 64,
+            },
+        },
     },
 }

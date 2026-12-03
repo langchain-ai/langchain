@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:749c5b8a9dc54f98b0e558c8a60ea05b9e8e69a523520501f718ad77d6b7b4a5",
+  "pageVersion": "sha256:b5380078e103e8cbc91dca2570a1308b1508dd06c875ecd2c556b1fc6017ee34",
   "claims": [
     {
       "id": "claim_0240415bda374dfcaaea98d68fe5e7b4",
@@ -21,8 +21,8 @@
       "statement": "create_agent() is the primary factory for constructing agents. It accepts a model (string or BaseChatModel), tools (BaseTool, callables, or dicts), optional system_prompt, middleware list, response_format, and execution configuration (checkpointer, store, debug). It returns a CompiledStateGraph that supports both sync (invoke/stream) and async (ainvoke/astream) execution.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L892-L1045",
-          "version": "repo-lines-v1:sha256:95ec9d7e14e22e1dc6f068eaa3246a9290e730715df1cd510e1445b1b17cd69d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkNjg5OTkzM2ZhODgwYTBlZjI2YzJhOGI0OTAwZTM3MTc0Nzg4YWRiNWFlYjA3YmVkNTczMjY0MmIwNDU1ZTBlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhNmE3MTUyNTcyZWU4NGYxMDkwNmM3NGI5ZjJhOTI0MzRkZGFiMGUzYzQyODEzYjA0ZTU5N2VmY2VjOTUxYjI2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkNjBmZTg2NTMxMGRlMzMwZjE2YzQyZTY4ZjMwMWMzODNhZjg3MDk2NzVhYjYyN2E0OTcxNmY0YzQ2OWFiOGU0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0ZjE2MTA3ZTE5NjcwOTVkMDA0NTZmNTFkMzc1ZjYxYTQ1ZjkyN2U4YjAyOGRlMGZlNDUyMGIzNzM4OWMyMTU0In0"
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L895-L914",
+          "version": "repo-lines-v1:sha256:fe6482a92f0522a88102ee487bfca53ea22eaa28d420e4b9b7d1043425c63bdc:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2ODk5OTMzZmE4ODBhMGVmMjZjMmE4YjQ5MDBlMzcxNzQ3ODhhZGI1YWViMDdiZWQ1NzMyNjQyYjA0NTVlMGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkZmE4YmUyMTk0NzQyMDhiZGVjNjM5MDg4NWJmMTIzYmYxNjA5MDVkY2U1NGFhYzQ4ZTFmNTVmYTVjZGY0YTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2MGZlODY1MzEwZGUzMzBmMTZjNDJlNjhmMzAxYzM4M2FmODcwOTY3NWFiNjI3YTQ5NzE2ZjRjNDY5YWI4ZTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE2ZjlkMThmYTQxMzgxYzE3MzRkODllODkwMTk4M2ZlOGI3MTU1NmNjNjI5MTlmNjU1MzgwNGNmZWUxODUyNTIifQ"
         }
       ]
     },
@@ -213,12 +213,8 @@
       "statement": "Agent initialization via create_agent() resolves the model, normalizes tools, sets up structured output, composes middleware, and constructs a LangGraph StateGraph that is compiled and returned as a CompiledStateGraph.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1046-L1225",
-          "version": "repo-lines-v1:sha256:7b2b15fe379b6806fc2118fa05fb330f65fefcbb3a41610f2d1e47b725c9bfe9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwMDQzOTNkNGIzNDM5OWQ3YWY4Y2QzNGY1NzUxM2FjZjQ5YjVhMzljM2YzMzQzMjMyM2Q2MGY4OGMxYjNhYmJhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyMWZmZjk2N2JiMTg2NmY0Y2FhMDJiM2Q3YmNiZWY3ZWU4YTYxN2M0ZDIyNTI3ZmQwMWFlYmJhOTJlYTBmNzRmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJkOGVlODRmMzA5ZDlmMGY4ZTdkNmUwOTk3OGI3NzY2OGIwZDVlMDU1NzFlMTljZjJjNzBiY2FlZTUzYmEwYTJiIn0"
-        },
-        {
-          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L892-L1045",
-          "version": "repo-lines-v1:sha256:95ec9d7e14e22e1dc6f068eaa3246a9290e730715df1cd510e1445b1b17cd69d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkNjg5OTkzM2ZhODgwYTBlZjI2YzJhOGI0OTAwZTM3MTc0Nzg4YWRiNWFlYjA3YmVkNTczMjY0MmIwNDU1ZTBlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhNmE3MTUyNTcyZWU4NGYxMDkwNmM3NGI5ZjJhOTI0MzRkZGFiMGUzYzQyODEzYjA0ZTU5N2VmY2VjOTUxYjI2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkNjBmZTg2NTMxMGRlMzMwZjE2YzQyZTY4ZjMwMWMzODNhZjg3MDk2NzVhYjYyN2E0OTcxNmY0YzQ2OWFiOGU0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0ZjE2MTA3ZTE5NjcwOTVkMDA0NTZmNTFkMzc1ZjYxYTQ1ZjkyN2U4YjAyOGRlMGZlNDUyMGIzNzM4OWMyMTU0In0"
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L1049-L1226",
+          "version": "repo-lines-v1:sha256:500a65be57d08184624907529490d3a80e2094f6fe044e6bab33421ce3f41233:eyJzZWxlY3RlZExpbmVDb3VudCI6MTc4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwMDQzOTNkNGIzNDM5OWQ3YWY4Y2QzNGY1NzUxM2FjZjQ5YjVhMzljM2YzMzQzMjMyM2Q2MGY4OGMxYjNhYmJhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJiYWFlOGEwY2E3NmY5OGY3YjdkYzc5ODQ5NTFkNjNlNTdkYjNjNjQ1NTc5Y2E1MWJhZDZhNTM5ZDYxNGVkYmJlIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyMWZmZjk2N2JiMTg2NmY0Y2FhMDJiM2Q3YmNiZWY3ZWU4YTYxN2M0ZDIyNTI3ZmQwMWFlYmJhOTJlYTBmNzRmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI1MTIwZTZhYzcwMzJlYWM5ZDBjMjk1OTBlYzRlM2M3ZDNmYjYyODhkYWIyZjNkNWE5NWU4MmY3NTFjNzI3NjVjIn0"
         }
       ]
     },
@@ -339,6 +335,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-18T08:17:15.497Z"
+    "at": "2026-12-02T08:22:09.653Z"
   }
 }

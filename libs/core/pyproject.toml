@@ -20,7 +20,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 
-version = "1.8.4"
+version = "1.8.6"
 requires-python = ">=3.11.0,<4.0.0"
 dependencies = [
     "langsmith>=0.14.9,<1.0.0",
@@ -29,6 +29,7 @@ dependencies = [
     "certifi>=2026.10.19",
     "tenacity!=8.4.0,>=8.1.0",
     "jsonpatch>=1.33.0",
+    "jsonpointer>=1.9",
     "PyYAML>=5.3.0",
     "typing-extensions>=4.7.0",
     "packaging>=23.2.0",

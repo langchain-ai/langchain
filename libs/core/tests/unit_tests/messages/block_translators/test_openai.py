@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
@@ -286,6 +288,15 @@ def test_convert_to_v1_from_openai_input() -> None:
                 "type": "file",
                 "file": {"file_id": "<file id>"},
             },
+            {
+                "type": "file",
+                "file": {
+                    "filename": "notes.csv",
+                    "file_data": "data:text/csv;base64,<base64 string>",
+                },
+            },
+            {"type": "image_url", "image_url": "https://example.com/image.png"},
+            {"type": "image_url", "image_url": "data:image/png;base64,<base64 string>"},
         ]
     )
 
@@ -312,9 +323,132 @@ def test_convert_to_v1_from_openai_input() -> None:
             "extras": {"filename": "draconomicon.pdf"},
         },
         {"type": "file", "file_id": "<file id>"},
+        {
+            "type": "file",
+            "base64": "<base64 string>",
+            "mime_type": "text/csv",
+            "extras": {"filename": "notes.csv"},
+        },
+        {"type": "image", "url": "https://example.com/image.png"},
+        {"type": "image", "base64": "<base64 string>", "mime_type": "image/png"},
     ]
 
     assert _content_blocks_equal_ignore_id(message.content_blocks, expected)
+
+
+def test_convert_to_v1_from_responses_input() -> None:
+    message = HumanMessage(
+        content=[
+            {
+                "type": "input_image",
+                "image_url": "https://example.com/image.png",
+                "detail": "high",
+            },
+            {
+                "type": "input_image",
+                "image_url": "data:image/jpeg;base64,<base64 string>",
+            },
+            {"type": "input_image", "file_id": "<image file id>"},
+            {
+                "type": "input_file",
+                "filename": "draconomicon.pdf",
+                "file_data": "data:application/pdf;base64,<base64 string>",
+            },
+            {"type": "input_file", "file_id": "<file id>"},
+            {
+                "type": "input_file",
+                "filename": "report.pdf",
+                "file_url": "https://example.com/report.pdf",
+            },
+            {
+                "type": "input_image",
+                "image_url": "https://example.com/both.png",
+                "file_id": "<unused file id>",
+            },
+            {"type": "input_image", "detail": "auto"},
+            {"type": "input_file", "filename": "missing.pdf"},
+        ]
+    )
+
+    expected: list[types.ContentBlock] = [
+        {
+            "type": "image",
+            "url": "https://example.com/image.png",
+            "extras": {"detail": "high"},
+        },
+        {"type": "image", "base64": "<base64 string>", "mime_type": "image/jpeg"},
+        {"type": "image", "file_id": "<image file id>"},
+        {
+            "type": "file",
+            "base64": "<base64 string>",
+            "mime_type": "application/pdf",
+            "extras": {"filename": "draconomicon.pdf"},
+        },
+        {"type": "file", "file_id": "<file id>"},
+        {
+            "type": "file",
+            "url": "https://example.com/report.pdf",
+            "extras": {"filename": "report.pdf"},
+        },
+        {
+            "type": "image",
+            "url": "https://example.com/both.png",
+            "extras": {"file_id": "<unused file id>"},
+        },
+        {"type": "non_standard", "value": {"type": "input_image", "detail": "auto"}},
+        {
+            "type": "non_standard",
+            "value": {"type": "input_file", "filename": "missing.pdf"},
+        },
+    ]
+
+    assert message.content_blocks == expected
+
+
+def test_responses_reasoning_without_model_provider() -> None:
+    content: list[str | dict[str, Any]] = [
+        {"type": "reasoning", "id": "rs_empty", "summary": []},
+        {
+            "type": "reasoning",
+            "id": "rs_abc",
+            "summary": [
+                {"type": "summary_text", "text": "First"},
+                {"type": "summary_text", "text": "Second"},
+            ],
+            "encrypted_content": "<encrypted>",
+        },
+        {"type": "text", "text": "Answer"},
+    ]
+    expected: list[dict[str, Any]] = [
+        {"type": "reasoning", "id": "rs_empty"},
+        {
+            "type": "reasoning",
+            "id": "rs_abc",
+            "reasoning": "First",
+            "encrypted_content": "<encrypted>",
+        },
+        {"type": "reasoning", "id": "rs_abc", "reasoning": "Second"},
+        {"type": "text", "text": "Answer"},
+    ]
+
+    assert AIMessage(content=content).content_blocks == expected
+    assert AIMessageChunk(content=content).content_blocks == expected
+    assert (
+        AIMessage(
+            content=content, response_metadata={"model_provider": "openai"}
+        ).content_blocks
+        == expected
+    )
+
+
+def test_standard_reasoning_with_summary_is_kept_without_model_provider() -> None:
+    block = {
+        "type": "reasoning",
+        "reasoning": "Kept",
+        "summary": [{"type": "summary_text", "text": "Ignored"}],
+    }
+
+    assert AIMessage(content=[block]).content_blocks == [block]
 
 
 def test_compat_responses_v03() -> None:
