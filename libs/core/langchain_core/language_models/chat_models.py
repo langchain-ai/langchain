@@ -10,11 +10,11 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from functools import cached_property
 from operator import itemgetter
-from typing import TYPE_CHECKING, Any, Literal, cast, overload
+from typing import TYPE_CHECKING, Any, Literal, Self, cast, overload
 
 from langchain_protocol.protocol import MessageFinishData
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from typing_extensions import Self, override
+from typing_extensions import override
 
 from langchain_core._api import beta, deprecated, suppress_langchain_deprecation_warning
 from langchain_core.caches import BaseCache
@@ -96,7 +96,12 @@ from langchain_core.utils.function_calling import (
     convert_to_openai_tool,
 )
 from langchain_core.utils.pydantic import is_basemodel_subclass
-from langchain_core.utils.utils import LC_ID_PREFIX, from_env
+from langchain_core.utils.utils import (
+    LC_AUTO_PREFIX,
+    LC_ID_PREFIX,
+    _is_auto_id,
+    from_env,
+)
 
 if TYPE_CHECKING:
     import uuid
@@ -107,6 +112,26 @@ if TYPE_CHECKING:
     from langchain_core.runnables import Runnable, RunnableConfig
     from langchain_core.runnables.schema import StreamEvent
     from langchain_core.tools import BaseTool
+
+
+def _provider_message_id(message_id: str | None) -> str | None:
+    """Return `message_id` if the provider assigned it, else `None`.
+
+    The OpenAI Responses API sends its id on the first chunk only; streams reuse
+    it so every chunk matches the merged message's id.
+    """
+    if message_id and not message_id.startswith((LC_ID_PREFIX, LC_AUTO_PREFIX)):
+        return message_id
+    return None
+
+
+def _needs_reply_id(message_id: str | None) -> bool:
+    """Return whether core should set a reply's id.
+
+    Auto-generated ids (`lc_` but not `lc_run-`) count as missing so a reply
+    gets the provider id or `lc_run--<run id>`, its link to the trace.
+    """
+    return message_id is None or _is_auto_id(message_id)
 
 
 def _generate_response_from_error(error: BaseException) -> list[ChatGeneration]:
@@ -831,12 +856,14 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
             try:
                 input_messages = _normalize_messages(messages)
                 run_id = "-".join((LC_ID_PREFIX, str(run_manager.run_id)))
+                provider_id: str | None = None
                 yielded = False
                 index = -1
                 index_type = ""
                 for chunk in self._stream(input_messages, stop=stop, **kwargs):
-                    if chunk.message.id is None:
-                        chunk.message.id = run_id
+                    provider_id = provider_id or _provider_message_id(chunk.message.id)
+                    if _needs_reply_id(chunk.message.id):
+                        chunk.message.id = provider_id or run_id
                     chunk.message.response_metadata = _gen_info_and_msg_metadata(chunk)
                     if self.output_version == "v1":
                         # Overwrite .content with .content_blocks
@@ -867,7 +894,9 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                         "" if isinstance(chunk.message.content, str) else []
                     )
                     msg_chunk = AIMessageChunk(
-                        content=empty_content, chunk_position="last", id=run_id
+                        content=empty_content,
+                        chunk_position="last",
+                        id=provider_id or run_id,
                     )
                     run_manager.on_llm_new_token(
                         "", chunk=ChatGenerationChunk(message=msg_chunk)
@@ -964,6 +993,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         try:
             input_messages = _normalize_messages(messages)
             run_id = "-".join((LC_ID_PREFIX, str(run_manager.run_id)))
+            provider_id: str | None = None
             yielded = False
             index = -1
             index_type = ""
@@ -972,8 +1002,9 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 stop=stop,
                 **kwargs,
             ):
-                if chunk.message.id is None:
-                    chunk.message.id = run_id
+                provider_id = provider_id or _provider_message_id(chunk.message.id)
+                if _needs_reply_id(chunk.message.id):
+                    chunk.message.id = provider_id or run_id
                 chunk.message.response_metadata = _gen_info_and_msg_metadata(chunk)
                 if self.output_version == "v1":
                     # Overwrite .content with .content_blocks
@@ -1003,7 +1034,9 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                     "" if isinstance(chunk.message.content, str) else []
                 )
                 msg_chunk = AIMessageChunk(
-                    content=empty_content, chunk_position="last", id=run_id
+                    content=empty_content,
+                    chunk_position="last",
+                    id=provider_id or run_id,
                 )
                 await run_manager.on_llm_new_token(
                     "", chunk=ChatGenerationChunk(message=msg_chunk)
@@ -1363,18 +1396,20 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         `ChatModelStream` exposing typed projections (`.text`,
         `.reasoning`, `.tool_calls`, `.output`).
 
-        !!! warning "Beta"
+        !!! warning "Deprecated v3 streaming API"
 
-            `version="v3"` is in beta. The protocol shape, return type,
-            and surface area may change in future releases. Calling it
-            emits a `LangChainBetaWarning` at runtime.
+            `version="v3"` is deprecated. Use `stream()` / `astream()` or
+            `astream_events(version="v2")` instead. The v2 API remains supported.
+
+            This deprecation is documentation-only. Calls still emit
+            `LangChainBetaWarning`, not `LangChainDeprecationWarning`.
 
         !!! note "v3 always produces v1-shaped content"
 
             `ChatModelStream.output.content` is always a list of v1
             content blocks (text / reasoning / tool_call / image / …),
             regardless of the model's `output_version` attribute. The
-            setting only affects the legacy `stream()` / `astream()` /
+            setting only affects the `stream()` / `astream()` /
             `invoke()` paths. If you're mixing
             `stream_events(version="v3")` with those paths in the same
             pipeline and need a consistent output shape across them,
@@ -2018,6 +2053,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
             run_id: str | None = (
                 f"{LC_ID_PREFIX}-{run_manager.run_id}" if run_manager else None
             )
+            provider_id: str | None = None
             yielded = False
             index = -1
             index_type = ""
@@ -2036,9 +2072,10 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                             index += 1
                         if "index" not in block:
                             block["index"] = index
+                provider_id = provider_id or _provider_message_id(chunk.message.id)
                 if run_manager:
-                    if chunk.message.id is None:
-                        chunk.message.id = run_id
+                    if _needs_reply_id(chunk.message.id):
+                        chunk.message.id = provider_id or run_id
                     run_manager.on_llm_new_token(chunk.message.content, chunk=chunk)
                 chunks.append(chunk)
                 yielded = True
@@ -2054,7 +2091,9 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 )
                 chunk = ChatGenerationChunk(
                     message=AIMessageChunk(
-                        content=empty_content, chunk_position="last", id=run_id
+                        content=empty_content,
+                        chunk_position="last",
+                        id=provider_id or run_id,
                     )
                 )
                 if run_manager:
@@ -2077,7 +2116,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
 
         # Add response metadata to each generation
         for idx, generation in enumerate(result.generations):
-            if run_manager and generation.message.id is None:
+            if run_manager and _needs_reply_id(generation.message.id):
                 generation.message.id = f"{LC_ID_PREFIX}-{run_manager.run_id}-{idx}"
             generation.message.response_metadata = _gen_info_and_msg_metadata(
                 generation
@@ -2173,6 +2212,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
             run_id: str | None = (
                 f"{LC_ID_PREFIX}-{run_manager.run_id}" if run_manager else None
             )
+            provider_id: str | None = None
             yielded = False
             index = -1
             index_type = ""
@@ -2191,9 +2231,10 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                             index += 1
                         if "index" not in block:
                             block["index"] = index
+                provider_id = provider_id or _provider_message_id(chunk.message.id)
                 if run_manager:
-                    if chunk.message.id is None:
-                        chunk.message.id = run_id
+                    if _needs_reply_id(chunk.message.id):
+                        chunk.message.id = provider_id or run_id
                     await run_manager.on_llm_new_token(
                         chunk.message.content, chunk=chunk
                     )
@@ -2211,7 +2252,9 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 )
                 chunk = ChatGenerationChunk(
                     message=AIMessageChunk(
-                        content=empty_content, chunk_position="last", id=run_id
+                        content=empty_content,
+                        chunk_position="last",
+                        id=provider_id or run_id,
                     )
                 )
                 if run_manager:
@@ -2234,7 +2277,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
 
         # Add response metadata to each generation
         for idx, generation in enumerate(result.generations):
-            if run_manager and generation.message.id is None:
+            if run_manager and _needs_reply_id(generation.message.id):
                 generation.message.id = f"{LC_ID_PREFIX}-{run_manager.run_id}-{idx}"
             generation.message.response_metadata = _gen_info_and_msg_metadata(
                 generation

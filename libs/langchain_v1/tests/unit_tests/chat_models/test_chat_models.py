@@ -190,10 +190,48 @@ def test_bedrock_mantle_providers_registered() -> None:
         ("grok-beta", "xai"),
         ("sonar-small", "perplexity"),
         ("solar-pro", "upstage"),
+        ("unknown-model", None),
     ],
 )
-def test_attempt_infer_model_provider(model_name: str, expected_provider: str) -> None:
+@pytest.mark.filterwarnings("error::DeprecationWarning")
+def test_attempt_infer_model_provider(model_name: str, expected_provider: str | None) -> None:
     assert _attempt_infer_model_provider(model_name) == expected_provider
+
+
+@pytest.mark.parametrize("model_name", ["gemini-2.5-pro", "Gemini-2.5-pro"])
+def test_init_chat_model_warns_for_inferred_google_provider(model_name: str) -> None:
+    with (
+        mock.patch("langchain.chat_models.base._get_chat_model_creator") as get_creator,
+        pytest.warns(
+            DeprecationWarning, match="Inferred `model_provider='google_vertexai'`"
+        ) as info,
+    ):
+        init_chat_model(model_name)
+
+    get_creator.assert_called_once_with("google_vertexai")
+    get_creator.return_value.assert_called_once_with(model=model_name)
+    assert len(info) == 1
+    assert info[0].filename == __file__
+
+
+@pytest.mark.parametrize(
+    ("model_name", "model_provider", "expected_provider"),
+    [
+        ("gemini-2.5-pro", "google_vertexai", "google_vertexai"),
+        ("gemini-2.5-pro", "google_genai", "google_genai"),
+        ("google_vertexai:gemini-2.5-pro", None, "google_vertexai"),
+        ("google_genai:gemini-2.5-pro", None, "google_genai"),
+    ],
+)
+@pytest.mark.filterwarnings("error::DeprecationWarning")
+def test_init_chat_model_does_not_warn_for_explicit_google_provider(
+    model_name: str, model_provider: str | None, expected_provider: str
+) -> None:
+    with mock.patch("langchain.chat_models.base._get_chat_model_creator") as get_creator:
+        init_chat_model(model_name, model_provider=model_provider)
+
+    get_creator.assert_called_once_with(expected_provider)
+    get_creator.return_value.assert_called_once_with(model="gemini-2.5-pro")
 
 
 @pytest.mark.requires("langchain_openai")
@@ -385,10 +423,10 @@ def test_configurable_with_default() -> None:
 
     model_with_config = model_with_tools.with_config(
         RunnableConfig(tags=["foo"]),
-        configurable={"bar_model": "claude-sonnet-4-5-20250929"},
+        configurable={"bar_model": "claude-sonnet-5-5", "bar_max_tokens": 64000},
     )
 
-    assert model_with_config.model == "claude-sonnet-4-5-20250929"  # type: ignore[attr-defined]
+    assert model_with_config.model == "claude-sonnet-5-5"  # type: ignore[attr-defined]
 
     expected: dict[str, Any] = {
         "name": None,
@@ -396,7 +434,7 @@ def test_configurable_with_default() -> None:
             "name": None,
             "disable_streaming": False,
             "reasoning_effort": None,
-            "model": "claude-sonnet-4-5-20250929",
+            "model": "claude-sonnet-5-5",
             "mcp_servers": None,
             "max_tokens": 64000,
             "temperature": None,

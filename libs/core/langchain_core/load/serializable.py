@@ -6,6 +6,7 @@ from abc import ABC
 from typing import (
     Any,
     Literal,
+    NotRequired,
     TypedDict,
     cast,
 )
@@ -13,7 +14,7 @@ from typing import (
 from pydantic import BaseModel, ConfigDict
 from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefined
-from typing_extensions import NotRequired, override
+from typing_extensions import override
 
 logger = logging.getLogger(__name__)
 
@@ -211,6 +212,14 @@ class Serializable(BaseModel, ABC):
         else:
             original_name = cls.__name__
         return [*cls.get_lc_namespace(), original_name]
+
+    @classmethod
+    def _lc_load_kwargs(cls, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """Return the kwargs `load` passes to the constructor.
+
+        Subclasses override this to adjust how serialized kwargs are revived.
+        """
+        return kwargs
 
     model_config = ConfigDict(
         extra="ignore",

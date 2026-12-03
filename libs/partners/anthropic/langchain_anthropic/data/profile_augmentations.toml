@@ -11,9 +11,6 @@ tool_call_streaming = true
 [overrides."claude-haiku-4-5"]
 structured_output = true
 
-[overrides."claude-sonnet-4-5"]
-structured_output = true
-
 [overrides."claude-sonnet-4-6"]
 structured_output = true
 reasoning_effort_levels = ["low", "medium", "high", "max"]
@@ -98,5 +95,23 @@ mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."claude-mythos-5-1"]
+mid_conversation_system_messages = true
+mid_conversation_tools = true
+
+[overrides."claude-fable-5-2"]
+structured_output = true
+tool_choice = false
+reasoning_effort_levels = ["low", "medium", "high", "xhigh", "max"]
+reasoning_effort_default = "high"
+mid_conversation_system_messages = true
+mid_conversation_tools = true
+
+[overrides."claude-mythos-5-2"]
+max_input_tokens = 1000000
+max_output_tokens = 128000
+structured_output = true
+tool_choice = false
+reasoning_effort_levels = ["low", "medium", "high", "xhigh", "max"]
+reasoning_effort_default = "high"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
