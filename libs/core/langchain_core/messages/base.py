@@ -90,7 +90,7 @@ class TextAccessor(str):
         return str(self)
 
 
-class BaseMessage(Serializable):  # noqa: PLW1641  # mutable, so unhashable
+class BaseMessage(Serializable):
     """Base abstract message class.
 
     Messages are the inputs and outputs of a chat model.
@@ -199,6 +199,8 @@ class BaseMessage(Serializable):  # noqa: PLW1641  # mutable, so unhashable
         ):
             return _without_auto_id(self) == _without_auto_id(other)
         return super().__eq__(other)
+
+    __hash__ = None  # type: ignore[assignment]
 
     @classmethod
     def is_lc_serializable(cls) -> bool:
