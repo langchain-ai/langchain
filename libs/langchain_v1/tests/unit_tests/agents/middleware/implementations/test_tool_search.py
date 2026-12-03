@@ -531,6 +531,14 @@ def test_dispatch_runs_a_found_tool_with_a_fixed_tool_list() -> None:
     assert seen.results[2] == ["tool_search", "call_tool"]
 
 
+def test_dispatch_search_description_names_call_tool() -> None:
+    bind = ToolSearchMiddleware(retriever=BM25ToolRetriever())
+    dispatch = ToolSearchMiddleware(retriever=BM25ToolRetriever(), loading="dispatch")
+    assert "next turn" in bind.tools[0].description
+    assert "call_tool(name, arguments)" in dispatch.tools[0].description
+    assert "next turn" not in dispatch.tools[0].description
+
+
 def test_dispatch_search_result_carries_schemas() -> None:
     agent, _ = _dispatch_agent([[_call("tool_search", "s1", query="refund")]])
     result = agent.invoke({"messages": [HumanMessage("refund")]})
