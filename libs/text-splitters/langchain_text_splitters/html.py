@@ -294,14 +294,15 @@ class HTMLHeaderTextSplitter:
             return Document(page_content=final_text, metadata=final_meta)
 
         # We'll use a stack for DFS traversal
-        stack = [body]
+        stack: list[Tag | str] = [body]
         while stack:
             node = stack.pop()
-            children = list(node.children)
+            if not isinstance(node, tag_cls):
+                # A direct text run of a non-header element
+                current_chunk.append(cast("str", node))
+                continue
 
-            stack.extend(
-                child for child in reversed(children) if isinstance(child, tag_cls)
-            )
+            children = list(node.children)
 
             tag = getattr(node, "name", None)
             if not tag:
@@ -311,6 +312,25 @@ class HTMLHeaderTextSplitter:
                 str(child).strip() for child in _find_all_strings(node, recursive=False)
             ]
             node_text = " ".join(elem for elem in text_elements if elem)
+
+            if tag in self.header_tags or self.return_each_element or not node_text:
+                stack.extend(
+                    child for child in reversed(children) if isinstance(child, tag_cls)
+                )
+            else:
+                string_children = {
+                    id(child) for child in _find_all_strings(node, recursive=False)
+                }
+                stack_items: list[Tag | str] = []
+                for child in children:
+                    if isinstance(child, tag_cls):
+                        stack_items.append(child)
+                    elif id(child) in string_children:
+                        text = str(child).strip()
+                        if text:
+                            stack_items.append(text)
+                stack.extend(reversed(stack_items))
+
             if not node_text:
                 continue
 
@@ -356,9 +376,6 @@ class HTMLHeaderTextSplitter:
                     # Yield each element's text as its own Document
                     meta = {k: v[0] for k, v in active_headers.items()}
                     yield Document(page_content=node_text, metadata=meta)
-                else:
-                    # Accumulate text in our chunk
-                    current_chunk.append(node_text)
 
         # If we're aggregating and have leftover chunk, yield it
         if not self.return_each_element:
