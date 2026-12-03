@@ -26,7 +26,6 @@ from langchain_core.messages import (
     SystemMessage,
     ToolMessage,
 )
-from langchain_core.tools import BaseTool
 from langgraph.channels.ephemeral_value import EphemeralValue
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt.tool_node import ToolCallRequest, ToolCallWrapper
@@ -37,6 +36,7 @@ from typing_extensions import TypedDict, TypeVar, Unpack
 
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
+    from langchain_core.tools import BaseTool
     from langgraph.stream._mux import TransformerFactory
 
     from langchain.agents.structured_output import ResponseFormat
@@ -105,9 +105,6 @@ class ModelRequest(Generic[ContextT]):
     state: AgentState[Any]
     runtime: Runtime[ContextT]
     model_settings: dict[str, Any] = field(default_factory=dict)
-    _registered_tool_names: frozenset[str] = field(
-        default_factory=frozenset, repr=False, compare=False
-    )
 
     def __init__(
         self,
@@ -122,7 +119,6 @@ class ModelRequest(Generic[ContextT]):
         state: AgentState[Any] | None = None,
         runtime: Runtime[ContextT] | None = None,
         model_settings: dict[str, Any] | None = None,
-        _registered_tool_names: frozenset[str] | None = None,
     ) -> None:
         """Initialize `ModelRequest` with backward compatibility for `system_prompt`.
 
@@ -135,7 +131,6 @@ class ModelRequest(Generic[ContextT]):
             state: Agent state.
             runtime: Runtime context.
             model_settings: Additional model settings.
-            _registered_tool_names: Original tool names, preserved across overrides.
             system_message: System message instance (preferred).
             system_prompt: System prompt string (deprecated, converted to `SystemMessage`).
 
@@ -155,24 +150,12 @@ class ModelRequest(Generic[ContextT]):
         object.__setattr__(self, "system_message", system_message)
         object.__setattr__(self, "tool_choice", tool_choice)
         object.__setattr__(self, "tools", tools if tools is not None else [])
-        object.__setattr__(
-            self,
-            "_registered_tool_names",
-            _registered_tool_names
-            if _registered_tool_names is not None
-            else frozenset(t.name for t in self.tools if isinstance(t, BaseTool)),
-        )
         object.__setattr__(self, "response_format", response_format)
         object.__setattr__(self, "state", state if state is not None else {"messages": []})
         object.__setattr__(self, "runtime", runtime)
         object.__setattr__(
             self, "model_settings", model_settings if model_settings is not None else {}
         )
-
-    @property
-    def registered_tool_names(self) -> frozenset[str]:
-        """Names of agent tools before any model request overrides."""
-        return self._registered_tool_names
 
     @property
     def system_prompt(self) -> str | None:
