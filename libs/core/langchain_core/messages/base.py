@@ -221,6 +221,11 @@ class BaseMessage(Serializable):
         """
         return ["langchain", "schema", "messages"]
 
+    @classmethod
+    def _lc_load_kwargs(cls, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """Keep a missing id as `None` when loading a serialized message."""
+        return {"id": None, **kwargs}
+
     @property
     def content_blocks(self) -> list[types.ContentBlock]:
         r"""Load content blocks from the message content.
