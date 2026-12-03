@@ -12,7 +12,14 @@ from langchain_core.documents import Document
 from langchain_core.language_models import BaseLanguageModel
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.runnables import Runnable
-from langchain_core.structured_query import StructuredQuery, Visitor
+from langchain_core.structured_query import (
+    Comparator,
+    Comparison,
+    Operation,
+    Operator,
+    StructuredQuery,
+    Visitor,
+)
 from langchain_core.vectorstores import VectorStore
 from pydantic import ConfigDict, Field, model_validator
 from typing_extensions import override
@@ -24,6 +31,144 @@ from langchain_classic.chains.query_constructor.schema import AttributeInfo
 
 logger = logging.getLogger(__name__)
 QUERY_CONSTRUCTOR_RUN_NAME = "query_constructor"
+
+
+_PROBE_A_MASK = 1
+_PROBE_B_MASK = 2
+_BOTH_PROBES_MASK = _PROBE_A_MASK | _PROBE_B_MASK
+
+
+def _pick_probe_comparator(translator: Visitor) -> tuple[Comparator, Any]:
+    allowed = translator.allowed_comparators
+    if allowed is None or Comparator.EQ in allowed:
+        return Comparator.EQ, "__langchain_probe__"
+    if allowed:
+        comp = allowed[0]
+        val: Any = (
+            ["__langchain_probe__"]
+            if comp in {Comparator.IN, Comparator.NIN}
+            else "__langchain_probe__"
+        )
+        return comp, val
+    msg = "Translator does not allow any comparators."
+    raise ValueError(msg)
+
+
+def _substitute_filter_probes(
+    node: Any,
+    probe_a: Any,
+    replacement_a: Any,
+    probe_b: Any,
+    replacement_b: Any,
+) -> tuple[Any, int]:
+    if node == probe_a:
+        return replacement_a, _PROBE_A_MASK
+    if node == probe_b:
+        return replacement_b, _PROBE_B_MASK
+    if isinstance(node, dict):
+        seen = 0
+        out: dict[Any, Any] = {}
+        for k, v in node.items():
+            new_v, child_seen = _substitute_filter_probes(
+                v,
+                probe_a,
+                replacement_a,
+                probe_b,
+                replacement_b,
+            )
+            seen |= child_seen
+            out[k] = new_v
+        return out, seen
+    if isinstance(node, (list, tuple)):
+        seen = 0
+        items: list[Any] = []
+        for item in node:
+            new_item, child_seen = _substitute_filter_probes(
+                item,
+                probe_a,
+                replacement_a,
+                probe_b,
+                replacement_b,
+            )
+            seen |= child_seen
+            items.append(new_item)
+        return (items if isinstance(node, list) else tuple(items)), seen
+    return node, 0
+
+
+def _combine_error(key: str) -> ValueError:
+    msg = (
+        f"Cannot combine caller search_kwargs[{key!r}] with "
+        f"translator-generated {key!r}. Remove {key!r} from search_kwargs "
+        "or combine filters in a custom structured_query_translator."
+    )
+    return ValueError(msg)
+
+
+def _combine_filter_values(
+    translator: Visitor,
+    key: str,
+    caller_value: Any,
+    generated_value: Any,
+) -> Any:
+    """Combine a caller-supplied search constraint with a translator-generated one."""
+    if caller_value is None:
+        return generated_value
+    if generated_value is None:
+        return caller_value
+
+    if (
+        translator.allowed_operators is not None
+        and Operator.AND not in translator.allowed_operators
+    ):
+        raise _combine_error(key)
+
+    if not (
+        (isinstance(caller_value, dict) and isinstance(generated_value, dict))
+        or (isinstance(caller_value, str) and isinstance(generated_value, str))
+    ):
+        raise _combine_error(key)
+
+    try:
+        comp, base_val = _pick_probe_comparator(translator)
+        val_a = [f"{base_val[0]}_a"] if isinstance(base_val, list) else f"{base_val}_a"
+        val_b = [f"{base_val[0]}_b"] if isinstance(base_val, list) else f"{base_val}_b"
+        expr_a = Comparison(comparator=comp, attribute="__lc_probe_a__", value=val_a)
+        expr_b = Comparison(comparator=comp, attribute="__lc_probe_b__", value=val_b)
+        translated_a = expr_a.accept(translator)
+        translated_b = expr_b.accept(translator)
+        translated_and = translator.visit_operation(
+            Operation(operator=Operator.AND, arguments=[expr_a, expr_b]),
+        )
+    except (ValueError, NotImplementedError, TypeError, AttributeError) as exc:
+        raise _combine_error(key) from exc
+
+    if isinstance(caller_value, dict) and isinstance(translated_and, dict):
+        combined, seen = _substitute_filter_probes(
+            translated_and,
+            translated_a,
+            caller_value,
+            translated_b,
+            generated_value,
+        )
+        if seen == _BOTH_PROBES_MASK:
+            return combined
+        raise _combine_error(key)
+
+    if (
+        isinstance(caller_value, str)
+        and isinstance(translated_a, str)
+        and isinstance(translated_b, str)
+        and isinstance(translated_and, str)
+    ):
+        stripped = translated_and.strip()
+        if stripped in {
+            f"{translated_a} and {translated_b}",
+            f"({translated_a}) and ({translated_b})",
+        }:
+            return f"({caller_value}) and ({generated_value})"
+
+    raise _combine_error(key)
 
 
 def _get_builtin_translator(vectorstore: VectorStore) -> Visitor:
@@ -249,7 +394,13 @@ class SelfQueryRetriever(BaseRetriever):
     search_type: str = "similarity"
     """The search type to perform on the vector store."""
     search_kwargs: dict = Field(default_factory=dict)
-    """Keyword arguments to pass in to the vector store search."""
+    """Keyword arguments to pass in to the vector store search.
+
+    If a filter key (such as ``"filter"`` or ``"expr"``) is provided in
+    ``search_kwargs`` and the LLM also emits a filter, the two are combined with
+    AND semantics when supported by ``structured_query_translator``; otherwise a
+    ``ValueError`` is raised rather than dropping the caller's constraint.
+    """
     structured_query_translator: Visitor
     """Translator for turning internal query language into `VectorStore` search params."""  # noqa: E501
     verbose: bool = False
@@ -285,11 +436,21 @@ class SelfQueryRetriever(BaseRetriever):
         new_query, new_kwargs = self.structured_query_translator.visit_structured_query(
             structured_query,
         )
+        search_kwargs = dict(self.search_kwargs)
+        for key, value in new_kwargs.items():
+            if key in search_kwargs and key != "k":
+                search_kwargs[key] = _combine_filter_values(
+                    self.structured_query_translator,
+                    key,
+                    search_kwargs[key],
+                    value,
+                )
+            else:
+                search_kwargs[key] = value
         if structured_query.limit is not None:
-            new_kwargs["k"] = structured_query.limit
+            search_kwargs["k"] = structured_query.limit
         if self.use_original_query:
             new_query = query
-        search_kwargs = {**self.search_kwargs, **new_kwargs}
         return new_query, search_kwargs
 
     def _get_docs_with_query(

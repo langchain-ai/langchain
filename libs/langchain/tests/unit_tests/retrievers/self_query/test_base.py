@@ -146,3 +146,124 @@ async def test__aget_relevant_documents(
     )
     assert len(relevant_documents) == 1
     assert relevant_documents[0].metadata["foo"] == "bar"
+
+
+def test__prepare_query_preserves_caller_filter_when_llm_emits_none(
+    fake_self_query_retriever: SelfQueryRetriever,
+) -> None:
+    caller_filter = {"tenant": {"$eq": "A"}}
+    fake_self_query_retriever.search_kwargs = {"filter": caller_filter}
+
+    new_query, search_kwargs = fake_self_query_retriever._prepare_query(
+        "notes",
+        StructuredQuery(query="notes", filter=None),
+    )
+
+    assert new_query == "notes"
+    assert search_kwargs == {"filter": {"tenant": {"$eq": "A"}}}
+
+
+def test__prepare_query_combines_caller_and_llm_dict_filters(
+    fake_self_query_retriever: SelfQueryRetriever,
+) -> None:
+    caller_filter = {"tenant": {"$eq": "A"}}
+    fake_self_query_retriever.search_kwargs = {"filter": caller_filter, "k": 10}
+    llm_filter = Comparison(
+        comparator=Comparator.EQ,
+        attribute="tenant",
+        value="B",
+    )
+
+    _, search_kwargs = fake_self_query_retriever._prepare_query(
+        "notes",
+        StructuredQuery(query="notes", filter=llm_filter, limit=3),
+    )
+
+    assert search_kwargs == {
+        "filter": {
+            "$and": [
+                {"tenant": {"$eq": "A"}},
+                {"tenant": {"$eq": "B"}},
+            ],
+        },
+        "k": 3,
+    }
+    assert fake_self_query_retriever.search_kwargs == {
+        "filter": {"tenant": {"$eq": "A"}},
+        "k": 10,
+    }
+
+
+def test__prepare_query_combines_string_expr_filters(
+    fake_self_query_retriever: SelfQueryRetriever,
+) -> None:
+    class ExprTranslator(Visitor):
+        allowed_comparators = (Comparator.EQ,)
+        allowed_operators = (Operator.AND, Operator.OR)
+
+        def visit_operation(self, operation: Operation) -> str:
+            args = [f"({arg.accept(self)})" for arg in operation.arguments]
+            return f" {operation.operator.value} ".join(args)
+
+        def visit_comparison(self, comparison: Comparison) -> str:
+            return f'{comparison.attribute} == "{comparison.value}"'
+
+        def visit_structured_query(
+            self,
+            structured_query: StructuredQuery,
+        ) -> tuple[str, dict[str, Any]]:
+            if structured_query.filter is None:
+                return structured_query.query, {}
+            return (
+                structured_query.query,
+                {"expr": structured_query.filter.accept(self)},
+            )
+
+    fake_self_query_retriever.structured_query_translator = ExprTranslator()
+    fake_self_query_retriever.search_kwargs = {"expr": 'tenant == "A"'}
+    llm_filter = Operation(
+        operator=Operator.OR,
+        arguments=[
+            Comparison(comparator=Comparator.EQ, attribute="cat", value="x"),
+            Comparison(comparator=Comparator.EQ, attribute="cat", value="y"),
+        ],
+    )
+
+    _, search_kwargs = fake_self_query_retriever._prepare_query(
+        "notes",
+        StructuredQuery(query="notes", filter=llm_filter),
+    )
+
+    assert search_kwargs == {
+        "expr": '(tenant == "A") and ((cat == "x") or (cat == "y"))',
+    }
+
+
+def test__prepare_query_raises_when_filters_cannot_combine(
+    fake_self_query_retriever: SelfQueryRetriever,
+) -> None:
+    fake_self_query_retriever.search_kwargs = {"filter": lambda _doc: True}
+    llm_filter = Comparison(comparator=Comparator.EQ, attribute="foo", value="bar")
+
+    with pytest.raises(ValueError, match="Cannot combine caller search_kwargs"):
+        fake_self_query_retriever._prepare_query(
+            "notes",
+            StructuredQuery(query="notes", filter=llm_filter),
+        )
+
+
+def test__prepare_query_raises_when_translator_disallows_and(
+    fake_self_query_retriever: SelfQueryRetriever,
+) -> None:
+    class NoAndTranslator(FakeTranslator):
+        allowed_operators = (Operator.OR,)
+
+    fake_self_query_retriever.structured_query_translator = NoAndTranslator()
+    fake_self_query_retriever.search_kwargs = {"filter": {"tenant": {"$eq": "A"}}}
+    llm_filter = Comparison(comparator=Comparator.EQ, attribute="foo", value="bar")
+
+    with pytest.raises(ValueError, match="Cannot combine caller search_kwargs"):
+        fake_self_query_retriever._prepare_query(
+            "notes",
+            StructuredQuery(query="notes", filter=llm_filter),
+        )
