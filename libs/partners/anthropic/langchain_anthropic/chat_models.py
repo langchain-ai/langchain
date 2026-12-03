@@ -84,6 +84,7 @@ from pydantic import (
     Field,
     PrivateAttr,
     SecretStr,
+    field_validator,
     model_validator,
 )
 from typing_extensions import TypedDict
@@ -100,6 +101,13 @@ from langchain_anthropic._compat import (
 from langchain_anthropic._sdk_compat import (
     _aparse,
     _route_unsupported_sampling_params,
+)
+from langchain_anthropic._stream_timeout import (
+    _astream_with_chunk_timeout,
+    _await_stream_open,
+    _default_stream_chunk_timeout,
+    _track_sse_activity,
+    _validate_stream_chunk_timeout,
 )
 from langchain_anthropic.data._profiles import _PROFILES
 from langchain_anthropic.output_parsers import extract_tool_calls
@@ -1631,6 +1639,41 @@ class ChatAnthropic(BaseChatModel):
     usage metadata.
     """
 
+    stream_chunk_timeout: float | None = Field(
+        default_factory=_default_stream_chunk_timeout, exclude=True
+    )
+    """Seconds an async stream may go without any server-sent event before failing.
+
+    Applies to async streaming only (`astream`, `astream_events`, and `ainvoke`
+    when streaming). Sync streaming is not affected.
+
+    Bounds two waits:
+
+    - **Stream open:** the request that opens the stream (until response
+        headers arrive, including the SDK's internal retries).
+    - **Between events:** each wait for the next server-sent event once the
+        stream is open.
+
+    Anthropic's `ping` keepalive events count as activity. On current models,
+    thinking defaults to `display: "omitted"`, which streams no deltas while the
+    model thinks, so a healthy stream can go minutes with only pings. This
+    timeout therefore catches streams where Anthropic sends nothing at all,
+    rather than ones that are alive but slow.
+
+    Unlike `default_request_timeout`, which bounds the whole request, this
+    fails fast on silence without capping long, healthy generations.
+
+    When it fires, a `StreamChunkTimeoutError` (a `TimeoutError` subclass) is
+    raised naming this setting, the model, the phase (`stream_open` or
+    `stream`), and how many events arrived before the stall. A WARNING log with
+    `extra={"source": "stream_chunk_timeout", ...}` also fires.
+
+    Defaults to 120 seconds. Set to `None` or `0` to disable. Overridable via
+    the `LANGCHAIN_ANTHROPIC_STREAM_CHUNK_TIMEOUT_S` env var. Negative values
+    (from the env var or the constructor) fall back to the default with a
+    WARNING rather than disabling the timeout.
+    """
+
     thinking: dict[str, Any] | None = Field(default=None)
     """Parameters for Claude reasoning.
 
@@ -1856,6 +1899,12 @@ class ChatAnthropic(BaseChatModel):
                 "max_output_tokens", _FALLBACK_MAX_OUTPUT_TOKENS
             )
         return values
+
+    @field_validator("stream_chunk_timeout", mode="after")
+    @classmethod
+    def _check_stream_chunk_timeout(cls, value: float | None) -> float | None:
+        """Fall back to the default for negative values instead of disabling."""
+        return _validate_stream_chunk_timeout(value)
 
     @model_validator(mode="before")
     @classmethod
@@ -2496,11 +2545,22 @@ class ChatAnthropic(BaseChatModel):
         kwargs["stream"] = True
         payload = self._get_request_payload(messages, stop=stop, **kwargs)
         try:
-            raw_response = await self._acreate(payload)
+            raw_response = await _await_stream_open(
+                self._acreate(payload),
+                self.stream_chunk_timeout,
+                model_name=self.model,
+            )
             base_generation_info: dict[str, Any] = {}
             if self._uses_gateway:
                 _add_gateway_metadata(base_generation_info, raw_response)
             stream = await _aparse(raw_response)
+            if self.stream_chunk_timeout:
+                stream = _astream_with_chunk_timeout(
+                    stream,
+                    self.stream_chunk_timeout,
+                    model_name=self.model,
+                    last_activity=_track_sse_activity(stream),
+                )
             coerce_content_to_string = (
                 not _tools_in_params(payload)
                 and not _documents_in_params(payload)
