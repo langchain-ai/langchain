@@ -499,7 +499,11 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
                 self._search_tool_description
                 if self._search_tool_description is not None
                 else "Search for more tools by describing the capability you need. "
-                "Tools it finds become available on your next turn."
+                + (
+                    f"Run the tools it finds with {DISPATCH_TOOL_NAME}(name, arguments)."
+                    if self.loading == "dispatch"
+                    else "Tools it finds become available on your next turn."
+                )
             ),
         )
 
