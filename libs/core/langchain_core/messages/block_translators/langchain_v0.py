@@ -3,7 +3,6 @@
 from typing import Any, cast
 
 from langchain_core.messages import content as types
-from langchain_core.messages.block_translators import _unconverted_block
 
 
 def _convert_v0_multimodal_input_to_v1(
@@ -34,14 +33,12 @@ def _convert_v0_multimodal_input_to_v1(
     for original, block in zip(content, unpacked_blocks, strict=True):
         if block.get("type") in {"image", "audio", "file"} and "source_type" in block:
             if not _has_v0_source(block):
-                converted_blocks.append(_unconverted_block(original, block))
+                converted_blocks.append(original)
                 continue
             converted_block = _convert_legacy_v0_content_block_to_v1(block)
             converted_blocks.append(cast("types.ContentBlock", converted_block))
-        elif block.get("type") in types.KNOWN_BLOCK_TYPES:
-            converted_blocks.append(original)
         else:
-            converted_blocks.append(_unconverted_block(original, block))
+            converted_blocks.append(original)
 
     return converted_blocks
 

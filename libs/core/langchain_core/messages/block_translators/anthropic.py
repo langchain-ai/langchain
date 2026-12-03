@@ -6,7 +6,6 @@ from typing import Any, cast
 
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages import content as types
-from langchain_core.messages.block_translators import _unconverted_block
 
 
 def _populate_extras(
@@ -155,11 +154,13 @@ def _convert_to_v1_from_anthropic_input(
                 else:
                     yield _non_standard_block(block)
 
-            elif block_type in types.KNOWN_BLOCK_TYPES:
-                yield original
+            elif block_type == "thinking" and isinstance(
+                block.get("thinking", ""), str
+            ):
+                yield _convert_thinking_to_v1(block)
 
             else:
-                yield _unconverted_block(original, block)
+                yield original
 
     return list(_iter_blocks())
 

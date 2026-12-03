@@ -12,7 +12,6 @@ from langchain_core.language_models._utils import (
 )
 from langchain_core.messages import AIMessageChunk
 from langchain_core.messages import content as types
-from langchain_core.messages.block_translators import _unconverted_block
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -227,15 +226,20 @@ def _convert_to_v1_from_chat_completions_input(
             ):
                 converted_blocks.append(cast("types.ContentBlock", converted_block))
             else:
-                converted_blocks.append(_unconverted_block(original, block))
+                converted_blocks.append(original)
         elif block.get("type") in {"input_image", "input_file"} and (
             responses_block := _convert_responses_input_to_data_block(block)
         ):
             converted_blocks.append(responses_block)
-        elif block.get("type") in types.KNOWN_BLOCK_TYPES:
-            converted_blocks.append(original)
+        elif (
+            block.get("type") == "reasoning"
+            and "reasoning" not in block
+            and isinstance(block.get("summary"), list)
+            and all(isinstance(part, dict) for part in block["summary"])
+        ):
+            converted_blocks.extend(_explode_reasoning(dict(block)))
         else:
-            converted_blocks.append(_unconverted_block(original, block))
+            converted_blocks.append(original)
 
     return converted_blocks
 

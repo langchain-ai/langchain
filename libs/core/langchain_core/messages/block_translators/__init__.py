@@ -12,7 +12,7 @@ the implementation in `BaseMessage`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -68,15 +68,6 @@ def get_translator(
         case, best-effort parsing in `BaseMessage` will be used.
     """
     return PROVIDER_TRANSLATORS.get(provider)
-
-
-def _unconverted_block(
-    original: types.ContentBlock, value: dict[str, Any]
-) -> types.ContentBlock:
-    """Return the block a parsing step leaves when it can't convert `value`."""
-    if original.get("type") == "non_standard":
-        return original
-    return {"type": "non_standard", "value": value}
 
 
 def _register_translators() -> None:

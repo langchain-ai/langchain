@@ -157,39 +157,6 @@ class UsageMetadata(TypedDict):
     """
 
 
-def _convert_reasoning_without_provider(
-    blocks: list[types.ContentBlock],
-) -> list[types.ContentBlock]:
-    """Read Anthropic `thinking` and OpenAI Responses summary `reasoning` blocks."""
-    from langchain_core.messages.block_translators.anthropic import (  # noqa: PLC0415
-        _convert_thinking_to_v1,
-    )
-    from langchain_core.messages.block_translators.openai import (  # noqa: PLC0415
-        _explode_reasoning,
-    )
-
-    converted: list[types.ContentBlock] = []
-    for block in blocks:
-        value = block.get("value") if block["type"] == "non_standard" else None
-        summary = block.get("summary")
-        if (
-            isinstance(value, dict)
-            and value.get("type") == "thinking"
-            and isinstance(value.get("thinking", ""), str)
-        ):
-            converted.append(_convert_thinking_to_v1(value))
-        elif (
-            block["type"] == "reasoning"
-            and "reasoning" not in block
-            and isinstance(summary, list)
-            and all(isinstance(part, dict) for part in summary)
-        ):
-            converted.extend(_explode_reasoning(dict(block)))
-        else:
-            converted.append(block)
-    return converted
-
-
 class AIMessage(BaseMessage):
     """Message from an AI.
 
@@ -302,7 +269,7 @@ class AIMessage(BaseMessage):
                     pass
 
         # Otherwise, use best-effort parsing
-        blocks = _convert_reasoning_without_provider(super().content_blocks)
+        blocks = super().content_blocks
 
         if self.tool_calls:
             # Add from tool_calls if missing from content
@@ -504,7 +471,7 @@ class AIMessageChunk(AIMessage, BaseMessageChunk):
                     pass
 
         # Otherwise, use best-effort parsing
-        blocks = _convert_reasoning_without_provider(super().content_blocks)
+        blocks = super().content_blocks
 
         if (
             self.tool_call_chunks

@@ -6,7 +6,6 @@ from typing import Any, cast
 
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages import content as types
-from langchain_core.messages.block_translators import _unconverted_block
 
 
 def _bytes_to_b64_str(bytes_: bytes) -> str:
@@ -117,11 +116,8 @@ def _convert_to_v1_from_converse_input(
                 else:
                     yield {"type": "non_standard", "value": block}
 
-            elif block.get("type") in types.KNOWN_BLOCK_TYPES:
-                yield original
-
             else:
-                yield _unconverted_block(original, block)
+                yield original
 
     return list(_iter_blocks())
 
