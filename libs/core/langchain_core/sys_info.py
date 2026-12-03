@@ -1,11 +1,10 @@
 """Print information about the system and langchain packages for debugging purposes."""
 
-import pkgutil
 import platform
 import re
 import sys
 from collections.abc import Sequence
-from importlib import metadata, util
+from importlib import metadata
 
 
 def _get_sub_deps(packages: Sequence[str]) -> list[str]:
@@ -46,21 +45,22 @@ def print_sys_info(*, additional_pkgs: Sequence[str] = ()) -> None:
         "deepagents-cli",
     ]
 
-    langchain_pkgs = [
-        name for _, name, _ in pkgutil.iter_modules() if name.startswith("langchain")
-    ]
-
-    langgraph_pkgs = [
-        name for _, name, _ in pkgutil.iter_modules() if name.startswith("langgraph")
-    ]
+    # Enumerate installed distributions rather than importable modules so that
+    # namespace packages (e.g. ``langgraph``) and distributions whose import
+    # name differs from their distribution name are both detected.
+    installed_packages = sorted(
+        {
+            name
+            for name in (
+                dist.metadata["Name"] for dist in metadata.distributions()
+            )
+            if name is not None
+            and (name.startswith("langchain") or name.startswith("langgraph"))
+        }
+    )
 
     all_packages = sorted(
-        set(
-            langchain_pkgs
-            + langgraph_pkgs
-            + other_langchain_packages
-            + list(additional_pkgs)
-        )
+        set(installed_packages + other_langchain_packages + list(additional_pkgs))
     )
 
     # Always surface these packages to the top
@@ -91,23 +91,22 @@ def print_sys_info(*, additional_pkgs: Sequence[str] = ()) -> None:
     not_installed = []
 
     for pkg in all_packages:
-        try:
-            found_package = util.find_spec(pkg)
-        except Exception:
-            found_package = None
-        if found_package is None:
-            not_installed.append(pkg)
-            continue
-
-        # Package version
+        # ``pkg`` is a distribution name (e.g. ``deepagents-cli``), so resolve it
+        # through ``metadata`` rather than ``util.find_spec``, which expects an
+        # importable module name.
         try:
             package_version = metadata.version(pkg)
+        except metadata.PackageNotFoundError:
+            not_installed.append(pkg)
+            continue
         except Exception:
             package_version = None
 
         # Print package with version
         if package_version is not None:
             print(f"> {pkg}: {package_version}")
+        else:
+            print(f"> {pkg}")
 
     if not_installed:
         print()
