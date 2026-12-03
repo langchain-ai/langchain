@@ -10,10 +10,10 @@ sources:
     resource: repo://.github/workflows/check_diffs.yml
   - id: openwiki-source-9069a5dd5fbb579fbd5470ce
     resource: repo://.github/workflows/integration_tests.yml
-generated: { by: "openwiki/0.5.0", at: "2026-11-13T08:16:35.902Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-24T08:17:18.845Z
+    at: 2026-12-02T08:22:09.653Z
 ---
 
 ## Overview
@@ -458,6 +458,39 @@ env:
 - Anthropic
 - Google (Vertex AI, GenAI, Search)
 - Mistral, Groq, Huggingface, EXA, Nomic, WatsonX, Astra DB, Elasticsearch, MongoDB Atlas, Upstage, Fireworks, XAI, DeepSeek, Ollama, OpenRouter, and others
+
+---
+
+### Job: `test-dependents` — External Dependent Testing
+
+**Purpose:** Verify that external packages depending on LangChain continue to function with the current code.
+
+**Condition:** Runs on main repo or manual dispatch (no scheduled runs on forks)
+
+**Parallelization:** Per `(python-version, package)` pair
+
+**Matrix:**
+- Python versions: `${{ fromJSON(needs.compute-matrix.outputs.python-versions) }}` (default: 3.11, 3.14)
+- Packages:
+  - `deepagents` from `langchain-ai/deepagents` repository
+
+**Repository checkouts:**
+- Main LangChain monorepo → `./langchain`
+- External dependent package → `./<package-name>`
+
+**Dependency resolution:**
+1. Install external package with its test dependencies: `uv sync --group test`
+2. Override with local LangChain versions (editable installs):
+   ```bash
+   uv pip install \
+     -e $GITHUB_WORKSPACE/langchain/libs/core \
+     -e $GITHUB_WORKSPACE/langchain/libs/langchain_v1
+   ```
+3. This pattern differs from partner packages: external packages don't use `[tool.uv.sources]` to reference local code, requiring explicit editable overrides
+
+**Execution:** `make test` in external package directory
+
+**Purpose:** Catches breaking changes in core APIs that would affect downstream users
 
 ---
 

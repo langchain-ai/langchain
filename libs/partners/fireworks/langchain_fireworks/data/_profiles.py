@@ -53,6 +53,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/deepseek-v4p1-flash-1017": {
         "name": "DeepSeek V4.1 Flash 1017",
@@ -77,6 +80,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/ember-1": {
         "name": "Ember-1",
@@ -101,6 +107,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/glm-5p1": {
         "tool_call_streaming": True,
@@ -146,6 +155,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/glm-5p3-flash": {
         "name": "GLM 5.3 Flash",
@@ -170,6 +182,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/hy4-flash": {
         "name": "Hy4 flash",
@@ -194,6 +209,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/inkling-2-mini": {
         "name": "Inkling 2 Mini",
@@ -218,6 +236,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/inkling-2-small": {
         "name": "Inkling 2 Small",
@@ -225,7 +246,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-11-12",
         "open_weights": True,
         "max_input_tokens": 1048576,
-        "max_output_tokens": 131072,
+        "max_output_tokens": 262144,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -242,6 +263,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/kimi-k2p6": {
         "tool_call_streaming": True,
@@ -286,6 +310,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/kimi-k3p1-pro": {
         "name": "Kimi K3.1 Pro",
@@ -310,6 +337,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/minimax-m3": {
         "name": "MiniMax-M3",
@@ -334,6 +364,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/minimax-m3p1-flash": {
         "name": "MiniMax-M3.1-Flash",
@@ -358,6 +391,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/muse-spark-open": {
         "name": "Muse Spark Open",
@@ -382,6 +418,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/nemotron-3-ultra-nvfp4": {
         "name": "Nemotron 3 Ultra 550B A55B",
@@ -407,6 +446,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b": {
         "name": "Nemotron 3.5 Lightning 30B A3B",
@@ -432,6 +474,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/qwen3p8-2p4t-a95b": {
         "name": "Qwen3.8 2.4T A95B",
@@ -456,6 +501,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/qwen3p8-max": {
         "name": "Qwen3.8 Max",
@@ -480,6 +528,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/qwen4-max": {
         "name": "Qwen4 Max",
@@ -504,6 +555,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/models/ultramarine-1-flash-us": {
         "name": "Ultramarine 1 Flash",
@@ -527,6 +581,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/deepseek-flash-latest": {
         "name": "DeepSeek Flash Latest",
@@ -551,6 +608,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/deepseek-v4p1-flash-1017-flex": {
         "name": "DeepSeek V4.1 Flash 1017 Flex",
@@ -575,6 +635,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/deepseek-v4p1-flash-1017-spot": {
         "name": "DeepSeek V4.1 Flash 1017 Spot",
@@ -599,6 +662,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast": {
         "name": "DeepSeek V4.1 Flash 1017 Ultra-fast",
@@ -623,6 +689,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/deepseek-v4p1-flash-1017-us": {
         "name": "DeepSeek V4.1 Flash 1017 (US)",
@@ -647,6 +716,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/deepseek-v4p1-flash-spot": {
         "name": "DeepSeek V4.1 Flash Spot",
@@ -671,6 +743,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/deepseek-v4p1-flash-us": {
         "name": "DeepSeek V4.1 Flash (US)",
@@ -695,6 +770,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/glm-5p1-fast": {
         "tool_call_streaming": True,
@@ -740,6 +818,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/glm-5p3-flash-flex": {
         "name": "GLM 5.3 Flash Flex",
@@ -764,6 +845,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/glm-5p3-flex": {
         "name": "GLM 5.3 Flex",
@@ -788,6 +872,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/glm-5p3-spot": {
         "name": "GLM 5.3 Spot",
@@ -812,6 +899,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/glm-5p3-us": {
         "name": "GLM 5.3 (US)",
@@ -836,6 +926,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/glm-fast-latest": {
         "name": "GLM 5.3 Fast (Latest)",
@@ -860,6 +953,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/glm-flash-latest": {
         "name": "GLM Flash Latest (GLM 5.3 Flash)",
@@ -884,6 +980,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/glm-latest": {
         "name": "GLM Latest",
@@ -908,6 +1007,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/kimi-fast-latest": {
         "name": "Kimi Fast Latest",
@@ -932,6 +1034,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/kimi-k2p6-fast": {
         "tool_call_streaming": True,
@@ -986,6 +1091,36 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
+    },
+    "accounts/fireworks/routers/kimi-k3-spot": {
+        "name": "Kimi K3 Spot",
+        "release_date": "2026-07-16",
+        "last_updated": "2026-07-16",
+        "open_weights": True,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": False,
+        "video_inputs": False,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": False,
+        "tool_call_streaming": True,
+        "pdf_inputs": False,
+        "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/kimi-k3-us": {
         "name": "Kimi K3 (US)",
@@ -1010,6 +1145,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast": {
         "name": "Kimi K3.1 Pro Ultra-fast",
@@ -1034,6 +1172,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/kimi-k3p1-pro-us": {
         "name": "Kimi K3.1 Pro (US)",
@@ -1058,6 +1199,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/kimi-latest": {
         "name": "Kimi Latest (Kimi K3.1 Pro)",
@@ -1082,6 +1226,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/minimax-latest": {
         "name": "MiniMax Latest",
@@ -1106,6 +1253,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
     "accounts/fireworks/routers/qwen-max-latest": {
         "name": "Qwen Max Latest (Qwen3.8 Max)",
@@ -1130,5 +1280,8 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "pdf_inputs": False,
         "pdf_tool_message": False,
+        "cache": {
+            "implicit": True,
+        },
     },
 }
