@@ -591,7 +591,7 @@ typing = [
 
 [[package]]
 name = "langchain-anthropic"
-version = "1.7.13"
+version = "1.8.0"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
@@ -664,12 +664,13 @@ typing = [
 
 [[package]]
 name = "langchain-core"
-version = "1.8.4"
+version = "1.9.0"
 source = { editable = "../../core" }
 dependencies = [
     { name = "certifi" },
     { name = "httpx" },
     { name = "jsonpatch" },
+    { name = "jsonpointer" },
     { name = "langchain-protocol" },
     { name = "langsmith" },
     { name = "packaging" },
@@ -685,6 +686,7 @@ requires-dist = [
     { name = "certifi", specifier = ">=2026.10.19" },
     { name = "httpx", specifier = ">=0.23.0" },
     { name = "jsonpatch", specifier = ">=1.33.0" },
+    { name = "jsonpointer", specifier = ">=1.9" },
     { name = "langchain-protocol", specifier = ">=0.0.22" },
     { name = "langsmith", specifier = ">=0.14.9,<1.0.0" },
     { name = "packaging", specifier = ">=23.2.0" },
