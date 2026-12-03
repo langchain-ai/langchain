@@ -2,11 +2,22 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import math
 import re
 from collections import Counter
-from typing import TYPE_CHECKING, Annotated, Any, NotRequired, Protocol, TypeGuard
+from dataclasses import dataclass
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    Any,
+    Literal,
+    NotRequired,
+    Protocol,
+    TypeGuard,
+    runtime_checkable,
+)
 
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
@@ -30,6 +41,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
 
     from langchain_core.embeddings import Embeddings
+    from langchain_core.vectorstores import VectorStore
     from langgraph.runtime import Runtime
 
 DEFER_LOADING = "defer_loading"
@@ -47,17 +59,34 @@ _SEARCH_AGAIN = (
 _WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 
 
+@dataclass(frozen=True)
+class SearchHit:
+    """A matched tool with an optional retriever-specific score."""
+
+    tool: BaseTool
+    score: float | None = None
+
+
 class ToolRetriever(Protocol):
     """Ranks searchable tools for a query.
 
-    Thresholds, top-k and reranking belong here, not in the middleware.
+    Thresholds, top-k and reranking belong here, not in the middleware. Optionally
+    implement `aretrieve(query, tools, runtime) -> list[SearchHit]` for native async
+    retrieval; otherwise the async search tool runs `retrieve` in an executor.
     """
 
     def retrieve(
         self, query: str, tools: Sequence[BaseTool], runtime: ToolRuntime
-    ) -> Sequence[BaseTool]:
+    ) -> list[SearchHit]:
         """Return the tools that best match `query`, best first."""
         ...
+
+
+@runtime_checkable
+class _AsyncToolRetriever(Protocol):
+    async def aretrieve(
+        self, query: str, tools: Sequence[BaseTool], runtime: ToolRuntime
+    ) -> list[SearchHit]: ...
 
 
 def _keep_first(current: dict[str, str] | None, update: dict[str, str] | None) -> dict[str, str]:
@@ -149,7 +178,7 @@ class BM25ToolRetriever:
         query: str,
         tools: Sequence[BaseTool],
         runtime: ToolRuntime,  # noqa: ARG002  # protocol signature
-    ) -> Sequence[BaseTool]:
+    ) -> list[SearchHit]:
         """Return up to `k` tools matching `query`, best first."""
         if not tools:
             return []
@@ -160,78 +189,168 @@ class BM25ToolRetriever:
             for index, (tool, score) in enumerate(zip(tools, scores, strict=True))
             if score > 0 or tool.name == exact
         )
-        return [tools[entry[-1]] for entry in ranked[: self.k]]
+        return [SearchHit(tools[index], scores[index]) for *_, index in ranked[: self.k]]
 
 
 class EmbeddingToolRetriever:
     """Semantic search over tool names and descriptions.
 
-    Finds tools whose wording differs from the query, such as "annual pay" for
-    `get_compensation`. Each tool is embedded once, and again only if its
-    description changes.
+    Tool text is indexed by content, so different tools with the same name can
+    coexist. Shared stores must support lookup by ID and scored similarity search.
+    Results are filtered to the current catalog on the client. A shared store may
+    need repeated, increasingly large searches if many indexed tools aren't in
+    that catalog, so use separate stores for very large or disjoint catalogs.
     """
 
     def __init__(
-        self, embeddings: Embeddings, *, k: int = 5, score_threshold: float | None = None
+        self,
+        embeddings: Embeddings | None = None,
+        *,
+        vectorstore: VectorStore | None = None,
+        k: int = 5,
+        score_threshold: float | None = None,
     ) -> None:
         """Initialize the retriever.
 
         Args:
-            embeddings: Model that embeds tool text and queries.
-            k: Maximum number of tools to return. Every returned tool is loaded
-                for the rest of the thread, so keep it small.
-            score_threshold: Lowest cosine similarity a tool needs to be returned.
-                `None` returns the `k` closest tools even when none is close, so
-                every search loads `k` tools.
+            embeddings: Model for the default in-memory vector store. Provide
+                exactly one of `embeddings` or `vectorstore`.
+            vectorstore: A store configured to embed tool text and queries.
+            k: Maximum number of tools to return.
+            score_threshold: Minimum score to return a tool. Use a store that
+                returns higher scores for better matches when setting a threshold.
         """
-        if importlib.util.find_spec("numpy") is None:
-            msg = "EmbeddingToolRetriever needs numpy. Install it with `pip install numpy`."
-            raise ImportError(msg)
+        self._indexed: set[str] | None = None
+        if vectorstore is None:
+            if embeddings is None:
+                msg = "Provide exactly one of embeddings or vectorstore."
+                raise ValueError(msg)
+            if importlib.util.find_spec("numpy") is None:
+                msg = (
+                    "EmbeddingToolRetriever needs numpy for its in-memory store. "
+                    "Install it with `pip install numpy`."
+                )
+                raise ImportError(msg)
+            vectorstore = InMemoryVectorStore(embeddings)
+            self._indexed = set()
+        elif embeddings is not None:
+            msg = "Provide exactly one of embeddings or vectorstore."
+            raise ValueError(msg)
         self.k = k
         self.score_threshold = score_threshold
-        self._store = InMemoryVectorStore(embeddings)
-        self._indexed: dict[str, str] = {}
+        self._store = vectorstore
 
-    def _pending(self, tools: Sequence[BaseTool]) -> list[Document]:
-        return [
-            Document(text, id=tool.name, metadata={"name": tool.name})
-            for tool in tools
-            if self._indexed.get(tool.name) != (text := _embedding_text(tool))
-        ]
+    def _ranked(
+        self, scored: Sequence[tuple[Document, float]], by_id: Mapping[str, BaseTool]
+    ) -> list[SearchHit]:
+        hits: dict[str, SearchHit] = {}
+        for document, score in scored:
+            if self.score_threshold is not None and score < self.score_threshold:
+                continue
+            key = _embedding_id(document.page_content)
+            if key in by_id:
+                hits.setdefault(key, SearchHit(by_id[key], score))
+        return list(hits.values())[: self.k]
 
-    def _mark_indexed(self, documents: Sequence[Document]) -> None:
-        self._indexed.update({d.metadata["name"]: d.page_content for d in documents})
-
-    def _ranked(self, documents: Sequence[Document], tools: Sequence[BaseTool]) -> list[BaseTool]:
-        by_name = {tool.name: tool for tool in tools}
-        names = [document.metadata["name"] for document in documents]
-        return [by_name[name] for name in names if name in by_name][: self.k]
-
-    def _fetch(self, tools: Sequence[BaseTool]) -> int:
-        # Over-fetch, so tools indexed earlier but absent from this catalog don't crowd the top k.
-        return self.k + max(0, len(self._indexed) - len(tools))
+    def _fetch(self, target: int, catalog_size: int) -> int:
+        return (
+            target + max(0, len(self._indexed) - catalog_size)
+            if self._indexed is not None
+            else target
+        )
 
     def retrieve(
         self,
         query: str,
         tools: Sequence[BaseTool],
         runtime: ToolRuntime,  # noqa: ARG002  # protocol signature
-    ) -> Sequence[BaseTool]:
-        """Return up to `k` tools closest in meaning to `query`, best first."""
-        if not tools:
+    ) -> list[SearchHit]:
+        """Return up to `k` scored tools closest in meaning to `query`, best first."""
+        if not tools or self.k <= 0:
             return []
-        if pending := self._pending(tools):
-            self._store.add_documents(pending)
-            self._mark_indexed(pending)
-        scored = self._store.similarity_search_with_score(query, k=self._fetch(tools))
-        floor = self.score_threshold
-        return self._ranked([d for d, score in scored if floor is None or score >= floor], tools)
+        by_id, documents = _embedding_documents(tools)
+        indexed = (
+            self._indexed
+            if self._indexed is not None
+            else {d.id for d in self._store.get_by_ids(list(by_id))}
+        )
+        if pending := {id_: doc for id_, doc in documents.items() if id_ not in indexed}:
+            self._store.add_documents(list(pending.values()), ids=list(pending))
+            if self._indexed is not None:
+                self._indexed.update(documents)
+        target = min(self.k, len(by_id))
+        fetch = self._fetch(target, len(by_id))
+        while True:
+            scored = self._store.similarity_search_with_score(query, k=fetch)
+            hits = self._ranked(scored, by_id)
+            if self._indexed is not None or len(hits) >= target or len(scored) < fetch:
+                return hits
+            fetch *= 2
+
+    async def aretrieve(
+        self,
+        query: str,
+        tools: Sequence[BaseTool],
+        runtime: ToolRuntime,  # noqa: ARG002  # protocol signature
+    ) -> list[SearchHit]:
+        """Asynchronously index tools and return up to `k` scored matches."""
+        if not tools or self.k <= 0:
+            return []
+        by_id, documents = _embedding_documents(tools)
+        indexed = (
+            self._indexed
+            if self._indexed is not None
+            else {d.id for d in await self._store.aget_by_ids(list(by_id))}
+        )
+        if pending := {id_: doc for id_, doc in documents.items() if id_ not in indexed}:
+            await self._store.aadd_documents(list(pending.values()), ids=list(pending))
+            if self._indexed is not None:
+                self._indexed.update(documents)
+        target = min(self.k, len(by_id))
+        fetch = self._fetch(target, len(by_id))
+        while True:
+            scored = await self._store.asimilarity_search_with_score(query, k=fetch)
+            hits = self._ranked(scored, by_id)
+            if self._indexed is not None or len(hits) >= target or len(scored) < fetch:
+                return hits
+            fetch *= 2
 
 
-def _embedding_text(tool: BaseTool) -> str:
-    server = _server_name(tool)
-    prefix = f"[{server}] " if server else ""
-    return f"{prefix}{' '.join(_tokens(tool.name))}: {tool.description}"
+def _embedding_id(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _embedding_documents(
+    tools: Sequence[BaseTool],
+) -> tuple[dict[str, BaseTool], dict[str, Document]]:
+    by_id: dict[str, BaseTool] = {}
+    documents: dict[str, Document] = {}
+    for tool in tools:
+        server = _server_name(tool)
+        prefix = f"[{server}] " if server else ""
+        tokens = " ".join(_tokens(tool.name))
+        text = f"{prefix}{tool.name} ({tokens}): {tool.description}"
+        key = _embedding_id(text)
+        by_id[key] = tool
+        documents[key] = Document(text, id=key, metadata={"name": tool.name})
+    return by_id, documents
+
+
+def format_tool_search_results(hits: Sequence[SearchHit], loading: Literal["bind"]) -> str:
+    """Format search results for the model using the default tool search layout.
+
+    Args:
+        hits: Matches in retriever order.
+        loading: The mode that determines how the model invokes found tools.
+
+    Returns:
+        The search tool's text result.
+    """
+    if not hits:
+        return "No matching tools. Try other words."
+    lines = [f"- {hit.tool.name}: {hit.tool.description}" for hit in hits]
+    header = {"bind": "Found tools, now available to call:\n"}[loading]
+    return header + "\n".join(lines) + _SEARCH_AGAIN
 
 
 class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT, ResponseT]):
@@ -259,6 +378,13 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         *,
         retriever: ToolRetriever,
         searchable_tools: Sequence[str | BaseTool] | None = None,
+        format_results: Callable[
+            [Sequence[SearchHit], Literal["bind"]],
+            str | list[str | dict[str, Any]],
+        ]
+        | None = None,
+        search_tool_name: str = SEARCH_TOOL_NAME,
+        search_tool_description: str | None = None,
     ) -> None:
         """Initialize tool search.
 
@@ -266,16 +392,28 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             retriever: Ranks searchable tools for a query.
             searchable_tools: Tools or tool names to make searchable, in addition to
                 tools whose `extras` set `defer_loading`.
+            format_results: Customize model-visible search content from the ranked
+                hits and loading mode. Defaults to `format_tool_search_results`,
+                which can also be called by custom formatters. The message artifact
+                always contains tool names.
+            search_tool_name: Name the model calls to search.
+            search_tool_description: Description shown to the model. `None` uses
+                the built-in description.
         """
         super().__init__()
         self.retriever = retriever
+        self.search_tool_name = search_tool_name
+        self._format_results = (
+            format_results if format_results is not None else format_tool_search_results
+        )
+        self._search_tool_description = search_tool_description
         self.searchable_names = {
             t if isinstance(t, str) else t.name for t in searchable_tools or ()
         }
         self.tools = [self._search_tool()]
 
     def _is_searchable(self, tool: BaseTool | dict[str, Any]) -> TypeGuard[BaseTool]:
-        if not isinstance(tool, BaseTool) or tool.name == SEARCH_TOOL_NAME:
+        if not isinstance(tool, BaseTool) or tool.name == self.search_tool_name:
             return False
         return (tool.extras or {}).get(DEFER_LOADING) is True or tool.name in self.searchable_names
 
@@ -294,25 +432,17 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             raise ValueError(msg)
         return [tool for tool in runtime.tools if self._is_searchable(tool)]
 
-    def _found(self, hits: Sequence[BaseTool], runtime: ToolRuntime) -> Command[Any]:
-        if hits:
-            lines = [f"- {tool.name}: {tool.description}" for tool in hits]
-            content = "Found tools, now available to call:\n" + "\n".join(lines) + _SEARCH_AGAIN
-        else:
-            content = "No matching tools. Try other words."
-        return Command(
-            update={
-                "tool_search_loaded": {tool.name: runtime.tool_call_id for tool in hits},
-                "messages": [
-                    ToolMessage(
-                        content,
-                        tool_call_id=runtime.tool_call_id,
-                        name=SEARCH_TOOL_NAME,
-                        artifact=[tool.name for tool in hits],
-                    )
-                ],
-            }
+    def _found(self, hits: list[SearchHit], runtime: ToolRuntime) -> Command[Any]:
+        names = [hit.tool.name for hit in hits]
+        message = ToolMessage(
+            self._format_results(hits, "bind"),
+            tool_call_id=runtime.tool_call_id,
+            name=self.search_tool_name,
+            artifact=names,
         )
+        update: dict[str, Any] = {"messages": [message]}
+        update["tool_search_loaded"] = dict.fromkeys(names, runtime.tool_call_id)
+        return Command(update=update)
 
     def _search_tool(self) -> BaseTool:
         def search(query: str, runtime: ToolRuntime) -> Command[Any]:
@@ -322,16 +452,21 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
 
         async def asearch(query: str, runtime: ToolRuntime) -> Command[Any]:
             catalog = self._catalog(runtime)
-            hits = await run_in_executor(None, self.retriever.retrieve, query, catalog, runtime)
+            if isinstance(self.retriever, _AsyncToolRetriever):
+                hits = await self.retriever.aretrieve(query, catalog, runtime)
+            else:
+                hits = await run_in_executor(None, self.retriever.retrieve, query, catalog, runtime)
             return self._found(hits, runtime)
 
         return StructuredTool.from_function(
             func=search,
             coroutine=asearch,
-            name=SEARCH_TOOL_NAME,
+            name=self.search_tool_name,
             metadata={_OWN_TOOL: True},
             description=(
-                "Search for more tools by describing the capability you need. "
+                self._search_tool_description
+                if self._search_tool_description is not None
+                else "Search for more tools by describing the capability you need. "
                 "Tools it finds become available on your next turn."
             ),
         )
@@ -369,7 +504,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         loaded = _loaded(state)
         missing = {
             name: anchor
-            for name, anchor in _found_in(state["messages"]).items()
+            for name, anchor in _found_in(state["messages"], self.search_tool_name).items()
             if name not in loaded
         }
         return {"tool_search_loaded": missing} if missing else None
@@ -391,11 +526,11 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         return await handler(self._prepare(request))
 
 
-def _found_in(messages: Sequence[AnyMessage]) -> dict[str, str]:
+def _found_in(messages: Sequence[AnyMessage], search_tool_name: str) -> dict[str, str]:
     """Return each tool the search results in `messages` found, with the first search that did."""
     found: dict[str, str] = {}
     for message in messages:
-        if isinstance(message, ToolMessage) and message.name == SEARCH_TOOL_NAME:
+        if isinstance(message, ToolMessage) and message.name == search_tool_name:
             for name in message.artifact if isinstance(message.artifact, list) else ():
                 found.setdefault(name, message.tool_call_id)
     return found

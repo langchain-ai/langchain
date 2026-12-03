@@ -2,24 +2,32 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+import importlib.util
+from typing import TYPE_CHECKING, Any, Literal
 
 import pytest
 from langchain_core.embeddings import Embeddings
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-from langchain_core.tools import StructuredTool, tool
+from langchain_core.tools import BaseTool, StructuredTool, tool
+from langchain_core.vectorstores import InMemoryVectorStore
 
 from langchain.agents import create_agent
 from langchain.agents.middleware.tool_search import (
     BM25ToolRetriever,
     EmbeddingToolRetriever,
+    SearchHit,
     ToolSearchMiddleware,
+    format_tool_search_results,
 )
 from langchain.agents.middleware.types import AgentMiddleware, ModelRequest, ModelResponse
 from tests.unit_tests.agents.model import FakeToolCallingModel
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Sequence
+
+    from pytest_mock import MockerFixture
+
+    from langchain.tools import ToolRuntime
 
 
 @tool
@@ -259,11 +267,14 @@ def test_bm25_ranks_exact_name_then_best_match() -> None:
     retriever = BM25ToolRetriever()
     runtime: Any = None
 
-    assert retriever.retrieve("list_invoices", catalog, runtime)[0] is list_invoices
+    assert retriever.retrieve("list_invoices", catalog, runtime)[0].tool is list_invoices
     # Split names: "compensation" matches get_compensation by name.
-    assert retriever.retrieve("compensation", catalog, runtime)[0] is get_compensation
+    assert retriever.retrieve("compensation", catalog, runtime)[0].tool is get_compensation
     # Description words find a tool whose name doesn't contain them.
-    assert retriever.retrieve("annual pay", catalog, runtime) == [get_compensation]
+    hit = retriever.retrieve("annual pay", catalog, runtime)[0]
+    assert hit.tool is get_compensation
+    assert hit.score is not None
+    assert hit.score > 0
     assert retriever.retrieve("nothing relevant here", catalog, runtime) == []
 
 
@@ -278,7 +289,7 @@ def test_bm25_name_match_on_a_filler_word_does_not_outrank_the_description() -> 
         [about, refund],
         None,  # type: ignore[arg-type]
     )
-    assert hits[0] is refund
+    assert hits[0].tool is refund
 
 
 def test_bm25_indexes_mcp_server_name() -> None:
@@ -296,7 +307,7 @@ def test_bm25_indexes_mcp_server_name() -> None:
     get_insights_ads.metadata = {"mcp": {"server": {"name": "ads-manager"}}}
 
     hits = BM25ToolRetriever().retrieve("payroll insights", [get_insights_ads, get_insights], None)  # type: ignore[arg-type]
-    assert hits[0] is get_insights
+    assert hits[0].tool is get_insights
 
 
 class ConceptEmbeddings(Embeddings):
@@ -328,10 +339,14 @@ def test_embedding_retriever_matches_paraphrases() -> None:
     retriever = EmbeddingToolRetriever(ConceptEmbeddings(), k=1)
     catalog = [refund_order, get_compensation, list_invoices, get_weather]
 
-    assert retriever.retrieve("how much does Jane earn", catalog, None) == [get_compensation]  # type: ignore[arg-type]
-    assert retriever.retrieve("I want my money back", catalog, None) == [refund_order]  # type: ignore[arg-type]
+    runtime: Any = None
+    hit = retriever.retrieve("how much does Jane earn", catalog, runtime)[0]
+    assert hit.tool is get_compensation
+    assert hit.score is not None
+    assert hit.score > 0.8
+    assert retriever.retrieve("I want my money back", catalog, runtime)[0].tool is refund_order
     hits = retriever.retrieve("pay this bill", catalog, None)  # type: ignore[arg-type]
-    assert hits[0].name in {"list_invoices", "get_compensation"}
+    assert hits[0].tool.name in {"list_invoices", "get_compensation"}
 
 
 def test_embedding_retriever_returns_nothing_below_the_score_threshold() -> None:
@@ -343,7 +358,7 @@ def test_embedding_retriever_returns_nothing_below_the_score_threshold() -> None
 
     strict = EmbeddingToolRetriever(ConceptEmbeddings(), k=2, score_threshold=0.8)
     assert strict.retrieve("book a flight to Paris", catalog, runtime) == []
-    assert strict.retrieve("how much does Jane earn", catalog, runtime) == [get_compensation]
+    assert strict.retrieve("how much does Jane earn", catalog, runtime)[0].tool is get_compensation
 
 
 def test_embedding_retriever_embeds_each_tool_once() -> None:
@@ -361,7 +376,59 @@ def test_embedding_retriever_ignores_tools_outside_the_catalog() -> None:
     retriever = EmbeddingToolRetriever(ConceptEmbeddings())
     retriever.retrieve("pay", [get_compensation, refund_order], None)  # type: ignore[arg-type]
 
-    assert retriever.retrieve("pay", [refund_order], None) == [refund_order]  # type: ignore[arg-type]
+    assert retriever.retrieve("pay", [refund_order], None)[0].tool is refund_order  # type: ignore[arg-type]
+
+
+def test_embedding_retriever_requires_exactly_one_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    embeddings = ConceptEmbeddings()
+    store = InMemoryVectorStore(embeddings)
+    with pytest.raises(ValueError, match="exactly one"):
+        EmbeddingToolRetriever()
+    with pytest.raises(ValueError, match="exactly one"):
+        EmbeddingToolRetriever(embeddings, vectorstore=store)
+
+    monkeypatch.setattr(importlib.util, "find_spec", lambda _: None)
+    with pytest.raises(ImportError, match="numpy"):
+        EmbeddingToolRetriever(embeddings)
+    EmbeddingToolRetriever(vectorstore=store)
+
+
+def test_embedding_store_reuses_ids_and_filters_same_name_tools() -> None:
+    embeddings = ConceptEmbeddings()
+    store = InMemoryVectorStore(embeddings)
+    alice = refund_order.model_copy(update={"name": "helper"})
+    bob = get_weather.model_copy(update={"name": "helper"})
+    runtime: Any = None
+
+    first = EmbeddingToolRetriever(vectorstore=store, k=1)
+    assert first.retrieve("rain", [bob], runtime)[0].tool is bob
+    assert first.retrieve("refund", [alice], runtime)[0].tool is alice
+
+    second = EmbeddingToolRetriever(vectorstore=store, k=1)
+    assert second.retrieve("refund", [bob], runtime)[0].tool is bob
+    assert second.retrieve("rain", [alice], runtime)[0].tool is alice
+    assert len(embeddings.embedded) == 2
+    assert len(store.store) == 2
+    assert {d["metadata"]["name"] for d in store.store.values()} == {"helper"}
+
+
+async def test_embedding_retriever_uses_async_vectorstore_methods(mocker: MockerFixture) -> None:
+    embeddings = ConceptEmbeddings()
+    store = InMemoryVectorStore(embeddings)
+    lookup = mocker.spy(store, "aget_by_ids")
+    add = mocker.spy(store, "aadd_documents")
+    search = mocker.spy(store, "asimilarity_search_with_score")
+    runtime: Any = None
+    for _ in range(2):
+        hits = await EmbeddingToolRetriever(vectorstore=store).aretrieve(
+            "rain", [get_weather], runtime
+        )
+        assert hits[0].tool is get_weather
+        assert hits[0].score is not None
+    assert len(embeddings.embedded) == 1
+    assert lookup.await_count == 2
+    assert add.await_count == 1
+    assert search.await_count == 2
 
 
 def test_agent_searches_with_embeddings() -> None:
@@ -380,3 +447,58 @@ def test_agent_searches_with_embeddings() -> None:
 
     assert "get_compensation" in seen.calls[1]
     assert "refund_order" not in seen.calls[1]
+
+
+async def test_async_search_prefers_aretrieve_and_keeps_tool_names_in_artifact() -> None:
+    class Retriever:
+        def retrieve(
+            self, query: str, tools: Sequence[BaseTool], runtime: ToolRuntime
+        ) -> list[SearchHit]:
+            raise AssertionError((query, tools, runtime))
+
+        async def aretrieve(
+            self, query: str, tools: Sequence[BaseTool], runtime: ToolRuntime
+        ) -> list[SearchHit]:
+            assert query == "refund"
+            assert runtime.tool_call_id == "s1"
+            return [SearchHit(tools[0])]
+
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[[_call("tool_search", "s1", query="refund")], []]),
+        tools=[refund_order],
+        middleware=[ToolSearchMiddleware(retriever=Retriever())],
+    )
+    result = await agent.ainvoke({"messages": [HumanMessage("refund")]})
+    reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert reply.artifact == ["refund_order"]
+
+
+def test_custom_search_name_description_and_result_format() -> None:
+    def formatter(hits: Sequence[SearchHit], mode: Literal["bind"]) -> str:
+        assert hits[0].score is not None
+        assert mode == "bind"
+        return "tools.refundOrder\n" + format_tool_search_results(hits, mode)
+
+    search = ToolSearchMiddleware(
+        retriever=BM25ToolRetriever(),
+        format_results=formatter,
+        search_tool_name="search_tools",
+        search_tool_description="Look up a capability.",
+    )
+    assert search.tools[0].description == "Look up a capability."
+    agent, seen = _agent(
+        [[_call("search_tools", "s1", query="refund")]],
+        format_results=formatter,
+        search_tool_name="search_tools",
+    )
+    result = agent.invoke({"messages": [HumanMessage("refund")]})
+    assert "tool_search" not in seen.calls[0]
+    reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert reply.name == "search_tools"
+    assert reply.artifact == ["refund_order"]
+    assert isinstance(reply.content, str)
+    assert reply.content.startswith("tools.refundOrder")
+
+    fork, seen = _agent([], search_tool_name="search_tools")
+    fork.invoke({"messages": result["messages"]})
+    assert "refund_order" in seen.calls[0]
