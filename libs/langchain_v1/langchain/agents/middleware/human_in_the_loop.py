@@ -550,7 +550,7 @@ class HumanInTheLoopMiddleware(AgentMiddleware[StateT, ContextT, ResponseT]):
 
                     If one of several answers sent together is invalid, the resume
                     fails but the other answered calls still finish and are saved;
-                    only the invalid interrupt stays pending. Resend only the
+                    the invalid interrupt stays pending. Resend only the
                     corrected answer.
 
                 !!! warning "Middleware order in `per_call` mode"
