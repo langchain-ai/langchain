@@ -2,22 +2,26 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-from langchain_core.tools import StructuredTool, tool
+from langchain_core.tools import BaseTool, StructuredTool, tool
 
 from langchain.agents import create_agent
 from langchain.agents.middleware.tool_search import (
     BM25ToolRetriever,
+    SearchHit,
     ToolSearchMiddleware,
+    format_tool_search_results,
 )
 from langchain.agents.middleware.types import AgentMiddleware, ModelRequest, ModelResponse
 from tests.unit_tests.agents.model import FakeToolCallingModel
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Sequence
+
+    from langchain.tools import ToolRuntime
 
 
 @tool
@@ -257,11 +261,14 @@ def test_bm25_ranks_exact_name_then_best_match() -> None:
     retriever = BM25ToolRetriever()
     runtime: Any = None
 
-    assert retriever.retrieve("list_invoices", catalog, runtime)[0] is list_invoices
+    assert retriever.retrieve("list_invoices", catalog, runtime)[0].tool is list_invoices
     # Split names: "compensation" matches get_compensation by name.
-    assert retriever.retrieve("compensation", catalog, runtime)[0] is get_compensation
+    assert retriever.retrieve("compensation", catalog, runtime)[0].tool is get_compensation
     # Description words find a tool whose name doesn't contain them.
-    assert retriever.retrieve("annual pay", catalog, runtime) == [get_compensation]
+    hit = retriever.retrieve("annual pay", catalog, runtime)[0]
+    assert hit.tool is get_compensation
+    assert hit.score is not None
+    assert hit.score > 0
     assert retriever.retrieve("nothing relevant here", catalog, runtime) == []
 
 
@@ -276,7 +283,7 @@ def test_bm25_name_match_on_a_filler_word_does_not_outrank_the_description() -> 
         [about, refund],
         None,  # type: ignore[arg-type]
     )
-    assert hits[0] is refund
+    assert hits[0].tool is refund
 
 
 def test_bm25_indexes_mcp_server_name() -> None:
@@ -294,4 +301,59 @@ def test_bm25_indexes_mcp_server_name() -> None:
     get_insights_ads.metadata = {"mcp": {"server": {"name": "ads-manager"}}}
 
     hits = BM25ToolRetriever().retrieve("payroll insights", [get_insights_ads, get_insights], None)  # type: ignore[arg-type]
-    assert hits[0] is get_insights
+    assert hits[0].tool is get_insights
+
+
+async def test_async_search_prefers_aretrieve_and_keeps_tool_names_in_artifact() -> None:
+    class Retriever:
+        def retrieve(
+            self, query: str, tools: Sequence[BaseTool], runtime: ToolRuntime
+        ) -> list[SearchHit]:
+            raise AssertionError((query, tools, runtime))
+
+        async def aretrieve(
+            self, query: str, tools: Sequence[BaseTool], runtime: ToolRuntime
+        ) -> list[SearchHit]:
+            assert query == "refund"
+            assert runtime.tool_call_id == "s1"
+            return [SearchHit(tools[0])]
+
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[[_call("tool_search", "s1", query="refund")], []]),
+        tools=[refund_order],
+        middleware=[ToolSearchMiddleware(retriever=Retriever())],
+    )
+    result = await agent.ainvoke({"messages": [HumanMessage("refund")]})
+    reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert reply.artifact == ["refund_order"]
+
+
+def test_custom_search_name_description_and_result_format() -> None:
+    def formatter(hits: Sequence[SearchHit], mode: Literal["bind"]) -> str:
+        assert hits[0].score is not None
+        assert mode == "bind"
+        return "tools.refundOrder\n" + format_tool_search_results(hits, mode)
+
+    search = ToolSearchMiddleware(
+        retriever=BM25ToolRetriever(),
+        format_results=formatter,
+        search_tool_name="search_tools",
+        search_tool_description="Look up a capability.",
+    )
+    assert search.tools[0].description == "Look up a capability."
+    agent, seen = _agent(
+        [[_call("search_tools", "s1", query="refund")]],
+        format_results=formatter,
+        search_tool_name="search_tools",
+    )
+    result = agent.invoke({"messages": [HumanMessage("refund")]})
+    assert "tool_search" not in seen.calls[0]
+    reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert reply.name == "search_tools"
+    assert reply.artifact == ["refund_order"]
+    assert isinstance(reply.content, str)
+    assert reply.content.startswith("tools.refundOrder")
+
+    fork, seen = _agent([], search_tool_name="search_tools")
+    fork.invoke({"messages": result["messages"]})
+    assert "refund_order" in seen.calls[0]
