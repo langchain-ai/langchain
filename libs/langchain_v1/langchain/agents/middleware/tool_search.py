@@ -448,12 +448,14 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             retriever: Ranks searchable tools for client-side search. Defaults to
                 `BM25ToolRetriever` for client modes and the fallback in `"auto"`.
                 Do not set a retriever for `"native"`.
-            searchable_tools: Tools or tool names to make searchable, in addition to
-                tools whose `extras` set `defer_loading`. Alternatively, a sync or
-                async callable of `(state, runtime)` defining the entire catalog.
-                Both model and tool calls pass the graph `Runtime`, with `context`
-                and `store`. Return the same gated tools in both contexts. Async
-                callables require the async agent API.
+            searchable_tools: Names of registered tools to make searchable, in
+                addition to tools whose `extras` set `defer_loading`. A tool object
+                counts as its name. Alternatively, a sync or async callable of
+                `(state, runtime)` defining the entire catalog, which may include
+                tools not registered on the agent. Both model and tool calls pass
+                the graph `Runtime`, with `context` and `store`. Return the same
+                gated tools in both contexts. Async callables require the async
+                agent API.
             loading: How the model reaches a found tool. `"bind"` makes it an
                 ordinary tool. `"dispatch"` keeps the tool list fixed and runs it
                 through `call_tool`. `None` keeps the tool list fixed and adds no
@@ -483,8 +485,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         self._search_tool_description = search_tool_description
         self._lookup = searchable_tools if callable(searchable_tools) else None
         static = () if callable(searchable_tools) else (searchable_tools or ())
-        self._static_names = {t for t in static if isinstance(t, str)}
-        self._static_tools = {t.name: t for t in static if isinstance(t, BaseTool)}
+        self._static_names = {t if isinstance(t, str) else t.name for t in static}
         self.tools: list[BaseTool] = []
         if loading == "native":
             self.retriever = None
@@ -497,6 +498,11 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
                 self.tools.append(self._dispatch_tool())
 
     def _supplied(self, state: Mapping[str, Any], runtime: Runtime[ContextT]) -> Sequence[BaseTool]:
+        """Return the tools the `searchable_tools` callable gives for this step.
+
+        Returns nothing without a callable. Raises `TypeError` for an async
+        callable, which only the async agent API can await.
+        """
         if self._lookup is None:
             return ()
         if inspect.iscoroutinefunction(self._lookup):
@@ -511,35 +517,37 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
     async def _asupplied(
         self, state: Mapping[str, Any], runtime: Runtime[ContextT]
     ) -> Sequence[BaseTool]:
+        """Return the tools the `searchable_tools` callable gives, awaiting an async one."""
         tools = self._lookup(state, runtime) if self._lookup else ()
         return await tools if inspect.isawaitable(tools) else tools
 
     def _catalog(
         self, tools: Sequence[BaseTool | dict[str, Any]], supplied: Sequence[BaseTool]
     ) -> dict[str, BaseTool]:
+        """Return the searchable tools for one step, by name.
+
+        The model call and the search tool each compute it, so both must reach
+        the same answer. With a callable, the catalog is exactly `supplied`.
+        Without one, it is the tools in `tools` that `searchable_tools` names or
+        that set `defer_loading`. `tools` is the model request's tools on the
+        model side and the agent's registered tools on the search side.
+        """
         if self._lookup is not None:
             self._validate(supplied)
             return {t.name: t for t in supplied if not (t.metadata or {}).get(_OWN_TOOL)}
-        self._validate(list(self._static_tools.values()))
-        catalog = self._static_tools.copy()
-        catalog.update(
-            (t.name, t)
+        return {
+            t.name: t
             for t in tools
             if isinstance(t, BaseTool)
             and not (t.metadata or {}).get(_OWN_TOOL)
-            and (
-                t.name in self._static_names
-                or t.name in self._static_tools
-                or (t.extras or {}).get(DEFER_LOADING) is True
-            )
-        )
-        return catalog
+            and (t.name in self._static_names or (t.extras or {}).get(DEFER_LOADING) is True)
+        }
 
     def _tool_catalog(
         self, runtime: ToolRuntime[Any, Any], supplied: Sequence[BaseTool]
     ) -> dict[str, BaseTool]:
         tools = runtime.tools
-        unknown = self._static_names.difference(self._static_tools, (t.name for t in tools))
+        unknown = self._static_names.difference(t.name for t in tools)
         if unknown:
             msg = (
                 "ToolSearchMiddleware: searchable_tools references tool(s) the agent "
