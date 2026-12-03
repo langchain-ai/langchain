@@ -21,6 +21,7 @@ from langchain.agents.middleware.tool_search import (
     EmbeddingToolRetriever,
     SearchHit,
     ToolSearchMiddleware,
+    format_tool_search_results,
 )
 from langchain.agents.middleware.types import (
     AgentMiddleware,
@@ -986,3 +987,76 @@ def test_only_dispatched_ids_are_replayed_even_when_the_tool_leaves_the_catalog(
     fork.invoke({"messages": result["messages"]})
     assert fork_seen.calls[-1] == ["call_tool", "refund_order"]
     assert fork_seen.results[-1] == ["call_tool", "refund_order"]
+
+
+@pytest.mark.parametrize("loading", ["bind", None])
+def test_custom_search_name_description_and_result_format(
+    loading: Literal["bind"] | None,
+) -> None:
+    def formatter(
+        hits: Sequence[SearchHit],
+        mode: Literal["bind", "dispatch"] | None,
+    ) -> str | list[str | dict[str, Any]]:
+        assert hits[0].score is not None
+        assert mode == loading
+        default = format_tool_search_results(hits, mode)
+        code_name = "tools.refundOrder"
+        if mode == "bind":
+            return f"{code_name}\n{default}"
+        return [{"type": "text", "text": code_name}, default]
+
+    agent, seen = _agent(
+        [[_call("search_tools", "s1", query="refund")]],
+        loading=loading,
+        format_results=formatter,
+        search_tool_name="search_tools",
+        search_tool_description="Look up a capability.",
+    )
+    result = agent.invoke({"messages": [HumanMessage("refund")]})
+    search = next(t for t in seen.bound_tools[0] if t.name == "search_tools")
+    assert search.description == "Look up a capability."
+    assert "tool_search" not in seen.calls[0]
+    reply = _replies(result)["search_tools"]
+    assert reply.artifact == ["refund_order"]
+    if loading == "bind":
+        assert isinstance(reply.content, str)
+        assert reply.content.startswith("tools.refundOrder")
+    else:
+        assert isinstance(reply.content, list)
+        assert reply.content[0] == {"type": "text", "text": "tools.refundOrder"}
+
+
+def test_custom_search_name_restores_history_and_reports_dispatch_errors() -> None:
+    agent, _ = _agent(
+        [[_call("search_tools", "s1", query="refund")]], search_tool_name="search_tools"
+    )
+    result = agent.invoke({"messages": [HumanMessage("refund")]})
+    fork, seen = _agent([], search_tool_name="search_tools")
+    fork.invoke({"messages": result["messages"]})
+    assert "refund_order" in seen.calls[0]
+
+    dispatch, seen = _agent(
+        [[_dispatch("missing", "c1")]], loading="dispatch", search_tool_name="search_tools"
+    )
+    result = dispatch.invoke({"messages": [HumanMessage("run missing tool")]})
+    assert "Use search_tools" in _replies(result)["call_tool"].content
+    dispatch_tool = next(t for t in seen.bound_tools[0] if t.name == "call_tool")
+    assert "found by search_tools" in dispatch_tool.description
+
+
+def test_custom_search_tool_name_is_reserved() -> None:
+    with pytest.raises(ValueError, match="search_tool_name cannot be 'call_tool'"):
+        ToolSearchMiddleware(
+            retriever=BM25ToolRetriever(), loading="dispatch", search_tool_name="call_tool"
+        )
+
+    shadow = get_weather.model_copy(update={"name": "search_tools"})
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[[]]),
+        tools=[shadow],
+        middleware=[
+            ToolSearchMiddleware(retriever=BM25ToolRetriever(), search_tool_name="search_tools")
+        ],
+    )
+    with pytest.raises(ValueError, match=r"reserves the tool name.*search_tools"):
+        agent.invoke({"messages": [HumanMessage("hi")]})

@@ -348,6 +348,28 @@ def _embedding_documents(
     return by_id, documents
 
 
+def format_tool_search_results(
+    hits: Sequence[SearchHit], loading: Literal["bind", "dispatch"] | None
+) -> str:
+    """Format search results for the model using the default tool search layout.
+
+    Args:
+        hits: Matches in retriever order.
+        loading: The mode that determines how the model invokes found tools.
+
+    Returns:
+        The search tool's text result.
+    """
+    if not hits:
+        return "No matching tools. Try other words."
+    if loading == "bind":
+        lines = [f"- {hit.tool.name}: {hit.tool.description}" for hit in hits]
+        return "Found tools, now available to call:\n" + "\n".join(lines) + _SEARCH_AGAIN
+    specs = [convert_to_openai_tool(hit.tool)["function"] for hit in hits]
+    run = f". Run one with {DISPATCH_TOOL_NAME}(name, arguments)" if loading else ""
+    return f"Found tools{run}:\n" + json.dumps(specs, indent=1) + _SEARCH_AGAIN
+
+
 class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT, ResponseT]):
     """Let the model search a tool catalog and load only the tools it finds.
 
@@ -397,6 +419,13 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         ]
         | None = None,
         loading: Literal["bind", "dispatch"] | None = "bind",
+        format_results: Callable[
+            [Sequence[SearchHit], Literal["bind", "dispatch"] | None],
+            str | list[str | dict[str, Any]],
+        ]
+        | None = None,
+        search_tool_name: str = SEARCH_TOOL_NAME,
+        search_tool_description: str | None = None,
     ) -> None:
         """Initialize tool search.
 
@@ -412,10 +441,25 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
                 ordinary tool. `"dispatch"` keeps the tool list fixed and runs it
                 through `call_tool`. `None` keeps the tool list fixed and adds no
                 way to run it.
+            format_results: Customize model-visible search content from the ranked
+                hits and loading mode. Defaults to `format_tool_search_results`,
+                which can also be called by custom formatters. The message artifact
+                always contains tool names.
+            search_tool_name: Name the model calls to search.
+            search_tool_description: Description shown to the model. `None` uses
+                the built-in description for the loading mode.
         """
         super().__init__()
         self.retriever = retriever
         self.loading = loading
+        if loading == "dispatch" and search_tool_name == DISPATCH_TOOL_NAME:
+            msg = f"search_tool_name cannot be {DISPATCH_TOOL_NAME!r} in dispatch mode."
+            raise ValueError(msg)
+        self.search_tool_name = search_tool_name
+        self._format_results = (
+            format_results if format_results is not None else format_tool_search_results
+        )
+        self._search_tool_description = search_tool_description
         self._lookup = searchable_tools if callable(searchable_tools) else None
         static = () if callable(searchable_tools) else (searchable_tools or ())
         self._static_names = {t for t in static if isinstance(t, str)}
@@ -494,22 +538,12 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             _calling_message_metadata(runtime).get(_CATALOG_KEY),
         )
 
-    def _result_text(self, hits: Sequence[BaseTool]) -> str:
-        if not hits:
-            return "No matching tools. Try other words."
-        if self.loading == "bind":
-            lines = [f"- {tool.name}: {tool.description}" for tool in hits]
-            return "Found tools, now available to call:\n" + "\n".join(lines) + _SEARCH_AGAIN
-        specs = [convert_to_openai_tool(tool)["function"] for tool in hits]
-        run = f". Run one with {DISPATCH_TOOL_NAME}(name, arguments)" if self.loading else ""
-        return f"Found tools{run}:\n" + json.dumps(specs, indent=1) + _SEARCH_AGAIN
-
     def _found(self, hits: list[SearchHit], runtime: ToolRuntime) -> Command[Any]:
         names = [hit.tool.name for hit in hits]
         message = ToolMessage(
-            self._result_text([hit.tool for hit in hits]),
+            self._format_results(hits, self.loading),
             tool_call_id=runtime.tool_call_id,
-            name=SEARCH_TOOL_NAME,
+            name=self.search_tool_name,
             artifact=names,
         )
         update: dict[str, Any] = {"messages": [message]}
@@ -542,10 +576,12 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         return StructuredTool.from_function(
             func=search,
             coroutine=asearch,
-            name=SEARCH_TOOL_NAME,
+            name=self.search_tool_name,
             metadata={_OWN_TOOL: True},
             description=(
-                "Search for more tools by describing the capability you need. "
+                self._search_tool_description
+                if self._search_tool_description is not None
+                else "Search for more tools by describing the capability you need. "
                 + (
                     "The result gives each found tool's name and input schema."
                     if self.loading is None
@@ -563,7 +599,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         name and schema elsewhere, and hiding a tool does not block it.
         """
         if not isinstance(name, str) or name not in catalog:
-            return f"No tool named {name!r}. Use {SEARCH_TOOL_NAME} to find tools."
+            return f"No tool named {name!r}. Use {self.search_tool_name} to find tools."
         if not isinstance(arguments, dict):
             return "`arguments` must be an object of the tool's arguments."
         return _schema_problem(catalog[name], arguments)
@@ -599,7 +635,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             metadata={_OWN_TOOL: True},
             handle_tool_error=True,
             description=(
-                f"Run a tool found by {SEARCH_TOOL_NAME}. Pass the tool's name and its "
+                f"Run a tool found by {self.search_tool_name}. Pass the tool's name and its "
                 "arguments as an object."
             ),
         )
@@ -611,7 +647,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
 
         def record(message: AIMessage) -> AIMessage:
             metadata = dict(message.response_metadata)
-            if any(call["name"] == SEARCH_TOOL_NAME for call in message.tool_calls):
+            if any(call["name"] == self.search_tool_name for call in message.tool_calls):
                 metadata[_CATALOG_KEY] = list(catalog)
             dispatched: list[str] = []
             errors: dict[str, str] = {}
@@ -719,7 +755,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         loaded = _loaded(state)
         missing = {
             name: anchor
-            for name, anchor in _found_in(state["messages"]).items()
+            for name, anchor in _found_in(state["messages"], self.search_tool_name).items()
             if name not in loaded
         }
         return {"tool_search_loaded": missing} if missing else None
@@ -823,11 +859,11 @@ def _with_call_block(block: Any, changed: dict[str | None, ToolCall]) -> Any:
     return updated
 
 
-def _found_in(messages: Sequence[AnyMessage]) -> dict[str, str]:
+def _found_in(messages: Sequence[AnyMessage], search_tool_name: str) -> dict[str, str]:
     """Return each tool the search results in `messages` found, with the first search that did."""
     found: dict[str, str] = {}
     for message in messages:
-        if isinstance(message, ToolMessage) and message.name == SEARCH_TOOL_NAME:
+        if isinstance(message, ToolMessage) and message.name == search_tool_name:
             for name in message.artifact if isinstance(message.artifact, list) else ():
                 found.setdefault(name, message.tool_call_id)
     return found
