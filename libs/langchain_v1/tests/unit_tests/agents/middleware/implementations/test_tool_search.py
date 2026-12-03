@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import pytest
 from langchain_core.embeddings import Embeddings
@@ -28,7 +28,7 @@ from langchain.agents.middleware.types import (
 from tests.unit_tests.agents.model import FakeToolCallingModel
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Mapping, Sequence
 
     from langgraph.runtime import Runtime
 
@@ -65,12 +65,14 @@ class ToolsSeen(AgentMiddleware):
     def __init__(self) -> None:
         super().__init__()
         self.calls: list[list[str]] = []
+        self.bound_tools: list[list[BaseTool]] = []
 
     def wrap_model_call(
         self,
         request: ModelRequest,
         handler: Callable[[ModelRequest], ModelResponse],
     ) -> ModelResponse:
+        self.bound_tools.append([t for t in request.tools if isinstance(t, BaseTool)])
         self.calls.append([t.name for t in request.tools])  # type: ignore[union-attr]
         return handler(request)
 
@@ -79,6 +81,7 @@ class ToolsSeen(AgentMiddleware):
         request: ModelRequest,
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
     ) -> ModelResponse:
+        self.bound_tools.append([t for t in request.tools if isinstance(t, BaseTool)])
         self.calls.append([t.name for t in request.tools])  # type: ignore[union-attr]
         return await handler(request)
 
@@ -616,30 +619,40 @@ def book_time_off(days: int) -> str:
 @dataclass
 class User:
     tools: list[BaseTool] = field(default_factory=list)
+    blocked: frozenset[str] = frozenset()
 
 
-def user_tools(runtime: Runtime[User] | ToolRuntime[Any, Any]) -> list[BaseTool]:
-    """Return the tools this user has, beyond the agent's own."""
-    return runtime.context.tools
+def user_tools(
+    _state: Mapping[str, Any], runtime: Runtime[User] | ToolRuntime[User, Any]
+) -> list[BaseTool]:
+    return [t for t in runtime.context.tools if t.name not in runtime.context.blocked]
 
 
 class UserTools(AgentMiddleware[Any, User]):
-    """Adds the user's tools to each model call and runs them."""
+    """Gate model requests and run nonregistered tools for the current user."""
+
+    def _request_tools(self, request: ModelRequest[User]) -> list[BaseTool | dict[str, Any]]:
+        return [
+            t
+            for t in request.tools
+            if not isinstance(t, BaseTool) or t.name not in request.runtime.context.blocked
+        ]
 
     def wrap_model_call(
         self, request: ModelRequest[User], handler: Callable[[ModelRequest[User]], ModelResponse]
     ) -> ModelResponse:
-        return handler(request.override(tools=[*request.tools, *user_tools(request.runtime)]))
+        return handler(request.override(tools=self._request_tools(request)))
 
     async def awrap_model_call(
         self,
         request: ModelRequest[User],
         handler: Callable[[ModelRequest[User]], Awaitable[ModelResponse]],
     ) -> ModelResponse:
-        return await handler(request.override(tools=[*request.tools, *user_tools(request.runtime)]))
+        return await handler(request.override(tools=self._request_tools(request)))
 
     def _with_tool(self, request: ToolCallRequest) -> ToolCallRequest:
-        mine = {t.name: t for t in user_tools(request.runtime)}
+        runtime = cast("ToolRuntime[User, Any]", request.runtime)
+        mine = {t.name: t for t in user_tools(request.state, runtime)}
         name = request.tool_call["name"]
         return request.override(tool=mine[name]) if name in mine else request
 
@@ -654,18 +667,22 @@ class UserTools(AgentMiddleware[Any, User]):
         return await handler(self._with_tool(request))
 
 
-def _per_user_search(loading: Literal["bind", "dispatch"] | None) -> ToolSearchMiddleware:
+def _per_user_search(
+    loading: Literal["bind", "dispatch"] | None,
+) -> ToolSearchMiddleware[Any, User]:
     return ToolSearchMiddleware(
-        retriever=BM25ToolRetriever(), loading=loading, dynamic_tools=user_tools
+        retriever=BM25ToolRetriever(), loading=loading, searchable_tools=user_tools
     )
 
 
 def _per_user_agent(
-    tool_calls: list[list[dict[str, Any]]], search: ToolSearchMiddleware, *inner: AgentMiddleware
+    tool_calls: list[list[dict[str, Any]]],
+    search: ToolSearchMiddleware[Any, User],
+    *inner: AgentMiddleware,
 ) -> Any:
     return create_agent(
         FakeToolCallingModel(tool_calls=[*tool_calls, []]),
-        tools=[get_weather, refund_order],
+        tools=[get_weather],
         middleware=_stack(UserTools(), search, *inner),
         context_schema=User,
     )
@@ -674,10 +691,13 @@ def _per_user_agent(
 def _run_time_off(loading: Literal["bind", "dispatch"] | None) -> list[list[dict[str, Any]]]:
     if loading == "dispatch":
         return [
-            [_call("tool_search", "s1", query="time off")],
+            [_call("tool_search", "s1", query="time off refund order")],
             [_dispatch("book_time_off", "c1", days=2)],
         ]
-    return [[_call("tool_search", "s1", query="time off")], [_call("book_time_off", "c1", days=2)]]
+    return [
+        [_call("tool_search", "s1", query="time off refund order")],
+        [_call("book_time_off", "c1", days=2)],
+    ]
 
 
 def _replies(result: dict[str, Any]) -> dict[str | None, ToolMessage]:
@@ -691,23 +711,47 @@ def test_search_finds_and_runs_a_tool_the_user_has(
     seen = ToolsSeen()
     agent = _per_user_agent(_run_time_off(loading), _per_user_search(loading), seen)
     result = agent.invoke(
-        {"messages": [HumanMessage("two days off")]}, context=User(tools=[book_time_off])
+        {"messages": [HumanMessage("two days off")]},
+        context=User(tools=[book_time_off, refund_order], blocked=frozenset({"refund_order"})),
     )
 
     replies = _replies(result)
-    assert "book_time_off" in replies["tool_search"].content
+    assert replies["tool_search"].artifact == ["book_time_off"]
     assert replies["book_time_off"].content == "Booked 2 days"
     assert "book_time_off" not in seen.calls[0]
     assert ("book_time_off" in seen.calls[1]) == (loading == "bind")
 
 
+async def async_user_tools(
+    state: Mapping[str, Any], runtime: Runtime[User] | ToolRuntime[User, Any]
+) -> list[BaseTool]:
+    return user_tools(state, runtime)
+
+
 async def test_async_search_finds_a_tool_the_user_has() -> None:
-    agent = _per_user_agent(_run_time_off("bind"), _per_user_search("bind"))
+    search = ToolSearchMiddleware(retriever=BM25ToolRetriever(), searchable_tools=async_user_tools)
+    agent = _per_user_agent(_run_time_off("bind"), search)
     result = await agent.ainvoke(
         {"messages": [HumanMessage("two days off")]}, context=User(tools=[book_time_off])
     )
 
     assert _replies(result)["book_time_off"].content == "Booked 2 days"
+
+
+def awaitable_user_tools(
+    state: Mapping[str, Any], runtime: Runtime[User] | ToolRuntime[User, Any]
+) -> Awaitable[Sequence[BaseTool]]:
+    return async_user_tools(state, runtime)
+
+
+@pytest.mark.parametrize("lookup", [async_user_tools, awaitable_user_tools])
+def test_sync_invoke_rejects_an_async_lookup(lookup: Callable[..., Any]) -> None:
+    search: ToolSearchMiddleware[Any, User] = ToolSearchMiddleware(
+        retriever=BM25ToolRetriever(), searchable_tools=lookup
+    )
+    agent = _per_user_agent([], search)
+    with pytest.raises(TypeError, match="async agent API"):
+        agent.invoke({"messages": [HumanMessage("hi")]}, context=User())
 
 
 def test_search_never_returns_another_users_tool() -> None:
@@ -727,20 +771,18 @@ def test_search_never_returns_another_users_tool() -> None:
     assert "No tool named 'book_time_off'" in replies["call_tool"].content
 
 
-def test_a_searchable_tool_name_can_come_from_the_user() -> None:
+def test_a_searchable_tool_instance_need_not_be_registered() -> None:
     plain = StructuredTool.from_function(
         lambda: "ok", name="list_payslips", description="List payslips."
     )
-    search = ToolSearchMiddleware(
-        retriever=BM25ToolRetriever(), searchable_tools=["list_payslips"], dynamic_tools=user_tools
-    )
+    search = ToolSearchMiddleware(retriever=BM25ToolRetriever(), searchable_tools=[plain])
     agent = create_agent(
         FakeToolCallingModel(tool_calls=[[_call("tool_search", "s1", query="payslips")], []]),
         tools=[get_weather],
         middleware=_stack(UserTools(), search),
         context_schema=User,
     )
-    result = agent.invoke({"messages": [HumanMessage("payslips")]}, context=User(tools=[plain]))
+    result = agent.invoke({"messages": [HumanMessage("payslips")]}, context=User())
 
     assert "list_payslips" in _replies(result)["tool_search"].content
 
@@ -761,3 +803,100 @@ def test_bm25_keeps_one_index_per_tool_set(monkeypatch: pytest.MonkeyPatch) -> N
         assert not retriever.retrieve("time off", bob, None)  # type: ignore[arg-type]
 
     assert len(built) == 2
+
+
+@pytest.mark.parametrize("loading", ["bind", "dispatch", None])
+def test_request_catalog_honors_tool_removal_and_deferral(
+    loading: Literal["bind", "dispatch"] | None,
+) -> None:
+    class Gate(AgentMiddleware):
+        def wrap_tool_call(
+            self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], Any]
+        ) -> Any:
+            if request.tool_call["name"] == book_time_off.name:
+                request = request.override(tool=book_time_off)
+            return handler(request)
+
+        def wrap_model_call(
+            self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
+        ) -> ModelResponse:
+            tools = [
+                t.model_copy(update={"extras": {"defer_loading": True}})
+                if isinstance(t, BaseTool) and t.name == "list_invoices"
+                else t
+                for t in request.tools
+                if not isinstance(t, BaseTool) or t.name != "refund_order"
+            ]
+            return handler(request.override(tools=[*tools, book_time_off]))
+
+    calls = [
+        [_call("tool_search", "s1", query="refund order, invoices and time off")],
+        [(_dispatch if loading == "dispatch" else _call)("list_invoices", "c1", customer_id="42")],
+        [],
+    ]
+    seen = ToolsSeen()
+    search = ToolSearchMiddleware(retriever=BM25ToolRetriever(), loading=loading)
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=calls),
+        tools=[list_invoices, refund_order],
+        middleware=_stack(Gate(), search, seen),
+    )
+    result = agent.invoke({"messages": [HumanMessage("invoices")]})
+
+    assert "list_invoices" not in seen.calls[0]
+    assert ("list_invoices" in seen.calls[1]) == (loading == "bind")
+    assert _replies(result)["tool_search"].artifact == ["list_invoices"]
+    assert _replies(result)["list_invoices"].content == "Invoices for 42"
+    visible = next(t for t in seen.bound_tools[0] if t.name == "book_time_off")
+    assert not visible.extras
+
+
+def test_catalog_stamp_is_not_sent_to_the_model() -> None:
+    class InspectHistory(AgentMiddleware):
+        def wrap_model_call(
+            self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
+        ) -> ModelResponse:
+            for message in request.messages:
+                assert "langchain_tool_search_catalog" not in message.response_metadata
+            return handler(request)
+
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[[_call("tool_search", "s1", query="refund")], []]),
+        tools=[refund_order],
+        middleware=_stack(ToolSearchMiddleware(retriever=BM25ToolRetriever()), InspectHistory()),
+    )
+    result = agent.invoke({"messages": [HumanMessage("refund")]})
+    ai = [m for m in result["messages"] if isinstance(m, AIMessage)]
+    assert ai[0].response_metadata["langchain_tool_search_catalog"] == ["refund_order"]
+    assert "langchain_tool_search_catalog" not in ai[1].response_metadata
+
+
+def test_only_dispatched_ids_are_replayed_even_when_the_tool_leaves_the_catalog() -> None:
+    class UndeferAfterFirstCall(AgentMiddleware):
+        def wrap_model_call(
+            self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
+        ) -> ModelResponse:
+            if not any(isinstance(m, ToolMessage) for m in request.messages):
+                return handler(request)
+            tools = [
+                t.model_copy(update={"extras": {}})
+                if isinstance(t, BaseTool) and t.name == "refund_order"
+                else t
+                for t in request.tools
+            ]
+            return handler(request.override(tools=tools))
+
+    calls = [
+        [_dispatch("refund_order", "dispatched", order_id="42")],
+        [_call("refund_order", "direct", order_id="54")],
+    ]
+    agent, seen = _dispatch_agent(calls, UndeferAfterFirstCall())
+    result = agent.invoke({"messages": [HumanMessage("refund")]})
+    assert "refund_order" in seen.tool_names[-1]
+    assert seen.calls[-1] == ["call_tool", "refund_order"]
+    assert seen.results[-1] == ["call_tool", "refund_order"]
+
+    fork, fork_seen = _dispatch_agent([])
+    fork.invoke({"messages": result["messages"]})
+    assert fork_seen.calls[-1] == ["call_tool", "refund_order"]
+    assert fork_seen.results[-1] == ["call_tool", "refund_order"]

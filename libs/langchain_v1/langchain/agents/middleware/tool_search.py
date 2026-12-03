@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import importlib.util
+import inspect
 import json
 import math
 import re
@@ -16,7 +17,6 @@ from typing import (
     Literal,
     NotRequired,
     Protocol,
-    TypeGuard,
     cast,
 )
 
@@ -57,6 +57,10 @@ SEARCH_TOOL_NAME = "tool_search"
 _OWN_TOOL = "langchain_tool_search"
 """Metadata key on the tools this middleware adds."""
 DISPATCH_TOOL_NAME = "call_tool"
+_CATALOG_KEY = "langchain_tool_search_catalog"
+_DISPATCH_KEY = "langchain_tool_search_dispatched"
+_DISPATCH_ERRORS_KEY = "langchain_tool_search_dispatch_errors"
+_ASYNC_CATALOG_ERROR = "Async searchable_tools requires the async agent API (for example, ainvoke)."
 
 _SEARCH_AGAIN = (
     "\n\nIf none of these does what you need, search again with different words "
@@ -273,13 +277,14 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
     Place this middleware after any middleware that swaps the model, and before
     prompt caching, so it shapes the final request.
 
-    Search covers every searchable tool given to the agent, including tools an
-    outer middleware removes from a request. Hiding a tool does not block it: the
-    agent still runs a hidden tool if the model calls it by name.
+    Search respects tool removals and deferral flags from outer middleware. Older
+    history that has no catalog recorded falls back to the registered tools and
+    current callable. Hiding a tool is not access control: the app must enforce
+    authorization in `wrap_tool_call` even for tools the agent already knows.
 
-    To give each user different tools, have a middleware listed before this one add
-    them to each model request and run them in `wrap_tool_call`, and pass the same
-    lookup as `dynamic_tools` so search covers them.
+    To give each user different tools, pass a `searchable_tools` callable. It can
+    return tools not registered on the agent. The app must run those tools in an
+    outer middleware's `wrap_tool_call` (or `awrap_tool_call`).
 
     !!! warning
 
@@ -292,63 +297,109 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         self,
         *,
         retriever: ToolRetriever,
-        searchable_tools: Sequence[str | BaseTool] | None = None,
+        searchable_tools: Sequence[str | BaseTool]
+        | Callable[
+            [Mapping[str, Any], Runtime[ContextT] | ToolRuntime[ContextT, Any]],
+            Sequence[BaseTool] | Awaitable[Sequence[BaseTool]],
+        ]
+        | None = None,
         loading: Literal["bind", "dispatch"] | None = "bind",
-        dynamic_tools: Callable[[ToolRuntime[Any, Any]], Sequence[BaseTool]] | None = None,
     ) -> None:
         """Initialize tool search.
 
         Args:
             retriever: Ranks searchable tools for a query.
             searchable_tools: Tools or tool names to make searchable, in addition to
-                tools whose `extras` set `defer_loading`.
+                tools whose `extras` set `defer_loading`. Alternatively, a sync or
+                async callable of `(state, runtime)` returning tools for this run.
+                The runtime is a `Runtime` at model time and a `ToolRuntime` in
+                search; both expose `context` and `store`. Return the same gated
+                tools in both contexts. Async callables require the async agent API.
             loading: How the model reaches a found tool. `"bind"` makes it an
                 ordinary tool. `"dispatch"` keeps the tool list fixed and runs it
                 through `call_tool`. `None` keeps the tool list fixed and adds no
                 way to run it.
-            dynamic_tools: Returns tools added at runtime, such as one user's tools,
-                to search along with the agent's own. Called on every search, so
-                keep it cheap. A tool named like one of the agent's own is skipped.
         """
         super().__init__()
         self.retriever = retriever
         self.loading = loading
-        self.dynamic_tools = dynamic_tools
-        self.searchable_names = {
-            t if isinstance(t, str) else t.name for t in searchable_tools or ()
-        }
+        self._lookup = searchable_tools if callable(searchable_tools) else None
+        static = () if callable(searchable_tools) else (searchable_tools or ())
+        self._static_names = {t for t in static if isinstance(t, str)}
+        self._static_tools = {t.name: t for t in static if isinstance(t, BaseTool)}
         self.tools = [self._search_tool()]
         if loading == "dispatch":
             self.tools.append(self._dispatch_tool())
 
-    def _is_searchable(self, tool: BaseTool | dict[str, Any]) -> TypeGuard[BaseTool]:
-        if not isinstance(tool, BaseTool) or tool.name == SEARCH_TOOL_NAME:
-            return False
-        return (tool.extras or {}).get(DEFER_LOADING) is True or tool.name in self.searchable_names
-
-    def _run_tools(self, runtime: ToolRuntime) -> list[BaseTool]:
-        """Return the agent's own tools, then the `dynamic_tools` with new names."""
-        tools = list(runtime.tools)
-        if self.dynamic_tools is not None:
-            names = {tool.name for tool in tools}
-            tools.extend(t for t in self.dynamic_tools(runtime) if t.name not in names)
+    def _supplied(
+        self, state: Mapping[str, Any], runtime: Runtime[ContextT] | ToolRuntime[ContextT, Any]
+    ) -> Sequence[BaseTool]:
+        if self._lookup is None:
+            return ()
+        if inspect.iscoroutinefunction(self._lookup):
+            raise TypeError(_ASYNC_CATALOG_ERROR)
+        tools = self._lookup(state, runtime)
+        if inspect.isawaitable(tools):
+            if inspect.iscoroutine(tools):
+                tools.close()
+            raise TypeError(_ASYNC_CATALOG_ERROR)
         return tools
 
-    def _catalog(self, runtime: ToolRuntime) -> list[BaseTool]:
-        """Return the searchable tools for this run.
+    async def _asupplied(
+        self, state: Mapping[str, Any], runtime: Runtime[ContextT] | ToolRuntime[ContextT, Any]
+    ) -> Sequence[BaseTool]:
+        tools = self._lookup(state, runtime) if self._lookup else ()
+        return await tools if inspect.isawaitable(tools) else tools
 
-        Raises:
-            ValueError: If `searchable_tools` names a tool the run doesn't have.
-        """
-        tools = self._run_tools(runtime)
-        unknown = sorted(self.searchable_names - {tool.name for tool in tools})
+    def _catalog(
+        self,
+        tools: Sequence[BaseTool | dict[str, Any]],
+        registered: frozenset[str],
+        supplied: Sequence[BaseTool],
+        snapshot: Sequence[str] | None = None,
+    ) -> dict[str, BaseTool]:
+        supplied_by_name = {**self._static_tools, **{t.name: t for t in supplied}}
+        self._validate(list(supplied_by_name.values()))
+        unknown = self._static_names - registered - supplied_by_name.keys()
         if unknown:
             msg = (
                 "ToolSearchMiddleware: searchable_tools references tool(s) the agent "
-                f"doesn't have: {', '.join(unknown)}"
+                f"doesn't have: {', '.join(sorted(unknown))}"
             )
             raise ValueError(msg)
-        return [tool for tool in tools if self._is_searchable(tool)]
+        available = {
+            t.name: t
+            for t in tools
+            if isinstance(t, BaseTool) and (t.name in registered or t.name in supplied_by_name)
+        }
+        if snapshot is not None:
+            resolvable = {**supplied_by_name, **available}
+            return {name: resolvable[name] for name in snapshot if name in resolvable}
+        candidates = {
+            **available,
+            **{k: t for k, t in supplied_by_name.items() if k not in registered},
+        }
+        return {
+            name: t
+            for name, t in candidates.items()
+            if not (t.metadata or {}).get(_OWN_TOOL)
+            and (
+                name in self._static_names
+                or name in supplied_by_name
+                or (t.extras or {}).get(DEFER_LOADING) is True
+            )
+        }
+
+    def _tool_catalog(
+        self, runtime: ToolRuntime[Any, Any], supplied: Sequence[BaseTool]
+    ) -> dict[str, BaseTool]:
+        tools = runtime.tools
+        return self._catalog(
+            tools,
+            frozenset(t.name for t in tools),
+            supplied,
+            _calling_message_metadata(runtime).get(_CATALOG_KEY),
+        )
 
     def _result_text(self, hits: Sequence[BaseTool]) -> str:
         if not hits:
@@ -373,13 +424,21 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         return Command(update=update)
 
     def _search_tool(self) -> BaseTool:
-        def search(query: str, runtime: ToolRuntime) -> Command[Any]:
+        def search(query: str, runtime: ToolRuntime[Any, Any]) -> Command[Any]:
             return self._found(
-                self.retriever.retrieve(query, self._catalog(runtime), runtime), runtime
+                self.retriever.retrieve(
+                    query,
+                    list(
+                        self._tool_catalog(runtime, self._supplied(runtime.state, runtime)).values()
+                    ),
+                    runtime,
+                ),
+                runtime,
             )
 
-        async def asearch(query: str, runtime: ToolRuntime) -> Command[Any]:
-            catalog = self._catalog(runtime)
+        async def asearch(query: str, runtime: ToolRuntime[Any, Any]) -> Command[Any]:
+            supplied = await self._asupplied(runtime.state, runtime)
+            catalog = list(self._tool_catalog(runtime, supplied).values())
             hits = await run_in_executor(None, self.retriever.retrieve, query, catalog, runtime)
             return self._found(hits, runtime)
 
@@ -413,16 +472,32 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         return _schema_problem(catalog[name], arguments)
 
     def _dispatch_tool(self) -> BaseTool:
-        def call_tool(
-            name: str, runtime: ToolRuntime, arguments: dict[str, Any] | None = None
+        def reject(
+            name: str,
+            runtime: ToolRuntime[Any, Any],
+            arguments: dict[str, Any] | None,
+            supplied: Sequence[BaseTool],
         ) -> str:
-            catalog = {tool.name: tool for tool in self._catalog(runtime)}
-            problem = self._dispatch_problem(name, _as_object(arguments or {}), catalog)
+            errors = _calling_message_metadata(runtime).get(_DISPATCH_ERRORS_KEY, {})
+            problem = errors.get(runtime.tool_call_id) or self._dispatch_problem(
+                name, _as_object(arguments or {}), self._tool_catalog(runtime, supplied)
+            )
             msg = problem or "The call could not be dispatched."
             raise ToolException(msg)
 
+        def call_tool(
+            name: str, runtime: ToolRuntime[Any, Any], arguments: dict[str, Any] | None = None
+        ) -> str:
+            return reject(name, runtime, arguments, self._supplied(runtime.state, runtime))
+
+        async def acall_tool(
+            name: str, runtime: ToolRuntime[Any, Any], arguments: dict[str, Any] | None = None
+        ) -> str:
+            return reject(name, runtime, arguments, await self._asupplied(runtime.state, runtime))
+
         return StructuredTool.from_function(
             func=call_tool,
+            coroutine=acall_tool,
             name=DISPATCH_TOOL_NAME,
             metadata={_OWN_TOOL: True},
             handle_tool_error=True,
@@ -432,52 +507,71 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             ),
         )
 
-    def _to_direct_calls(
-        self, response: ModelResponse[ResponseT] | AIMessage, request: ModelRequest[ContextT]
+    def _record_calls(
+        self, response: ModelResponse[ResponseT] | AIMessage, catalog: dict[str, BaseTool]
     ) -> ModelResponse[ResponseT] | AIMessage:
-        """Record valid `call_tool` calls under the name of the tool they run."""
-        if self.loading != "dispatch":
-            return response
-        catalog = {t.name: t for t in request.tools if self._is_searchable(t)}
+        """Translate dispatch calls and attach per-message catalog and replay information."""
 
-        def direct(call: ToolCall) -> ToolCall:
-            name = call["args"].get("name")
-            arguments = _as_object(call["args"].get("arguments") or {})
-            if call["name"] != DISPATCH_TOOL_NAME or self._dispatch_problem(
-                name, arguments, catalog
-            ):
-                return call
-            args = cast("dict[str, Any]", arguments)
-            return ToolCall(name=str(name), args=args, id=call["id"], type="tool_call")
+        def record(message: AIMessage) -> AIMessage:
+            metadata = dict(message.response_metadata)
+            if any(call["name"] == SEARCH_TOOL_NAME for call in message.tool_calls):
+                metadata[_CATALOG_KEY] = list(catalog)
+            dispatched: list[str] = []
+            errors: dict[str, str] = {}
+
+            def direct(call: ToolCall) -> ToolCall:
+                call_id = call["id"]
+                if call["name"] != DISPATCH_TOOL_NAME or not call_id:
+                    return call
+                name = call["args"].get("name")
+                arguments = _as_object(call["args"].get("arguments") or {})
+                if problem := self._dispatch_problem(name, arguments, catalog):
+                    errors[call_id] = problem
+                    return call
+                dispatched.append(call_id)
+                return ToolCall(
+                    name=str(name),
+                    args=cast("dict[str, Any]", arguments),
+                    id=call_id,
+                    type="tool_call",
+                )
+
+            if self.loading == "dispatch":
+                message = _with_calls(message, direct)
+            if dispatched:
+                metadata[_DISPATCH_KEY] = dispatched
+            if errors:
+                metadata[_DISPATCH_ERRORS_KEY] = errors
+            if metadata == message.response_metadata:
+                return message
+            return message.model_copy(update={"response_metadata": metadata})
 
         if isinstance(response, AIMessage):
-            return _with_calls(response, direct)
-        result = [
-            _with_calls(m, direct) if isinstance(m, AIMessage) else m for m in response.result
-        ]
-        return replace(response, result=result)
+            return record(response)
+        return replace(
+            response, result=[record(m) if isinstance(m, AIMessage) else m for m in response.result]
+        )
 
-    def _to_dispatch_calls(self, request: ModelRequest[ContextT]) -> list[AnyMessage]:
-        """Show the model its past calls to searchable tools as `call_tool` calls."""
-        names = {t.name for t in request.tools if self._is_searchable(t)}
+    def _to_dispatch_calls(self, messages: Sequence[AnyMessage]) -> list[AnyMessage]:
+        """Show the model only its original dispatch calls as `call_tool` calls."""
 
         def dispatch(call: ToolCall) -> ToolCall:
-            if call["name"] not in names:
+            if call["id"] not in dispatched:
                 return call
             args = {"name": call["name"], "arguments": call["args"]}
             return ToolCall(name=DISPATCH_TOOL_NAME, args=args, id=call["id"], type="tool_call")
 
-        messages: list[AnyMessage] = []
+        restored: list[AnyMessage] = []
         dispatched: set[str | None] = set()
-        for message in request.messages:
+        for message in messages:
             if isinstance(message, AIMessage):
-                dispatched.update(c["id"] for c in message.tool_calls if c["name"] in names)
-                messages.append(_with_calls(message, dispatch))
+                dispatched.update(message.response_metadata.get(_DISPATCH_KEY, ()))
+                restored.append(_with_calls(message, dispatch))
             elif isinstance(message, ToolMessage) and message.tool_call_id in dispatched:
-                messages.append(message.model_copy(update={"name": DISPATCH_TOOL_NAME}))
+                restored.append(message.model_copy(update={"name": DISPATCH_TOOL_NAME}))
             else:
-                messages.append(message)
-        return messages
+                restored.append(message)
+        return restored
 
     def _validate(self, tools: Sequence[BaseTool | dict[str, Any]]) -> None:
         """Raise on a tool that shadows one of ours."""
@@ -491,17 +585,27 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             msg = f"ToolSearchMiddleware reserves the tool name(s): {', '.join(shadowed)}"
             raise ValueError(msg)
 
-    def _prepare(self, request: ModelRequest[ContextT]) -> ModelRequest[ContextT]:
-        self._validate(request.tools)
-        kept = [tool for tool in request.tools if not self._is_searchable(tool)]
-        if self.loading is None:
-            return request.override(tools=kept)
-        if self.loading == "dispatch":
-            return request.override(tools=kept, messages=self._to_dispatch_calls(request))
-        loaded = _loaded(request.state)
-        found = {tool.name: tool for tool in request.tools if self._is_searchable(tool)}
-        kept.extend(_without_defer(found[name]) for name in loaded if name in found)
-        return request.override(tools=kept)
+    def _prepare(
+        self, request: ModelRequest[ContextT], catalog: dict[str, BaseTool]
+    ) -> ModelRequest[ContextT]:
+        self._validate([*request.tools, *catalog.values()])
+        kept = [
+            _without_defer(t) if isinstance(t, BaseTool) else t
+            for t in request.tools
+            if not isinstance(t, BaseTool) or t.name not in catalog
+        ]
+        if self.loading == "bind":
+            kept.extend(
+                _without_defer(catalog[name]) for name in _loaded(request.state) if name in catalog
+            )
+        messages = (
+            self._to_dispatch_calls(request.messages)
+            if self.loading == "dispatch"
+            else request.messages
+        )
+        return request.override(
+            tools=kept, messages=[_without_search_metadata(m) for m in messages]
+        )
 
     def before_agent(
         self,
@@ -529,7 +633,9 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         handler: Callable[[ModelRequest[ContextT]], ModelResponse[ResponseT]],
     ) -> ModelResponse[ResponseT] | AIMessage:
         """Hide unloaded searchable tools and show loaded ones."""
-        return self._to_direct_calls(handler(self._prepare(request)), request)
+        supplied = self._supplied(request.state, request.runtime)
+        catalog = self._catalog(request.tools, request.registered_tool_names, supplied)
+        return self._record_calls(handler(self._prepare(request, catalog)), catalog)
 
     async def awrap_model_call(
         self,
@@ -537,7 +643,28 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         handler: Callable[[ModelRequest[ContextT]], Awaitable[ModelResponse[ResponseT]]],
     ) -> ModelResponse[ResponseT] | AIMessage:
         """Hide unloaded searchable tools and show loaded ones."""
-        return self._to_direct_calls(await handler(self._prepare(request)), request)
+        supplied = await self._asupplied(request.state, request.runtime)
+        catalog = self._catalog(request.tools, request.registered_tool_names, supplied)
+        return self._record_calls(await handler(self._prepare(request, catalog)), catalog)
+
+
+def _calling_message_metadata(runtime: ToolRuntime[Any, Any]) -> dict[str, Any]:
+    for message in reversed(runtime.state.get("messages", ())):
+        if isinstance(message, AIMessage) and any(
+            call["id"] == runtime.tool_call_id for call in message.tool_calls
+        ):
+            return message.response_metadata
+    return {}
+
+
+def _without_search_metadata(message: AnyMessage) -> AnyMessage:
+    if not isinstance(message, AIMessage):
+        return message
+    private = {_CATALOG_KEY, _DISPATCH_KEY, _DISPATCH_ERRORS_KEY}
+    if private.isdisjoint(message.response_metadata):
+        return message
+    metadata = {k: v for k, v in message.response_metadata.items() if k not in private}
+    return message.model_copy(update={"response_metadata": metadata})
 
 
 def _as_object(arguments: object) -> object:
