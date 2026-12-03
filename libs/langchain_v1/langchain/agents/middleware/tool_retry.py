@@ -29,10 +29,47 @@ if TYPE_CHECKING:
     from langchain.tools import BaseTool
 
 
+def _safe_to_repeat(tool: BaseTool | None) -> bool:
+    """Check whether a tool's own hints allow calling it again after a failure.
+
+    A failure can happen after the tool has already run (for example, an MCP server
+    that executed the tool but whose reply was lost), so a retry may repeat its side
+    effect. Tools that declare MCP tool annotations in `metadata` (as
+    `langchain-mcp-adapters` does from the server's `readOnlyHint` and
+    `idempotentHint`) are only safe to repeat when one of these hints is `True`;
+    the MCP specification's default for both is `False`. Tools without these hints
+    are treated as before.
+
+    Args:
+        tool: The tool being called, if known.
+
+    Returns:
+        `False` if the tool declares hints and neither marks it as read-only or
+        idempotent, `True` otherwise.
+    """
+    metadata = (tool.metadata if tool is not None else None) or {}
+    if "readOnlyHint" not in metadata and "idempotentHint" not in metadata:
+        return True
+    return metadata.get("readOnlyHint") is True or metadata.get("idempotentHint") is True
+
+
 class ToolRetryMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT]):
     """Middleware that automatically retries failed tool calls with configurable backoff.
 
     Supports retrying on specific exceptions and exponential backoff.
+
+    !!! warning "Retrying a tool can repeat its side effect"
+
+        A tool call can fail after the tool has already done its work, for example
+        when the reply from a remote (MCP) server is lost. Retrying a tool that
+        writes (a payment, a refund, an email) can then perform the action twice.
+
+        When `tools` is not given, tools whose `metadata` carries MCP tool
+        annotations are retried only if they are marked `readOnlyHint` or
+        `idempotentHint` (a failure of any other annotated tool is still handled by
+        `on_failure`, without a retry). Tools without annotations are retried on any
+        matching exception: use `tools=[...]` to limit retries to tools that are safe
+        to repeat.
 
     Examples:
         !!! example "Basic usage with default settings (2 retries, exponential backoff)"
@@ -152,7 +189,10 @@ class ToolRetryMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, Respo
 
                 Can be a list of `BaseTool` instances or tool name strings.
 
-                If `None`, applies to all tools.
+                If `None`, applies to all tools, but tools whose MCP tool annotations
+                (in `tool.metadata`) mark them as neither read-only nor idempotent
+                are not retried. Tools listed here are retried regardless of
+                annotations.
             retry_on: Either a tuple of exception types to retry on, or a callable
                 that takes an exception and returns `True` if it should be retried.
 
@@ -240,6 +280,23 @@ class ToolRetryMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, Respo
             return True
         return tool_name in self._tool_filter
 
+    def _max_retries_for(self, tool: BaseTool | None) -> int:
+        """Number of retries for this tool call.
+
+        Without a `tools` filter, a tool whose MCP tool annotations do not mark it as
+        read-only or idempotent is not retried; its failure is still handled by
+        `on_failure`.
+
+        Args:
+            tool: The tool being called, if known.
+
+        Returns:
+            `max_retries`, or `0` if the tool is not safe to repeat.
+        """
+        if self._tool_filter is None and not _safe_to_repeat(tool):
+            return 0
+        return self.max_retries
+
     @staticmethod
     def _format_failure_message(tool_name: str, exc: Exception, attempts_made: int) -> str:
         """Format the failure message when retries are exhausted.
@@ -318,9 +375,10 @@ class ToolRetryMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, Respo
             return handler(request)
 
         tool_call_id = request.tool_call["id"]
+        max_retries = self._max_retries_for(request.tool)
 
         # Initial attempt + retries
-        for attempt in range(self.max_retries + 1):
+        for attempt in range(max_retries + 1):
             try:
                 return handler(request)
             except GraphBubbleUp:
@@ -336,7 +394,7 @@ class ToolRetryMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, Respo
                     raise
 
                 # Check if we have more retries left
-                if attempt < self.max_retries:
+                if attempt < max_retries:
                     # Calculate and apply backoff delay
                     delay = calculate_delay(
                         attempt,
@@ -382,9 +440,10 @@ class ToolRetryMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, Respo
             return await handler(request)
 
         tool_call_id = request.tool_call["id"]
+        max_retries = self._max_retries_for(request.tool)
 
         # Initial attempt + retries
-        for attempt in range(self.max_retries + 1):
+        for attempt in range(max_retries + 1):
             try:
                 return await handler(request)
             except GraphBubbleUp:
@@ -400,7 +459,7 @@ class ToolRetryMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, Respo
                     raise
 
                 # Check if we have more retries left
-                if attempt < self.max_retries:
+                if attempt < max_retries:
                     # Calculate and apply backoff delay
                     delay = calculate_delay(
                         attempt,

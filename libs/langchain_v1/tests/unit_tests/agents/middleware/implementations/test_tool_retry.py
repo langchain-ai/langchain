@@ -1142,3 +1142,92 @@ def test_tool_retry_reraises_graph_bubble_up() -> None:
         middleware.wrap_tool_call(request, handler)
 
     assert calls == 1  # bubbled up on first raise, not retried
+
+
+def _annotated(**hints: Any) -> Any:
+    """`working_tool` with MCP tool annotations in metadata, as langchain-mcp-adapters sets them."""
+    metadata = {
+        "title": None,
+        "readOnlyHint": None,
+        "destructiveHint": None,
+        "idempotentHint": None,
+        "openWorldHint": None,
+        **hints,
+    }
+    return working_tool.model_copy(update={"metadata": metadata})
+
+
+def _count_calls(middleware: ToolRetryMiddleware, tool_: Any) -> int:
+    calls = 0
+
+    def handler(request: ToolCallRequest) -> ToolMessage:  # noqa: ARG001
+        nonlocal calls
+        calls += 1
+        msg = "reply lost"
+        raise ConnectionError(msg)
+
+    request = ToolCallRequest(
+        tool_call=ToolCall(name="working_tool", args={"value": "x"}, id="1"),
+        tool=tool_,
+        state={"messages": []},
+        runtime=None,  # type: ignore[arg-type]
+    )
+    result = middleware.wrap_tool_call(request, handler)
+    assert isinstance(result, ToolMessage)
+    assert result.status == "error"
+    return calls
+
+
+@pytest.mark.parametrize(
+    "hints",
+    [
+        {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False},
+        {},  # annotations present but no hint set: MCP defaults are not read-only, not idempotent
+        {"destructiveHint": False},
+    ],
+)
+def test_tool_retry_skips_mcp_tool_not_marked_safe_to_repeat(hints: dict[str, Any]) -> None:
+    """A write tool whose reply was lost may already have run, so it is not called again."""
+    middleware = ToolRetryMiddleware(max_retries=2, initial_delay=0.0, jitter=False)
+    assert _count_calls(middleware, _annotated(**hints)) == 1
+
+
+@pytest.mark.parametrize("hints", [{"readOnlyHint": True}, {"idempotentHint": True}])
+def test_tool_retry_retries_mcp_tool_marked_safe_to_repeat(hints: dict[str, Any]) -> None:
+    middleware = ToolRetryMiddleware(max_retries=2, initial_delay=0.0, jitter=False)
+    assert _count_calls(middleware, _annotated(**hints)) == 3
+
+
+def test_tool_retry_retries_tool_without_annotations() -> None:
+    middleware = ToolRetryMiddleware(max_retries=2, initial_delay=0.0, jitter=False)
+    assert _count_calls(middleware, working_tool) == 3
+
+
+def test_tool_retry_explicit_tools_list_overrides_annotations() -> None:
+    write_tool = _annotated(readOnlyHint=False, idempotentHint=False)
+    middleware = ToolRetryMiddleware(
+        max_retries=2, tools=["working_tool"], initial_delay=0.0, jitter=False
+    )
+    assert _count_calls(middleware, write_tool) == 3
+
+
+async def test_tool_retry_async_skips_mcp_tool_not_marked_safe_to_repeat() -> None:
+    middleware = ToolRetryMiddleware(max_retries=2, initial_delay=0.0, jitter=False)
+    calls = 0
+
+    async def handler(request: ToolCallRequest) -> ToolMessage:  # noqa: ARG001
+        nonlocal calls
+        calls += 1
+        msg = "reply lost"
+        raise ConnectionError(msg)
+
+    request = ToolCallRequest(
+        tool_call=ToolCall(name="working_tool", args={"value": "x"}, id="1"),
+        tool=_annotated(readOnlyHint=False, idempotentHint=False),
+        state={"messages": []},
+        runtime=None,  # type: ignore[arg-type]
+    )
+    result = await middleware.awrap_tool_call(request, handler)
+    assert isinstance(result, ToolMessage)
+    assert result.status == "error"
+    assert calls == 1
