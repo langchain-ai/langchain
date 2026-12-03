@@ -54,7 +54,7 @@ from langchain_core.utils.aiter import aclosing
 from tests.unit_tests.runnables.test_runnable_events_v1 import (
     _assert_events_equal_allow_superset_metadata,
 )
-from tests.unit_tests.stubs import _any_id, _any_id_ai_message, _any_id_ai_message_chunk
+from tests.unit_tests.stubs import _any_id_ai_message, _any_id_ai_message_chunk
 
 # The v2 event tests include a compatibility case for `RunnableWithMessageHistory`,
 # so constructing that deprecated wrapper is expected in this module.
@@ -645,9 +645,7 @@ async def test_astream_with_model_in_chain() -> None:
                 "tags": [],
             },
             {
-                "data": {
-                    "input": {"messages": [[_any_id(HumanMessage(content="hello"))]]}
-                },
+                "data": {"input": {"messages": [[HumanMessage(content="hello")]]}},
                 "event": "on_chat_model_start",
                 "metadata": {
                     "a": "b",
@@ -708,7 +706,7 @@ async def test_astream_with_model_in_chain() -> None:
             },
             {
                 "data": {
-                    "input": {"messages": [[_any_id(HumanMessage(content="hello"))]]},
+                    "input": {"messages": [[HumanMessage(content="hello")]]},
                     "output": _any_id_ai_message(content="hello world!"),
                 },
                 "event": "on_chat_model_end",
@@ -763,9 +761,7 @@ async def test_astream_with_model_in_chain() -> None:
                 "tags": [],
             },
             {
-                "data": {
-                    "input": {"messages": [[_any_id(HumanMessage(content="hello"))]]}
-                },
+                "data": {"input": {"messages": [[HumanMessage(content="hello")]]}},
                 "event": "on_chat_model_start",
                 "metadata": {
                     "a": "b",
@@ -826,7 +822,7 @@ async def test_astream_with_model_in_chain() -> None:
             },
             {
                 "data": {
-                    "input": {"messages": [[_any_id(HumanMessage(content="hello"))]]},
+                    "input": {"messages": [[HumanMessage(content="hello")]]},
                     "output": _any_id_ai_message(content="hello world!"),
                 },
                 "event": "on_chat_model_end",
@@ -927,8 +923,8 @@ async def test_event_stream_with_simple_chain() -> None:
                     "input": {"question": "hello"},
                     "output": ChatPromptValue(
                         messages=[
-                            _any_id(SystemMessage(content="You are Cat Agent 007")),
-                            _any_id(HumanMessage(content="hello")),
+                            SystemMessage(content="You are Cat Agent 007"),
+                            HumanMessage(content="hello"),
                         ]
                     ),
                 },
@@ -944,8 +940,8 @@ async def test_event_stream_with_simple_chain() -> None:
                     "input": {
                         "messages": [
                             [
-                                _any_id(SystemMessage(content="You are Cat Agent 007")),
-                                _any_id(HumanMessage(content="hello")),
+                                SystemMessage(content="You are Cat Agent 007"),
+                                HumanMessage(content="hello"),
                             ]
                         ]
                     }
@@ -1054,8 +1050,8 @@ async def test_event_stream_with_simple_chain() -> None:
                     "input": {
                         "messages": [
                             [
-                                _any_id(SystemMessage(content="You are Cat Agent 007")),
-                                _any_id(HumanMessage(content="hello")),
+                                SystemMessage(content="You are Cat Agent 007"),
+                                HumanMessage(content="hello"),
                             ]
                         ]
                     },
@@ -1730,8 +1726,8 @@ async def test_with_llm() -> None:
                     "input": {"question": "hello"},
                     "output": ChatPromptValue(
                         messages=[
-                            _any_id(SystemMessage(content="You are Cat Agent 007")),
-                            _any_id(HumanMessage(content="hello")),
+                            SystemMessage(content="You are Cat Agent 007"),
+                            HumanMessage(content="hello"),
                         ]
                     ),
                 },
@@ -1990,7 +1986,7 @@ async def test_runnable_with_message_history() -> None:
 
     assert store == {
         "session-123": [
-            _any_id(HumanMessage(content="hello")),
+            HumanMessage(content="hello"),
             AIMessage(content="hello", id="ai3"),
         ]
     }
@@ -2003,9 +1999,9 @@ async def test_runnable_with_message_history() -> None:
     )
     assert store == {
         "session-123": [
-            _any_id(HumanMessage(content="hello")),
+            HumanMessage(content="hello"),
             AIMessage(content="hello", id="ai3"),
-            _any_id(HumanMessage(content="meow")),
+            HumanMessage(content="meow"),
             AIMessage(content="world", id="ai4"),
         ]
     }

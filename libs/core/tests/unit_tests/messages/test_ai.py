@@ -1,11 +1,7 @@
 from typing import Any, cast
 
 from langchain_core.load import dumpd, load
-from langchain_core.messages import (
-    AIMessage,
-    AIMessageChunk,
-    messages_equal_ignoring_ids,
-)
+from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages import content as types
 from langchain_core.messages.ai import (
     InputTokenDetails,
@@ -197,17 +193,14 @@ def test_add_ai_message_chunks_usage() -> None:
         ),
     ]
     combined = add_ai_message_chunks(*chunks)
-    assert messages_equal_ignoring_ids(
-        combined,
-        AIMessageChunk(
-            content="",
-            usage_metadata=UsageMetadata(
-                input_tokens=4,
-                output_tokens=6,
-                total_tokens=10,
-                input_token_details=InputTokenDetails(audio=1, cache_read=1),
-                output_token_details=OutputTokenDetails(audio=1, reasoning=2),
-            ),
+    assert combined == AIMessageChunk(
+        content="",
+        usage_metadata=UsageMetadata(
+            input_tokens=4,
+            output_tokens=6,
+            total_tokens=10,
+            input_token_details=InputTokenDetails(audio=1, cache_read=1),
+            output_token_details=OutputTokenDetails(audio=1, reasoning=2),
         ),
     )
 

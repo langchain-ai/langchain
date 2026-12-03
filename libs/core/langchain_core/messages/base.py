@@ -12,7 +12,7 @@ from langchain_core.messages import content as types
 from langchain_core.utils import get_bolded_text
 from langchain_core.utils._merge import merge_dicts, merge_lists
 from langchain_core.utils.interactive_env import is_interactive_env
-from langchain_core.utils.utils import ensure_id
+from langchain_core.utils.utils import _is_auto_id, ensure_id
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -180,6 +180,28 @@ class BaseMessage(Serializable):
             super().__init__(content=content_blocks, **kwargs)
         else:
             super().__init__(content=content, **kwargs)
+
+    def __eq__(self, other: object) -> bool:
+        """Compare messages field by field, treating auto-generated ids as `None`.
+
+        Two messages built separately with the same fields stay equal even though
+        each gets its own `lc_<uuid>` id. Given ids, including provider ids and
+        `lc_run-` ids, still have to match.
+
+        Args:
+            other: The object to compare with.
+
+        Returns:
+            Whether the messages are equal.
+        """
+        if not isinstance(other, BaseMessage):
+            return super().__eq__(other)
+        # Use the next `__eq__` in the MRO so mixins after `BaseMessage` still apply.
+        return super(BaseMessage, _without_auto_id(self)).__eq__(
+            _without_auto_id(other)
+        )
+
+    __hash__ = None  # type: ignore[assignment]
 
     @classmethod
     def is_lc_serializable(cls) -> bool:
@@ -410,6 +432,12 @@ def merge_content(
         elif merged:
             merged.append(content)
     return merged
+
+
+def _without_auto_id(message: BaseMessage) -> BaseMessage:
+    if _is_auto_id(message.id):
+        return message.model_copy(update={"id": None})
+    return message
 
 
 class BaseMessageChunk(BaseMessage):
