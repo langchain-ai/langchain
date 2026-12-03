@@ -20,6 +20,7 @@ import ssl
 import sys
 import urllib.request
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from functools import lru_cache
 from typing import Any, TypeVar, cast
 
@@ -629,6 +630,85 @@ class StreamChunkTimeoutError(*_StreamChunkTimeoutBases):  # type: ignore[misc]
         )
 
 
+def _stream_chunk_timeout_error(
+    timeout: float,
+    *,
+    model_name: str | None,
+    chunks_received: int,
+) -> StreamChunkTimeoutError:
+    """Emit the structured WARNING log and build the error to raise."""
+    logger.warning(
+        "langchain_openai.stream_chunk_timeout fired",
+        extra={
+            "source": "stream_chunk_timeout",
+            "timeout_s": timeout,
+            "model_name": model_name,
+            "chunks_received": chunks_received,
+        },
+    )
+    return StreamChunkTimeoutError(
+        timeout,
+        model_name=model_name,
+        chunks_received=chunks_received,
+    )
+
+
+async def _await_stream_open(
+    awaitable: Awaitable[T],
+    timeout: float | None,
+    *,
+    model_name: str | None = None,
+) -> T:
+    """Await the call that opens a stream, bounded by `stream_chunk_timeout`.
+
+    The openai SDK's streaming `create(...)` (and stream manager
+    `__aenter__`) only returns once response headers arrive. Without a
+    bound here, a provider that accepts the request but never sends headers
+    holds the caller until the SDK's request timeout (10 minutes by
+    default), because `_astream_with_chunk_timeout` only starts timing once
+    the stream is open.
+
+    If `timeout` is None or <=0, awaits directly with no wall-clock bound.
+    Otherwise a timeout raises `StreamChunkTimeoutError` with
+    `chunks_received=0` and emits the same WARNING log as a mid-stream
+    stall.
+    """
+    if not timeout or timeout <= 0:
+        return await awaitable
+    try:
+        return await asyncio.wait_for(awaitable, timeout=timeout)
+    except TimeoutError as e:
+        raise _stream_chunk_timeout_error(
+            timeout, model_name=model_name, chunks_received=0
+        ) from e
+
+
+def _aenter_stream_with_open_timeout(
+    manager: AbstractAsyncContextManager[T],
+    timeout: float | None,
+    *,
+    model_name: str | None = None,
+) -> AbstractAsyncContextManager[T]:
+    """Bound `manager.__aenter__` with `_await_stream_open`.
+
+    For stream managers whose `__aenter__` sends the request (e.g.
+    `client.beta.chat.completions.stream(...)`). `__aexit__` only runs if
+    `__aenter__` completed, matching plain `async with` semantics. Returns
+    `manager` unchanged when the timeout is disabled.
+    """
+    if not timeout or timeout <= 0:
+        return manager
+
+    @asynccontextmanager
+    async def _bounded() -> AsyncIterator[T]:
+        async with AsyncExitStack() as stack:
+            yield await _await_stream_open(
+                stack.enter_async_context(manager), timeout, model_name=model_name
+            )
+
+    return _bounded()
+
+
 async def _astream_with_chunk_timeout(
     source: AsyncIterator[T],
     timeout: float | None,
@@ -666,16 +746,7 @@ async def _astream_with_chunk_timeout(
             except StopAsyncIteration:
                 return
             except TimeoutError as e:
-                logger.warning(
-                    "langchain_openai.stream_chunk_timeout fired",
-                    extra={
-                        "source": "stream_chunk_timeout",
-                        "timeout_s": timeout,
-                        "model_name": model_name,
-                        "chunks_received": chunks_received,
-                    },
-                )
-                raise StreamChunkTimeoutError(
+                raise _stream_chunk_timeout_error(
                     timeout,
                     model_name=model_name,
                     chunks_received=chunks_received,

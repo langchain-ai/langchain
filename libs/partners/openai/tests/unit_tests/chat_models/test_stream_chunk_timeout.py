@@ -24,7 +24,9 @@ import pytest
 from langchain_openai import ChatOpenAI
 from langchain_openai.chat_models._client_utils import (
     StreamChunkTimeoutError,
+    _aenter_stream_with_open_timeout,
     _astream_with_chunk_timeout,
+    _await_stream_open,
 )
 
 OPENAI_TEST_MODEL = "gpt-5.5"
@@ -434,3 +436,164 @@ def test_stream_sync_not_wrapped_by_chunk_timeout(
     with patch.object(llm, "client", mock_client):
         chunks = list(llm.stream("hello"))
     assert chunks, "sync stream should have delivered chunks"
+
+
+_FAKE_CHAT_CHUNKS = [
+    {
+        "id": "c1",
+        "object": "chat.completion.chunk",
+        "created": 1,
+        "model": OPENAI_TEST_MODEL,
+        "choices": [
+            {
+                "index": 0,
+                "delta": {"role": "assistant", "content": "hi"},
+                "finish_reason": None,
+            }
+        ],
+    },
+]
+
+
+async def _hang(*_args: Any, **_kwargs: Any) -> Any:
+    """Stand-in for a streaming `create` whose response headers never arrive."""
+    await asyncio.sleep(30)
+    msg = "unreachable: stream open should have timed out"
+    raise AssertionError(msg)
+
+
+class _HangingStreamManager:
+    """Stream manager whose `__aenter__` (which sends the request) never returns."""
+
+    def __init__(self) -> None:
+        self.aexit_count = 0
+
+    async def __aenter__(self) -> Any:
+        return await _hang()
+
+    async def __aexit__(self, *_exc: object) -> None:
+        self.aexit_count += 1
+
+
+def _hanging_client(*, raw: bool, responses: bool) -> MagicMock:
+    """Mock client whose streaming `create` for the selected path hangs."""
+    client = MagicMock()
+    target = client.with_raw_response if raw else client
+    if responses:
+        target.responses.create = _hang
+    else:
+        target.create = _hang
+    return client
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("include_response_headers", [False, True])
+@pytest.mark.parametrize("use_responses_api", [False, True])
+async def test_astream_times_out_waiting_for_stream_open(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    *,
+    include_response_headers: bool,
+    use_responses_api: bool,
+) -> None:
+    """A `create` that never returns (no headers) raises within the timeout.
+
+    Covers chat completions and Responses API, each with and without
+    `include_response_headers` (the `with_raw_response` path).
+    """
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    caplog.set_level(
+        logging.WARNING, logger="langchain_openai.chat_models._client_utils"
+    )
+    llm = ChatOpenAI(
+        model=OPENAI_TEST_MODEL,
+        stream_chunk_timeout=0.05,
+        include_response_headers=include_response_headers,
+        use_responses_api=use_responses_api,
+    )
+    client = _hanging_client(raw=include_response_headers, responses=use_responses_api)
+    attr = "root_async_client" if use_responses_api else "async_client"
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    with (
+        patch.object(llm, attr, client),
+        pytest.raises(StreamChunkTimeoutError) as exc_info,
+    ):
+        async for _ in llm.astream("hello"):
+            pass
+    assert loop.time() - start < 5
+    assert exc_info.value.chunks_received == 0
+    assert exc_info.value.model_name == OPENAI_TEST_MODEL
+    records = [
+        r
+        for r in caplog.records
+        if getattr(r, "source", None) == "stream_chunk_timeout"
+    ]
+    assert len(records) == 1
+    assert records[0].__dict__["chunks_received"] == 0
+
+
+@pytest.mark.asyncio
+async def test_astream_response_format_times_out_waiting_for_stream_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The `beta.chat.completions.stream` path bounds `__aenter__` too."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    llm = ChatOpenAI(model=OPENAI_TEST_MODEL, stream_chunk_timeout=0.05)
+    manager = _HangingStreamManager()
+    client = MagicMock()
+    client.beta.chat.completions.stream = MagicMock(return_value=manager)
+    with (
+        patch.object(llm, "root_async_client", client),
+        pytest.raises(StreamChunkTimeoutError) as exc_info,
+    ):
+        async for _ in llm.astream("hello", response_format={"type": "json_object"}):
+            pass
+    assert exc_info.value.chunks_received == 0
+    # `__aenter__` never completed, so `__aexit__` must not run.
+    assert manager.aexit_count == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stream_chunk_timeout", [None, 0])
+async def test_astream_stream_open_not_bounded_when_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+    stream_chunk_timeout: float | None,
+) -> None:
+    """Disabled timeout: the stream-open await is not wrapped in `wait_for`."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    llm = ChatOpenAI(model=OPENAI_TEST_MODEL, stream_chunk_timeout=stream_chunk_timeout)
+
+    async def slow_create(*_args: Any, **_kwargs: Any) -> _SlowAsyncContextManager:
+        await asyncio.sleep(0.1)
+        return _SlowAsyncContextManager(_FAKE_CHAT_CHUNKS, per_item_sleep=0.0)
+
+    client = MagicMock()
+    client.create = slow_create
+    wait_for = MagicMock(side_effect=AssertionError("wait_for should not be used"))
+    with (
+        patch.object(llm, "async_client", client),
+        patch("langchain_openai.chat_models._client_utils.asyncio.wait_for", wait_for),
+    ):
+        chunks = [chunk async for chunk in llm.astream("hello")]
+    assert chunks
+    wait_for.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_aenter_stream_with_open_timeout_disabled_returns_manager() -> None:
+    """Disabled timeout returns the original manager, unwrapped."""
+    manager = _HangingStreamManager()
+    assert _aenter_stream_with_open_timeout(manager, None) is manager
+    assert _aenter_stream_with_open_timeout(manager, 0) is manager
+
+
+@pytest.mark.asyncio
+async def test_await_stream_open_passes_through_result() -> None:
+    """A stream that opens in time returns the awaited value unchanged."""
+
+    async def opened() -> str:
+        return "stream"
+
+    assert await _await_stream_open(opened(), 5.0) == "stream"
+    assert await _await_stream_open(opened(), None) == "stream"
