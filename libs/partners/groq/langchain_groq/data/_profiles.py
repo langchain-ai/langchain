@@ -182,6 +182,13 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": False,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "ttl": [
+                    "2h",
+                ],
+            },
+        },
     },
     "openai/gpt-oss-20b": {
         "name": "GPT OSS 20B",
@@ -203,6 +210,13 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": False,
         "temperature": True,
+        "cache": {
+            "implicit": {
+                "ttl": [
+                    "2h",
+                ],
+            },
+        },
     },
     "openai/gpt-oss-safeguard-20b": {
         "name": "Safety GPT OSS 20B",
@@ -225,28 +239,13 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": False,
         "temperature": True,
-    },
-    "qwen/qwen3.6-27b": {
-        "name": "Qwen3.6 27B",
-        "status": "deprecated",
-        "release_date": "2026-04-22",
-        "last_updated": "2026-04-22",
-        "open_weights": True,
-        "max_input_tokens": 131072,
-        "max_output_tokens": 16384,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": True,
-        "temperature": True,
+        "cache": {
+            "implicit": {
+                "ttl": [
+                    "2h",
+                ],
+            },
+        },
     },
     "qwen/qwen3.8-27b": {
         "name": "Qwen3.8 27B",

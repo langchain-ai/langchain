@@ -31,3 +31,8 @@ class RemoveMessage(BaseMessage):
             raise ValueError(msg)
 
         super().__init__("", id=id, **kwargs)
+
+    @classmethod
+    def _lc_load_kwargs(cls, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """Leave a missing id missing: `RemoveMessage` requires one."""
+        return kwargs
