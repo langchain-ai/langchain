@@ -774,7 +774,14 @@ def test_search_finds_and_runs_a_tool_the_user_has(
     loading: Literal["bind", "dispatch"] | None,
 ) -> None:
     seen = ToolsSeen()
-    agent = _per_user_agent(_run_time_off(loading), _per_user_search(loading), seen)
+    calls = _run_time_off(loading)
+    calls[0][0]["args"]["query"] += " employee annual pay"
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[*calls, []]),
+        tools=[refund_order, book_time_off, get_compensation],
+        middleware=_stack(UserTools(), _per_user_search(loading), seen),
+        context_schema=User,
+    )
     result = agent.invoke(
         {"messages": [HumanMessage("two days off")]},
         context=User(tools=[book_time_off, refund_order], blocked=frozenset({"refund_order"})),
@@ -785,6 +792,9 @@ def test_search_finds_and_runs_a_tool_the_user_has(
     assert replies["book_time_off"].content == "Booked 2 days"
     assert "book_time_off" not in seen.calls[0]
     assert ("book_time_off" in seen.calls[1]) == (loading == "bind")
+    assert all("refund_order" not in names for names in seen.calls)
+    visible = next(t for t in seen.bound_tools[0] if t.name == "get_compensation")
+    assert "defer_loading" not in (visible.extras or {})
 
 
 async def async_user_tools(state: Mapping[str, Any], runtime: Runtime[User]) -> list[BaseTool]:
@@ -873,18 +883,8 @@ def test_bm25_keeps_one_index_per_tool_set(monkeypatch: pytest.MonkeyPatch) -> N
     assert len(built) == 2
 
 
-@pytest.mark.parametrize("loading", ["bind", "dispatch", None])
-def test_request_catalog_honors_tool_removal_and_deferral(
-    loading: Literal["bind", "dispatch"] | None,
-) -> None:
-    class Gate(AgentMiddleware):
-        def wrap_tool_call(
-            self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], Any]
-        ) -> Any:
-            if request.tool_call["name"] == book_time_off.name:
-                request = request.override(tool=book_time_off)
-            return handler(request)
-
+def test_request_only_defer_flag_hides_tool_without_making_it_searchable() -> None:
+    class DeferInvoices(AgentMiddleware):
         def wrap_model_call(
             self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
         ) -> ModelResponse:
@@ -893,53 +893,21 @@ def test_request_catalog_honors_tool_removal_and_deferral(
                 if isinstance(t, BaseTool) and t.name == "list_invoices"
                 else t
                 for t in request.tools
-                if not isinstance(t, BaseTool) or t.name != "refund_order"
             ]
-            return handler(request.override(tools=[*tools, book_time_off]))
+            return handler(request.override(tools=tools))
 
-    calls = [
-        [_call("tool_search", "s1", query="refund order, invoices and time off")],
-        [(_dispatch if loading == "dispatch" else _call)("list_invoices", "c1", customer_id="42")],
-        [],
-    ]
     seen = ToolsSeen()
-    search = ToolSearchMiddleware(retriever=BM25ToolRetriever(), loading=loading)
     agent = create_agent(
-        FakeToolCallingModel(tool_calls=calls),
-        tools=[list_invoices, refund_order],
-        middleware=_stack(Gate(), search, seen),
+        FakeToolCallingModel(tool_calls=[[_call("tool_search", "s1", query="invoices")], []]),
+        tools=[list_invoices],
+        middleware=_stack(
+            DeferInvoices(), ToolSearchMiddleware(retriever=BM25ToolRetriever()), seen
+        ),
     )
     result = agent.invoke({"messages": [HumanMessage("invoices")]})
 
-    assert "list_invoices" not in seen.calls[0]
-    assert ("list_invoices" in seen.calls[1]) == (loading == "bind")
-    assert _replies(result)["tool_search"].artifact == ["list_invoices"]
-    assert _replies(result)["list_invoices"].content == "Invoices for 42"
-    visible = next(t for t in seen.bound_tools[0] if t.name == "book_time_off")
-    assert not visible.extras
-
-
-def test_catalog_stamp_is_not_sent_to_the_model() -> None:
-    class InspectHistory(AgentMiddleware):
-        def wrap_model_call(
-            self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
-        ) -> ModelResponse:
-            for message in request.messages:
-                assert "langchain_tool_search_catalog" not in message.response_metadata
-            return handler(request)
-
-    agent = create_agent(
-        FakeToolCallingModel(tool_calls=[[_call("search_tools", "s1", query="refund")], []]),
-        tools=[refund_order],
-        middleware=_stack(
-            ToolSearchMiddleware(retriever=BM25ToolRetriever(), search_tool_name="search_tools"),
-            InspectHistory(),
-        ),
-    )
-    result = agent.invoke({"messages": [HumanMessage("refund")]})
-    ai = [m for m in result["messages"] if isinstance(m, AIMessage)]
-    assert ai[0].response_metadata["langchain_tool_search_catalog"] == ["refund_order"]
-    assert "langchain_tool_search_catalog" not in ai[1].response_metadata
+    assert all("list_invoices" not in names for names in seen.calls)
+    assert _replies(result)["tool_search"].artifact == []
 
 
 def test_only_dispatched_ids_are_replayed_even_when_the_tool_leaves_the_catalog() -> None:
@@ -1157,7 +1125,7 @@ async def test_native_search_binds_deferred_and_unregistered_tools(
     )
     agent = create_agent(
         model,
-        tools=[get_weather, refund_order],
+        tools=[get_weather, refund_order, get_compensation],
         middleware=_stack(UserTools(), search, seen),
         context_schema=User,
         checkpointer=InMemorySaver(),
@@ -1166,7 +1134,13 @@ async def test_native_search_binds_deferred_and_unregistered_tools(
     result = await agent.ainvoke(
         {"messages": [HumanMessage("two days off")]},
         config,
-        context=User(tools=[book_time_off.model_copy(update={"extras": {"category": "hr"}})]),
+        context=User(
+            tools=[
+                book_time_off.model_copy(update={"extras": {"category": "hr"}}),
+                get_compensation,
+            ],
+            blocked=frozenset({"get_compensation"}),
+        ),
     )
     assert [t.name for t in search.tools] == (
         ["tool_search", "call_tool"] if loading == "auto" else []
@@ -1175,6 +1149,8 @@ async def test_native_search_binds_deferred_and_unregistered_tools(
     by_name = {t.name: t for t in bound if isinstance(t, BaseTool)}
     assert set(by_name) == {"get_weather", "refund_order", "book_time_off"}
     assert by_name["book_time_off"].extras == {"defer_loading": True, "category": "hr"}
+    assert "defer_loading" not in (by_name["refund_order"].extras or {})
+    assert bound[-1] == {"type": "tool_search"}
     assert _replies(result)["book_time_off"].content == "Booked 2 days"
     if loading == "native":
         assert "tool_search_loaded" not in (await agent.aget_state(config)).values

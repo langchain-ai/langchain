@@ -231,22 +231,32 @@ def test_passes_dict_tools_through_untouched(search_mode: Mode) -> None:
     assert ANTHROPIC_SEARCH_TOOL in modified_request.tools
 
 
-def test_raises_when_searchable_tool_is_not_bound(search_mode: Mode) -> None:
+def test_raises_when_searchable_tool_is_not_bound() -> None:
     """A typo'd `searchable_tools` name fails loudly instead of silently never deferring."""
     request = _request("anthropic", [get_weather])
-    middleware = _middleware(search_mode, ["missing_tool"])
+    middleware = ProviderToolSearchMiddleware(searchable_tools=["missing_tool"])
 
     with pytest.raises(ValueError, match="missing_tool"):
         _invoke(middleware, request)
 
 
-def test_unbound_tool_error_is_sorted(search_mode: Mode) -> None:
+def test_unbound_tool_error_is_sorted() -> None:
     """The error lists unknown tools in sorted order so the message is deterministic."""
     request = _request("anthropic", [get_weather])
-    middleware = _middleware(search_mode, ["zzz", "aaa"])
+    middleware = ProviderToolSearchMiddleware(searchable_tools=["zzz", "aaa"])
 
     with pytest.raises(ValueError, match="aaa, zzz"):
         _invoke(middleware, request)
+
+
+@pytest.mark.parametrize("loading", ["native", "auto"])
+def test_native_search_only_defers_static_names_present_in_the_request(
+    loading: Literal["native", "auto"],
+) -> None:
+    request = _request("anthropic", [get_weather])
+    middleware = ToolSearchMiddleware(loading=loading, searchable_tools=["send_email"])
+
+    assert _invoke(middleware, request).tools == [get_weather]
 
 
 def test_unbound_tool_check_precedes_provider_check() -> None:
