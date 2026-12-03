@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:82f727f58103af6a8901f110f54c755fb69dd5cef2634159d3f31587f14a74e7",
+  "pageVersion": "sha256:d7f0d9dd080313f3fb306ad3d5710bf83c5bd2e0fd0d5732428b39a6f7c45cd2",
   "claims": [
     {
       "id": "claim_106c015e2cd54bee94baf1f2020dab90",
@@ -142,7 +142,7 @@
       "evidence": [
         {
           "resource": "repo://libs/langchain_v1/langchain/chat_models/base.py#L232-L533",
-          "version": "repo-lines-v1:sha256:60f9f87b0d9e4f84857cd4067e8e2dfa49709f5cd3ffd16064e0fdaf7b59c508:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjMGJkMGU5MWM5OWQ0OGMwMmRmY2I5YjBmZThmMzBkMmExOTU2NGQ0OGNhZDliYWEzODNjMTI2NTE5NWEyMDhlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzMGMxZjE4OGYxNDJlZDdhODI0NjgwYjIwNzE3MmM1NTE5YmM2MTRhNDhmZGE3Y2YxNjdlZGI4ZGRmNzk5NTZjIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkYmQwZGRjODY4NDU5ZDZiZTdhMDFkZjZmNDg1MDkwZDc4ZWYzZDhjNzM2YjhmNTNiZjE2YWZlMTIyNmU3ODFiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhZWFiOTFlMjc4N2Y5NGI3ZjQ1NDgwMWI5YmFhOTEyNWZkMTM0ZDM3NzRhNGZlNTI3OTdjNWQzMzVkYjBjOTQ4In0"
+          "version": "repo-lines-v1:sha256:08bba62005e32ac3e59da73100d43a2af769987805ae21f6ce86b6e8360c6aa6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjMGJkMGU5MWM5OWQ0OGMwMmRmY2I5YjBmZThmMzBkMmExOTU2NGQ0OGNhZDliYWEzODNjMTI2NTE5NWEyMDhlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzMGMxZjE4OGYxNDJlZDdhODI0NjgwYjIwNzE3MmM1NTE5YmM2MTRhNDhmZGE3Y2YxNjdlZGI4ZGRmNzk5NTZjIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkYmQwZGRjODY4NDU5ZDZiZTdhMDFkZjZmNDg1MDkwZDc4ZWYzZDhjNzM2YjhmNTNiZjE2YWZlMTIyNmU3ODFiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhZWFiOTFlMjc4N2Y5NGI3ZjQ1NDgwMWI5YmFhOTEyNWZkMTM0ZDM3NzRhNGZlNTI3OTdjNWQzMzVkYjBjOTQ4In0"
         }
       ]
     },
@@ -277,6 +277,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-24T08:17:18.845Z"
+    "at": "2026-12-02T08:22:09.653Z"
   }
 }

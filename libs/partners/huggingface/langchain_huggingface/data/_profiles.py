@@ -16,6 +16,31 @@ https://docs.langchain.com/oss/python/langchain/models#updating-or-overwriting-p
 from typing import Any
 
 _PROFILES: dict[str, dict[str, Any]] = {
+    "Amazon-FMR/Ergo": {
+        "name": "Ergo 1.0",
+        "release_date": "2026-12-01",
+        "last_updated": "2026-12-01",
+        "open_weights": True,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "text_inputs": True,
+        "image_inputs": False,
+        "audio_inputs": False,
+        "video_inputs": False,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": False,
+        "temperature": False,
+        "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
+    },
     "ByteDance-Seed/UI-TARS-1.5-7B": {
         "name": "UI-TARS 1.5 7B",
         "release_date": "2025-04-16",
@@ -37,6 +62,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "CohereLabs/command-a-plus-05-2026-bf16": {
         "name": "Command A Plus",
@@ -59,6 +87,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Gryphe/MythoMax-L2-13b": {
         "name": "MythoMax L2 13B",
@@ -83,7 +114,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
     },
     "LiquidAI/LFM2.5-24B-A2B": {
-        "name": "LFM2.5 24B A2B",
+        "name": "LFM2.5-24B-A2B",
         "release_date": "2026-10-13",
         "last_updated": "2026-10-13",
         "open_weights": True,
@@ -103,6 +134,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "MiniMaxAI/MiniMax-M2.5": {
         "name": "MiniMax-M2.5",
@@ -124,6 +158,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "MiniMaxAI/MiniMax-M2.7": {
         "name": "MiniMax-M2.7",
@@ -168,6 +205,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "MiniMaxAI/MiniMax-M3.1-Flash": {
         "name": "MiniMax-M3.1-Flash",
@@ -189,6 +229,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "NousResearch/Hermes-4-405B": {
         "name": "Hermes 4 405B",
@@ -211,6 +254,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen2.5-72B-Instruct": {
         "name": "Qwen2.5 72B Instruct",
@@ -277,6 +323,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen3-14B": {
         "name": "Qwen3 14B",
@@ -431,6 +480,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen3-Coder-Next": {
         "name": "Qwen3-Coder-Next",
@@ -452,6 +504,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen3-Embedding-4B": {
         "name": "Qwen 3 Embedding 4B",
@@ -537,6 +592,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen3-VL-30B-A3B-Instruct": {
         "name": "Qwen3 VL 30B A3B Instruct",
@@ -581,6 +639,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen3.5-27B": {
         "name": "Qwen3.5 27B",
@@ -625,6 +686,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen3.5-397B-A17B": {
         "name": "Qwen3.5-397B-A17B",
@@ -646,6 +710,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen3.5-9B": {
         "name": "Qwen3.5 9B",
@@ -668,6 +735,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen3.6-27B": {
         "name": "Qwen3.6 27B",
@@ -712,6 +782,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen3.8-2.4T-A95B": {
         "name": "Qwen3.8 2.4T A95B",
@@ -734,6 +807,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen3.8-27B": {
         "name": "Qwen3.8 27B",
@@ -741,7 +817,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-08-14",
         "open_weights": True,
         "max_input_tokens": 1000000,
-        "max_output_tokens": 32768,
+        "max_output_tokens": 131072,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -756,6 +832,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen3.8-Flash-Next": {
         "name": "Qwen3.8 Flash Next",
@@ -774,9 +853,38 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "video_outputs": False,
         "reasoning_output": True,
         "tool_calling": True,
+        "structured_output": True,
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
+    },
+    "RadixArk/DaisyRose-27B": {
+        "name": "DaisyRose-27B",
+        "release_date": "2026-11-18",
+        "last_updated": "2026-11-18",
+        "open_weights": True,
+        "max_input_tokens": 262144,
+        "max_output_tokens": 262144,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": False,
+        "video_inputs": False,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": True,
+        "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "RekaAI/reka-edge-2603": {
         "name": "Reka Edge",
@@ -843,6 +951,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "XiaomiMiMo/MiMo-V2.6-Flash-MOPD": {
         "name": "MiMo-V2.6-Flash-MOPD",
@@ -865,6 +976,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "XiaomiMiMo/MiMo-V2.6-Flash-RL": {
         "name": "MiMo-V2.6-Flash",
@@ -874,7 +988,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "max_input_tokens": 1048576,
         "max_output_tokens": 131072,
         "text_inputs": True,
-        "image_inputs": False,
+        "image_inputs": True,
         "audio_inputs": False,
         "video_inputs": False,
         "text_outputs": True,
@@ -884,9 +998,12 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_output": True,
         "tool_calling": True,
         "structured_output": True,
-        "attachment": False,
+        "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "XiaomiMiMo/MiMo-V2.6-Pro-RL": {
         "name": "MiMo-V2.6-Pro",
@@ -896,7 +1013,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "max_input_tokens": 1048576,
         "max_output_tokens": 131072,
         "text_inputs": True,
-        "image_inputs": False,
+        "image_inputs": True,
         "audio_inputs": False,
         "video_inputs": False,
         "text_outputs": True,
@@ -906,9 +1023,12 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_output": True,
         "tool_calling": True,
         "structured_output": True,
-        "attachment": False,
+        "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "anthracite-org/magnum-v4-72b": {
         "name": "Magnum v4 72B",
@@ -931,6 +1051,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-ai/DeepSeek-R1-0528": {
         "name": "DeepSeek-R1-0528",
@@ -952,6 +1075,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-ai/DeepSeek-V3": {
         "name": "DeepSeek-V3",
@@ -960,28 +1086,6 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "open_weights": True,
         "max_input_tokens": 163840,
         "max_output_tokens": 8192,
-        "text_inputs": True,
-        "image_inputs": False,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": False,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": False,
-        "temperature": True,
-        "tool_call_streaming": True,
-    },
-    "deepseek-ai/DeepSeek-V3-0324": {
-        "name": "DeepSeek V3 0324",
-        "release_date": "2025-03-24",
-        "last_updated": "2025-03-24",
-        "open_weights": True,
-        "max_input_tokens": 131072,
-        "max_output_tokens": 131072,
         "text_inputs": True,
         "image_inputs": False,
         "audio_inputs": False,
@@ -1018,6 +1122,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-ai/DeepSeek-V3.2": {
         "name": "DeepSeek-V3.2",
@@ -1039,6 +1146,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-ai/DeepSeek-V4-Flash": {
         "name": "DeepSeek V4 Flash",
@@ -1061,6 +1171,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-ai/DeepSeek-V4-Flash-0731": {
         "name": "DeepSeek V4 Flash 0731",
@@ -1083,6 +1196,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-ai/DeepSeek-V4-Flash-Vision-Exp": {
         "name": "DeepSeek V4 Flash Vision Exp",
@@ -1105,6 +1221,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-ai/DeepSeek-V4-Pro": {
         "name": "DeepSeek V4 Pro",
@@ -1127,6 +1246,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-ai/DeepSeek-V4-Pro-0813": {
         "name": "DeepSeek V4 Pro 0813",
@@ -1149,6 +1271,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-ai/DeepSeek-V4.1-Flash": {
         "name": "DeepSeek V4.1 Flash",
@@ -1171,6 +1296,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
         "name": "DeepSeek V4.1 Flash 1017",
@@ -1193,6 +1321,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "dphn/Dolphin-Mistral-24B-Venice-Edition": {
         "name": "Uncensored",
@@ -1302,6 +1433,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "google/gemma-4-26B-A4B-it": {
         "name": "Gemma 4 26B A4B IT",
@@ -1324,6 +1458,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "google/gemma-4-31B-it": {
         "name": "Gemma 4 31B IT",
@@ -1346,6 +1483,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "ibm-granite/granite-4.2-8b": {
         "name": "Granite 4.2 8B",
@@ -1368,6 +1508,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "inclusionAI/Ling-3.0-flash": {
         "name": "Ling 3.0 Flash",
@@ -1389,6 +1532,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "inclusionAI/Ling-3.0-flash-VL": {
         "name": "Ling 3.0 Flash VL",
@@ -1411,6 +1557,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "inclusionAI/LingSante-3.1-air-VL": {
         "name": "LingSante 3.1 Air VL",
@@ -1433,6 +1582,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "meta-llama/Llama-3.1-70B-Instruct": {
         "name": "Llama-3.1-70B-Instruct",
@@ -1505,7 +1657,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2024-12-06",
         "open_weights": True,
         "max_input_tokens": 131072,
-        "max_output_tokens": 4096,
+        "max_output_tokens": 128000,
         "text_inputs": True,
         "image_inputs": False,
         "audio_inputs": False,
@@ -1542,6 +1694,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "meta-llama/Llama-4-Scout-17B-16E-Instruct": {
         "name": "Llama 4 Scout 17B Instruct",
@@ -1607,6 +1762,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "meta-models/Muse-Spark-Open-816B-A42B": {
         "name": "Muse Spark Open",
@@ -1629,6 +1787,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "microsoft/phi-4": {
         "name": "Phi-4",
@@ -1673,27 +1834,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
-    },
-    "moondream/moondream3.1-9B-A2B": {
-        "name": "Moondream 3.1",
-        "release_date": "2026-07-07",
-        "last_updated": "2026-07-07",
-        "open_weights": True,
-        "max_input_tokens": 32000,
-        "max_output_tokens": 4096,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": False,
-        "attachment": True,
-        "temperature": True,
-        "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "moonshotai/Kimi-K2.5": {
         "name": "Kimi-K2.5",
@@ -1736,6 +1879,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "moonshotai/Kimi-K2.7-Code": {
         "name": "Kimi K2.7 Code",
@@ -1758,6 +1904,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "moonshotai/Kimi-K3": {
         "name": "Kimi K3",
@@ -1780,6 +1929,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "moonshotai/Kimi-K3.1-Pro": {
         "name": "Kimi K3.1 Pro",
@@ -1802,6 +1954,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16": {
         "name": "Nemotron 3 Nano 30B A3B",
@@ -1824,6 +1979,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8": {
         "name": "Nemotron 3 Super 120B A12B",
@@ -1868,6 +2026,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16": {
         "name": "Nemotron 3.5 Lightning 30B A3B",
@@ -1890,6 +2051,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16": {
         "name": "Nemotron 3.5 Super VL 120B A12B",
@@ -1912,6 +2076,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "openai/gpt-oss-120b": {
         "name": "GPT OSS 120B",
@@ -1934,6 +2101,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "openai/gpt-oss-20b": {
         "name": "GPT OSS 20B",
@@ -1956,6 +2126,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "openai/gpt-oss-safeguard-20b": {
         "name": "GPT OSS Safeguard 20B",
@@ -2000,6 +2173,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "tencent/Hy4": {
         "name": "Hy4",
@@ -2022,6 +2198,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "tencent/Hy4-flash": {
         "name": "Hy4 flash",
@@ -2044,28 +2223,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
-    },
-    "tencent/Hy4-preview": {
-        "name": "Hy4 preview",
-        "release_date": "2026-08-28",
-        "last_updated": "2026-08-28",
-        "open_weights": True,
-        "max_input_tokens": 1048576,
-        "max_output_tokens": 65536,
-        "text_inputs": True,
-        "image_inputs": False,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": False,
-        "temperature": True,
-        "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "thinkingmachines/Inkling": {
         "name": "Inkling",
@@ -2088,6 +2248,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "thinkingmachines/Inkling-2-Mini": {
         "name": "Inkling 2 Mini",
@@ -2110,6 +2273,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "thinkingmachines/Inkling-2-Small": {
         "name": "Inkling 2 Small",
@@ -2117,7 +2283,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-11-12",
         "open_weights": True,
         "max_input_tokens": 1048576,
-        "max_output_tokens": 131072,
+        "max_output_tokens": 262144,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -2132,6 +2298,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "thinkingmachines/Inkling-Small": {
         "name": "Inkling Small",
@@ -2153,6 +2322,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "tngtech/DeepSeek-TNG-R1T2-Chimera": {
         "name": "DeepSeek R1T2 Chimera",
@@ -2175,6 +2347,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "zai-org/GLM-4.6": {
         "name": "GLM-4.6",
@@ -2196,6 +2371,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "zai-org/GLM-4.7": {
         "name": "GLM-4.7",
@@ -2217,6 +2395,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "zai-org/GLM-4.7-Flash": {
         "name": "GLM-4.7-Flash",
@@ -2281,6 +2462,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "zai-org/GLM-5.3": {
         "name": "GLM-5.3",
@@ -2325,5 +2509,8 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
 }

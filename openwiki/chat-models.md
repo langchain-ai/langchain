@@ -14,10 +14,10 @@ sources:
     resource: repo://libs/core/langchain_core/language_models/model_profile.py
   - id: openwiki-source-c479d4fffee5cf62576699e4
     resource: repo://libs/langchain_v1/langchain/chat_models/base.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-24T08:17:18.845Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-24T08:17:18.845Z
+    at: 2026-12-02T08:22:09.653Z
 ---
 
 ## Overview
@@ -416,24 +416,38 @@ class ModelProfile(TypedDict, total=False):
     image_outputs: bool
     audio_outputs: bool
     video_outputs: bool
+    reasoning_output: bool  # Reasoning/chain-of-thought support?
+    reasoning_effort_levels: list[str]  # ['low', 'medium', 'high']
+    reasoning_effort_default: str  # Default reasoning effort level
     
     # Capabilities
     tool_calling: bool  # Supports function calling?
     tool_choice: bool  # Supports tool_choice parameter?
     tool_call_streaming: bool  # Returns structured tool_call_chunks when streaming?
+    mid_conversation_system_messages: bool  # SystemMessage after first turn?
+    mid_conversation_tools: bool  # Tools can be added mid-conversation?
     structured_output: bool  # Native structured output support?
-    reasoning_output: bool  # Reasoning/chain-of-thought?
-    reasoning_effort_levels: list[str]  # ['low', 'medium', 'high']
-    reasoning_effort_default: str
     temperature: bool  # Supports temperature parameter?
     attachment: bool  # Supports file attachments?
+    
+    # Prompt caching
+    cache: bool | CachePolicy  # Supported prompt-cache mechanisms
 ```
 
-**Auto-loading**: Profiles are resolved via `_resolve_model_profile()` (subclass override) and cached in the `profile` field. Unrecognized keys trigger a warning via `_warn_unknown_profile_keys()`.
+**Profile structure**:
+
+- **Metadata**: `name`, `status` (active/deprecated), `release_date`, `last_updated`, `open_weights`
+- **Input constraints**: `max_input_tokens` (context window), individual modality support flags (`text_inputs`, `image_inputs`, `image_url_inputs`, `pdf_inputs`, `audio_inputs`, `video_inputs`), tool message modality support (`image_tool_message`, `pdf_tool_message`)
+- **Output constraints**: `max_output_tokens`, output modality flags (`text_outputs`, `image_outputs`, `audio_outputs`, `video_outputs`)
+- **Capabilities**: `tool_calling`, `tool_choice`, `tool_call_streaming`, `structured_output`, `reasoning_output`, `reasoning_effort_levels` (e.g., `['low', 'medium', 'high']`), `reasoning_effort_default`, `temperature`, `attachment`
+- **Mid-conversation features**: `mid_conversation_system_messages` (whether `SystemMessage` after first turn is supported), `mid_conversation_tools` (whether tools can be added mid-conversation)
+- **Prompt caching**: `cache` (prompt-cache policy with implicit/explicit mechanisms and TTL/breakpoint limits)
+
+**Auto-loading**: Profiles are resolved via `_resolve_model_profile()` (subclass override) and cached in the `profile` field. The base validator `_set_model_profile` (Pydantic `mode="after"`) automatically populates the field if not explicitly set. Unrecognized keys trigger a warning via `_warn_unknown_profile_keys()` to detect version mismatches.
 
 ### Partner Pattern Integration
 
-Partner packages (e.g., `langchain-openai`) override `_resolve_model_profile()` to load model-specific metadata from their own profile data. The base validator `_set_model_profile` (Pydantic mode="after") automatically populates the field if not explicitly set.
+Partner packages (e.g., `langchain-openai`) override `_resolve_model_profile()` to load model-specific metadata from their own profile registries and data sources. This allows each provider to maintain accurate capability information independently. The base validator `_set_model_profile` handles assignment and error suppression to ensure model construction never fails over an optional field.
 
 ## Model Initialization: init_chat_model()
 
