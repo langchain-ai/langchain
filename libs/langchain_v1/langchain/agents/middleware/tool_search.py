@@ -561,6 +561,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
                 + (
                     "The result gives each found tool's name and input schema."
                     if self.loading is None
+                    else f"Run the tools it finds with {DISPATCH_TOOL_NAME}(name, arguments)."
+                    if self.loading == "dispatch"
                     else "Tools it finds become available on your next turn."
                 )
             ),
