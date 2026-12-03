@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:bbac2579fb3098ee32ba773cd89ef222d3b0a3de4acad041add86e592a6365c2",
+  "pageVersion": "sha256:1e9fba5307f6cc8b7a5f262ae87870493ff138473dfa0e0659d7241ad1041212",
   "claims": [
     {
       "id": "claim_ce6852d27a0448efb1e79c96826e6363",
@@ -145,10 +145,56 @@
           "version": "repo-lines-v1:sha256:430ff327885286b34b897db605c5f97b4f50d118d04efd4619d0211252b34283:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1NWQzZjRmNmJlNzRjOTY4MjViZmUxZTVkZGZjMTk2MjI1ZWRlZTBiM2FkZDU4YzYzMjhjMTQ4YWNiNmUyMTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyYWIwOTBiY2QxNjIwZmE2MmVhZWUxNTdhNzRmY2E2MzVhYTI5ZTEyY2JmZmQ2MThiNTc5MmQ4N2JjMDNhM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxZjliNjc5ZDFhZjI0N2FkMTRlNjQ1NGRlMDAxZDdhZTg1Y2NiMTllNzk5ZDJhMzE0Mjg5OWI2MDkxNjE4NTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyZWVlMTI0Yzc2MzFiMWI4MTNkMjI2NzgwN2UzZDcxNzhiNjE3MWI3NGRjY2NjY2I1NGEzNTEwZDRhZTAwZjIifQ"
         }
       ]
+    },
+    {
+      "id": "claim_df9576de9bbd4e74b6a97d69a133d7af",
+      "statement": "Model profiles are auto-generated from models.dev using the langchain-profiles CLI in libs/model-profiles/. Partners refresh profiles via `uv run langchain-profiles refresh --provider <provider> --data-dir <data_dir>` where --data-dir points to the partner's data/ directory containing profile_augmentations.toml.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L271-L292",
+          "version": "repo-lines-v1:sha256:a5831fb802519c3247bbc4964abaa28419ee265592df1e5cd00028bc27b96dbf:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1MGZhYzlhMzY0YjgwZWM2MjUxNDQxZDM2Y2IwMzU3YWU1ZWY3Nzg2NGFkOWQ0N2EyOGI1ZGY4MmYzM2Y4NzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyZTY2ZmMwMjA2NTNiOTBjZjMyOTZlZTI4NGI1ZDM5MTM3MDcxYmYzNjI5NDIyNjExOTFhOGNkYzMxNTE2ZTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2YzBjNTY2Mzc2NmU3MjUyNzFkMGFiNThjYzc5YjBlYmViZjMxMGFlMjI2OGFjNmNhMDQ4ODgwOWJjYmM3NTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmNTZjYzk1NTRjMzU5OTk2OThkZjFjMzhmMTAwNDFhZjEzYTlkZGE3NGI5Zjk4MzFlMzRjMTU5YjA4ZmZiZGYifQ"
+        },
+        {
+          "resource": "repo://libs/model-profiles/langchain_model_profiles/cli.py#L1-L100",
+          "version": "repo-lines-v1:sha256:fffb15459155916bd0d26b88044748f27a84d93c48e6a80d67add8ce11304914:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4MDM0YzRlMDQ3Yjk4ODc5M2Q2MjA0OGNkYzI5YmM5ZjU0NmI4NzY5MWQ5OWQ3MDdlODNkZmM1NjNlOWQ0MGU2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhYmIwNzdiMWViYzI4YzNjYzEzM2NiMzUwOThkN2RjMmNlMWE2NDlkYjY4Mzg0OGJlY2VkMzk5MGU3NjU2NTNhIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI5ZWNlYTQ5Zjk0NDE5YjgzNmE3MTM3NzVhZDI2NGQzN2UzZTFjMmE5ZjRlNjg0NTVkZmRlZTU5OGRkYTZjMDdlIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_059a602e8ff14041a2c574fcad354367",
+      "statement": "Partner packages are released independently on PyPI as langchain-<provider>, with each partner declaring its own semantic version, provider SDK dependencies, and langchain-core bounds, enabling rapid iteration without blocking other partners.",
+      "evidence": [
+        {
+          "resource": "repo://libs/partners/anthropic/pyproject.toml#L1-L80",
+          "version": "repo-lines-v1:sha256:47550bdcbd6a8f8b13e5580b8c6e513f77ca9df19200385110607d9e013aab14:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0NTY5OTQ2YWM5YmJlN2NiMmNkZWMzZjhiZWNmMzQzNzUwYzU4YjliMzIxZWMyMTk1YmZiYWFiMmFhOGM0YmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmMzQyNzY4ZDYyZjE5YWQzYTNiNGFlMGEwZDM1YTk4OGU1NmY3NjBhOTQxMzBlMTczMjA1MDg4MDA3ZTAxOWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMzMDc5NGNiODhiNDE3NTJlODI3NTQyYTQ4N2ZmNWNhMzY5MWJlNGE5YTIxYTllZDQyMjgxMWI1Y2E2NTcxOTcifQ"
+        },
+        {
+          "resource": "repo://libs/partners/openai/pyproject.toml#L1-L80",
+          "version": "repo-lines-v1:sha256:b14bcdfd1b609b9f3f2c0f68935e480853c3bc8ecb1811f74c3164570b51748c:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0NTY5OTQ2YWM5YmJlN2NiMmNkZWMzZjhiZWNmMzQzNzUwYzU4YjliMzIxZWMyMTk1YmZiYWFiMmFhOGM0YmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwZDI5NzA0ZjJjMGJmZGQxODExZmEyOTlmMDNmZGQxNTEwMjI5NTQ1MjFhY2FmMWFjNWI1ZmE3YTA4N2QyNWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU3ZWZhMTQzNDIzNTBiMjA0ZTYwMjg3MTM4ODYyZGM0MTY0MDBlZGZiNjJlZmFmZmVkYTViMWU2NGU0MTc3MDYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fe355564293343148e57e2bb76fc4c77",
+      "statement": "Partners integrate langchain-tests via ChatModelUnitTests (run offline, verify instantiation/serialization/schemas) and ChatModelIntegrationTests (run with mocked/real APIs, verify invoke/stream/batch, tool calling, structured output, callbacks, error handling).",
+      "evidence": [
+        {
+          "resource": "repo://libs/standard-tests/langchain_tests/integration_tests/__init__.py#L1-L40",
+          "version": "repo-lines-v1:sha256:4e1492d12ea31ef7154393d86c4a75cb94af436ac69b2833e3ef76e623d8cd59:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzOTk5YmNjMzZmNmNmMzNlYjA0Njk4MzFmM2JjNDAwOTQ5N2U1MzQ1YzgzMjVmY2ExNDNkOGI5YTY0YTMwMWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxODBhZjFlZTZjMDI1MWE2ZDk3MjllZTczMjVmZTI3ZWYzZGQzMTIzN2UwMjQ3MzViNTA1ZDY1MTdkNTljYjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4NGE1MTA1Y2U2ZDRlZDlmZjgzZWExNWFhZGFhZDBmOGI3M2E4MGZhNGY4MWY0ZmJkMGFmMWU2MTAyYmUzYWMifQ"
+        },
+        {
+          "resource": "repo://libs/standard-tests/langchain_tests/unit_tests/__init__.py#L1-L22",
+          "version": "repo-lines-v1:sha256:fbf4fba88fd2cbee6e75efa9a5d622c9f87ff7329ba17ec3e129631501963a57:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0ODdkZjRiYjBhOTE3YjQ0ZTBiMWM5MWU4NTIyNTViZmE3ZTAzODgwYjE2N2M3ZGFjZGM2ZGFlMjAxZmNlNWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4ZmZkZjIxOGVjZjU4ODgwNWNjYTI1MWEyMDU4NTc0OGMwNGFjMGM2MGMyZjZjOGJjY2RjNDVkNGFjM2RlNjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://libs/standard-tests/langchain_tests/unit_tests/chat_models.py#L40-L150",
+          "version": "repo-lines-v1:sha256:1a2a55e9ebc15918b0b42b9e98879f7baba8a8cd859a3f705f757d824d015a23:eyJzZWxlY3RlZExpbmVDb3VudCI6MTExLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI0MTc3OGIyOWU3NWUyZGI0ZWI2ZjlkYzViY2VlNTAwN2YxNTM4OWEwMGViODQ3M2FlNGI5ZDc2YTdiZjZlNTI2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjOWI5NTY4YzA5MmNhNzcxZDk3YWI4MjE4OTRiOWQ1M2Y2NmYxMzlkYzlmYWEwNGFiMTRlNDA0ZjM4MTQxYjRhIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJjMTQ3NGFkNTgwOTU4MWVjNjM1YWJkODdiYzAxZDQzMTc1M2VkNzViODdiNGIxZGVkZjg2MTJmNGRlNGFkMDI3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwYWI5NmRmNTIwNjBhMDZhNDU0NzgxMGE5Njk4NTAzYzZlM2U1NmIwNWY4N2U3YzFmODk0YmQ3NzYxNGY4NzY5In0"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-24T08:17:18.845Z"
+    "at": "2026-12-02T08:22:09.653Z"
   }
 }

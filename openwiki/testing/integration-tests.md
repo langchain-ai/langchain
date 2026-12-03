@@ -1,7 +1,7 @@
 ---
 type: "Reference"
-title: "Integration Testing: System-Level Validation"
-description: "Integration testing patterns for multi-component workflows, API interactions, and provider integrations. Covers VCR recording, live API testing, model capability matrices, and standard conformance."
+title: "Integration Testing: Setup, Execution, and Cassette Management"
+description: "Comprehensive guide to writing, running, and maintaining integration tests with VCR cassette playback, authentication, test organization, and CI/CD execution patterns."
 tags: ["integration-testing", "vcr", "api-testing", "standard-tests", "mocking", "provider-testing"]
 sources:
   - id: openwiki-source-d8a8900818f4abab719bd1b7
@@ -10,6 +10,12 @@ sources:
     resource: repo://.github/workflows/integration_tests.yml
   - id: openwiki-source-c2966498bbc4d18ea148ee58
     resource: repo://libs/core/extended_testing_deps.txt
+  - id: openwiki-source-7a5749b780ef5596507d1b25
+    resource: repo://libs/langchain_v1/tests/integration_tests/agents/middleware/test_human_in_the_loop_integration.py
+  - id: openwiki-source-62c1bc18b17c4d250feabda6
+    resource: repo://libs/langchain_v1/tests/integration_tests/agents/middleware/test_shell_tool_integration.py
+  - id: openwiki-source-bcf7be66f36f862f639f3c7a
+    resource: repo://libs/langchain_v1/tests/integration_tests/conftest.py
   - id: openwiki-source-e0f2b69cae9ae41e40fcab63
     resource: repo://libs/partners/anthropic/tests/conftest.py
   - id: openwiki-source-e7d6e1ee0b0824454f881bbc
@@ -32,10 +38,10 @@ sources:
     resource: repo://libs/standard-tests/langchain_tests/conftest.py
   - id: openwiki-source-025cad4ae99967890152b7e0
     resource: repo://libs/standard-tests/README.md
-generated: { by: "openwiki/0.5.0", at: "2026-11-13T08:16:35.902Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-18T08:17:15.497Z
+    at: 2026-12-02T08:22:09.653Z
 ---
 
 ## Overview
@@ -435,6 +441,80 @@ Packages with multiple model variants (e.g., OpenAI's GPT-4, GPT-3.5, etc.) ofte
 
 ---
 
+## Test Organization and Fixtures
+
+### Standard Test Structure
+
+Each partner package typically organizes tests as:
+
+```
+libs/partners/openai/
+  tests/
+    unit_tests/
+      test_standard.py        # Unit conformance tests
+      test_chat_models.py     # Custom unit tests
+    integration_tests/
+      test_standard.py        # Integration conformance tests
+      test_chat_models.py     # Custom integration tests
+      cassettes/              # VCR cassette files
+        test_invoke.yaml.gz
+        test_stream.yaml.gz
+      conftest.py             # VCR config, fixtures
+```
+
+### Integration Test Fixtures
+
+Each package's `conftest.py` configures VCR and pytest fixtures:
+
+**Key fixtures from `langchain_tests.conftest`:**
+- `vcr_config()` — Provides default VCR configuration (match rules, record mode, redaction)
+- `pytest_recording_configure()` — Registers custom serializers and persisters for cassette format
+
+**Package-specific fixtures:**
+- OpenAI's conftest registers `CustomSerializer` for yaml.gz format with redaction
+- Anthropic's conftest removes URI matching and redacts all headers for host-agnostic cassettes
+
+**Module-scoped fixtures** (e.g., langchain_v1):
+```python
+@pytest.fixture(scope="module")
+def vcr_cassette_dir(request: pytest.FixtureRequest) -> str:
+    module = Path(request.module.__file__)
+    return str(module.parent / "cassettes" / module.stem)
+```
+
+This organizes cassettes by test module name, e.g., `test_chat_models.py` → `cassettes/test_chat_models/`.
+
+### Middleware Integration Tests
+
+LangChain core organizes complex agent and middleware tests in dedicated directories:
+
+```
+libs/langchain_v1/tests/integration_tests/
+  agents/
+    middleware/
+      test_human_in_the_loop_integration.py
+      test_shell_tool_integration.py
+    # ... other agent tests
+  chat_models/
+    test_base.py
+```
+
+Middleware tests exercise real models (Anthropic, OpenAI) with parameterization:
+
+```python
+@pytest.mark.parametrize("provider", ["anthropic", "openai"])
+def test_shell_tool_basic_execution(tmp_path: Path, provider: str) -> None:
+    """Test shell command execution across different models."""
+    agent = create_agent(
+        model=_get_model(provider),
+        middleware=[ShellToolMiddleware(workspace_root=tmp_path)],
+    )
+    result = agent.invoke({"messages": [HumanMessage("Run 'echo hello'")]})
+    # assertions...
+```
+
+---
+
 ## Error Condition Testing
 
 ### Transient Failures and Rate Limits
@@ -652,65 +732,36 @@ The `_test_vcr.yml` reusable workflow runs in PR CI (called from `check_diffs.ym
 
 ---
 
-## Configuration Reference
+## Concurrency and Serialization in CI
 
-### VCR Configuration Locations
+### Integration Test Concurrency Control
 
-| File | Purpose |
-|------|---------|
-| `langchain_tests.conftest.base_vcr_config()` | Default config (authorization, x-api-key redaction) |
-| `libs/partners/<name>/tests/conftest.py:vcr_config()` | Package-specific overrides (extra headers, serializer, matchers) |
-| `libs/partners/<name>/tests/integration_tests/conftest.py` | Test-level fixtures (auth bypasses, env cleanup) |
+The `integration_tests.yml` workflow uses GitHub Actions concurrency to prevent race conditions when tests share live API credentials:
 
-### Standard Test Properties and Capabilities
-
-When implementing partner standard tests, declare capabilities via properties:
-
-```python
-class TestPartnerStandard(ChatModelIntegrationTests):
-    # Basic properties
-    @property
-    def chat_model_class(self) -> type[BaseChatModel]: ...
-    
-    @property
-    def chat_model_params(self) -> dict: ...
-    
-    # Vision and document capabilities
-    @property
-    def supports_image_inputs(self) -> bool: ...
-    
-    @property
-    def supports_image_urls(self) -> bool: ...
-    
-    @property
-    def supports_pdf_inputs(self) -> bool: ...
-    
-    @property
-    def supports_image_tool_message(self) -> bool: ...
-    
-    @property
-    def supports_pdf_tool_message(self) -> bool: ...
-    
-    # Structured output and tool calling
-    @property
-    def chat_model_has_tool_calling(self) -> bool: ...
-    
-    @property
-    def chat_model_has_structured_output(self) -> bool: ...
-    
-    # Testing configuration
-    @property
-    def enable_vcr_tests(self) -> bool: ...
-    
-    # Usage tracking (cost/token counters)
-    @property
-    def supported_usage_metadata_details(self) -> dict[str, list[str]]: ...
+```yaml
+concurrency:
+  group: integration-tests-${{ matrix.working-directory }}-${{ matrix.python-version }}
+  cancel-in-progress: false
 ```
 
----
+**Key behavior:**
+- Same package (e.g., `libs/partners/openai`) + same Python version (e.g., `3.11`) is serialized
+- Different Python versions (3.11 and 3.14) of the same package run in **parallel** (separate API credentials or quota per version)
+- Different packages run in parallel (each has its own API key)
 
-## Related Operations
+This ensures:
+- Rate limiting doesn't cause test flakiness from overlapping calls
+- Matrix jobs complete faster (no unnecessary serialization)
+- Scheduled run and manual run of same package don't collide
 
-- **CI Workflows**: `/openwiki/operations/ci-workflows.md` — Details on `check_diffs.yml`, `integration_tests.yml`, change detection
-- **Dev Commands**: `/openwiki/operations/dev-commands.md` — Local `make` targets (`make test_vcr`, `make integration_tests`)
-- **Unit Tests**: `/openwiki/testing/unit-tests.md` — Isolated component testing with fixtures and markers
+### Python Version Matrix
+
+By default, integration tests run on Python 3.11 and 3.14:
+
+```yaml
+matrix:
+  python-version: ["3.11", "3.14"]
+  working-directory: [libs/partners/openai, libs/partners/anthropic, ...]
+```
+
+Override with `--python-version-override "3.12"` to test a single version.
