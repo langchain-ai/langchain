@@ -148,6 +148,28 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "temperature": True,
         "tool_call_streaming": True,
     },
+    "amazon/ergo-1.0": {
+        "name": "Ergo 1.0",
+        "release_date": "2026-12-01",
+        "last_updated": "2026-12-01",
+        "open_weights": True,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "text_inputs": True,
+        "image_inputs": False,
+        "audio_inputs": False,
+        "video_inputs": False,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": False,
+        "temperature": True,
+        "tool_call_streaming": True,
+    },
     "amazon/nova-2-lite-v1": {
         "name": "Nova 2 Lite",
         "release_date": "2025-12-02",
@@ -304,6 +326,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 512,
+            },
+        },
     },
     "anthropic/claude-fable-5.1": {
         "name": "Claude Fable 5.1",
@@ -327,6 +359,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 512,
+            },
+        },
     },
     "anthropic/claude-fable-5.2": {
         "name": "Claude Fable 5.2",
@@ -350,6 +392,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 512,
+            },
+        },
     },
     "anthropic/claude-haiku-4.5": {
         "name": "Claude Haiku 4.5 (latest)",
@@ -373,6 +425,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 4096,
+            },
+        },
     },
     "anthropic/claude-haiku-5.5": {
         "name": "Claude Haiku 5.5",
@@ -396,6 +458,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 512,
+            },
+        },
     },
     "anthropic/claude-opus-4.1": {
         "name": "Claude Opus 4.1 (latest)",
@@ -419,6 +491,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "anthropic/claude-opus-4.5": {
         "name": "Claude Opus 4.5 (latest)",
@@ -442,6 +524,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 4096,
+            },
+        },
     },
     "anthropic/claude-opus-4.6": {
         "name": "Claude Opus 4.6",
@@ -465,6 +557,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 4096,
+            },
+        },
     },
     "anthropic/claude-opus-4.7": {
         "name": "Claude Opus 4.7",
@@ -488,6 +590,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 2048,
+            },
+        },
     },
     "anthropic/claude-opus-4.8": {
         "name": "Claude Opus 4.8",
@@ -511,6 +623,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "anthropic/claude-opus-5": {
         "name": "Claude Opus 5",
@@ -534,6 +656,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 512,
+            },
+        },
     },
     "anthropic/claude-opus-5.5": {
         "name": "Claude Opus 5.5",
@@ -557,6 +689,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 512,
+            },
+        },
     },
     "anthropic/claude-sonnet-4.5": {
         "name": "Claude Sonnet 4.5 (latest)",
@@ -580,6 +722,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "anthropic/claude-sonnet-4.6": {
         "name": "Claude Sonnet 4.6",
@@ -603,6 +755,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "anthropic/claude-sonnet-5": {
         "name": "Claude Sonnet 5",
@@ -626,6 +788,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 1024,
+            },
+        },
     },
     "anthropic/claude-sonnet-5.5": {
         "name": "Claude Sonnet 5.5",
@@ -649,6 +821,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 512,
+            },
+        },
     },
     "baidu/ernie-5.5-flash-preview:free": {
         "name": "ERNIE-5.5-Flash-Preview (free)",
@@ -761,9 +943,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
     },
     "bytedance/ui-tars-1.5-7b": {
-        "name": "UI-TARS 7B ",
-        "release_date": "2025-07-22",
-        "last_updated": "2025-07-22",
+        "name": "UI-TARS 1.5 7B",
+        "release_date": "2025-04-16",
+        "last_updated": "2025-04-16",
         "open_weights": True,
         "max_input_tokens": 128000,
         "max_output_tokens": 2048,
@@ -1003,12 +1185,12 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
     },
     "deepseek/deepseek-v3.1-terminus": {
-        "name": "DeepSeek V3.1 Terminus",
+        "name": "DeepSeek-V3.1-Terminus",
         "release_date": "2025-09-22",
         "last_updated": "2025-09-22",
         "open_weights": True,
         "max_input_tokens": 163840,
-        "max_output_tokens": 147456,
+        "max_output_tokens": 163840,
         "text_inputs": True,
         "image_inputs": False,
         "audio_inputs": False,
@@ -1047,12 +1229,12 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
     },
     "deepseek/deepseek-v3.2-exp": {
-        "name": "DeepSeek V3.2 Exp",
+        "name": "DeepSeek-V3.2-Exp",
         "release_date": "2025-09-29",
         "last_updated": "2025-09-29",
         "open_weights": True,
         "max_input_tokens": 163840,
-        "max_output_tokens": 147456,
+        "max_output_tokens": 163840,
         "text_inputs": True,
         "image_inputs": False,
         "audio_inputs": False,
@@ -1074,7 +1256,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-04-24",
         "open_weights": True,
         "max_input_tokens": 1048576,
-        "max_output_tokens": 393216,
+        "max_output_tokens": 384000,
         "text_inputs": True,
         "image_inputs": False,
         "audio_inputs": False,
@@ -1162,7 +1344,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-08-22",
         "open_weights": True,
         "max_input_tokens": 1048576,
-        "max_output_tokens": 393216,
+        "max_output_tokens": 384000,
         "text_inputs": True,
         "image_inputs": False,
         "audio_inputs": False,
@@ -1206,7 +1388,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-10-17",
         "open_weights": True,
         "max_input_tokens": 1048576,
-        "max_output_tokens": 393216,
+        "max_output_tokens": 384000,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -1224,8 +1406,8 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "elorian/glimpse": {
         "name": "Glimpse",
-        "release_date": "2026-10-17",
-        "last_updated": "2026-10-17",
+        "release_date": "2026-10-16",
+        "last_updated": "2026-10-16",
         "open_weights": False,
         "max_input_tokens": 262144,
         "max_output_tokens": 256000,
@@ -1255,30 +1437,6 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "image_inputs": True,
         "audio_inputs": False,
         "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": True,
-        "temperature": True,
-        "tool_call_streaming": True,
-    },
-    "google/gemini-2.5-flash": {
-        "name": "Gemini 2.5 Flash",
-        "status": "deprecated",
-        "release_date": "2025-06-17",
-        "last_updated": "2025-06-17",
-        "open_weights": False,
-        "max_input_tokens": 1048576,
-        "max_output_tokens": 65535,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": True,
-        "pdf_inputs": True,
-        "video_inputs": True,
         "text_outputs": True,
         "image_outputs": False,
         "audio_outputs": False,
@@ -1335,30 +1493,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
-    },
-    "google/gemini-2.5-pro": {
-        "name": "Gemini 2.5 Pro",
-        "status": "deprecated",
-        "release_date": "2025-06-17",
-        "last_updated": "2025-06-17",
-        "open_weights": False,
-        "max_input_tokens": 1048576,
-        "max_output_tokens": 65536,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": True,
-        "pdf_inputs": True,
-        "video_inputs": True,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": True,
-        "temperature": True,
-        "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-2.5-pro-preview": {
         "name": "Gemini 2.5 Pro Preview 06-05",
@@ -1382,6 +1525,18 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 4096,
+            },
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+                "min_tokens": 4096,
+            },
+        },
     },
     "google/gemini-3-flash-preview": {
         "name": "Gemini 3 Flash Preview",
@@ -1405,6 +1560,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-3-pro-image": {
         "name": "Nano Banana Pro",
@@ -1516,6 +1680,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-3.1-flash-lite-image": {
         "name": "Nano Banana 2 Lite",
@@ -1561,6 +1734,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-3.1-pro-preview": {
         "name": "Gemini 3.1 Pro Preview",
@@ -1584,6 +1766,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-3.1-pro-preview-customtools": {
         "name": "Gemini 3.1 Pro Preview Custom Tools",
@@ -1607,6 +1798,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-3.5-flash": {
         "name": "Gemini 3.5 Flash",
@@ -1630,6 +1830,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-3.5-flash-lite": {
         "name": "Gemini 3.5 Flash Lite",
@@ -1653,6 +1862,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-3.6-flash": {
         "name": "Gemini 3.6 Flash",
@@ -1676,6 +1894,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-3.7-flash": {
         "name": "Gemini 3.7 Flash",
@@ -1699,6 +1926,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-3.8-flash": {
         "name": "Gemini 3.8 Flash",
@@ -1722,6 +1958,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-4-argon": {
         "name": "Gemini 4 Argon",
@@ -1745,6 +1990,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-4-carbon": {
         "name": "Gemini 4 Carbon",
@@ -1768,6 +2022,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-4-hydrogen": {
         "name": "Gemini 4 Hydrogen",
@@ -1791,6 +2054,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-4-neon": {
         "name": "Gemini 4 Neon",
@@ -1814,6 +2086,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "google/gemini-nano-banana-2.1": {
         "name": "Nano Banana 2.1",
@@ -1931,7 +2212,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2025-03-12",
         "open_weights": True,
         "max_input_tokens": 131072,
-        "max_output_tokens": 16384,
+        "max_output_tokens": 131072,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -1953,7 +2234,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2025-03-12",
         "open_weights": True,
         "max_input_tokens": 131072,
-        "max_output_tokens": 131072,
+        "max_output_tokens": 16384,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -2189,28 +2470,6 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "temperature": True,
         "tool_call_streaming": True,
     },
-    "inclusionai/ling-3.0-tiny": {
-        "name": "Ling 3.0 Tiny",
-        "release_date": "2026-08-07",
-        "last_updated": "2026-08-07",
-        "open_weights": True,
-        "max_input_tokens": 262144,
-        "max_output_tokens": 250000,
-        "text_inputs": True,
-        "image_inputs": False,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": False,
-        "temperature": True,
-        "tool_call_streaming": True,
-    },
     "inclusionai/ling-3.1-flash": {
         "name": "Ling 3.1 Flash",
         "release_date": "2026-09-29",
@@ -2233,13 +2492,13 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "temperature": True,
         "tool_call_streaming": True,
     },
-    "inclusionai/ling-3.2-flash": {
-        "name": "Ling 3.2 Flash",
-        "release_date": "2026-11-05",
-        "last_updated": "2026-11-05",
-        "open_weights": False,
-        "max_input_tokens": 1048576,
-        "max_output_tokens": 262144,
+    "inclusionai/ling-3.2-air": {
+        "name": "Ling 3.2 Air",
+        "release_date": "2026-11-25",
+        "last_updated": "2026-11-25",
+        "open_weights": True,
+        "max_input_tokens": 262144,
+        "max_output_tokens": 32768,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -2250,7 +2509,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "video_outputs": False,
         "reasoning_output": True,
         "tool_calling": True,
-        "structured_output": True,
+        "structured_output": False,
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
@@ -2614,7 +2873,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-08-10",
         "open_weights": True,
         "max_input_tokens": 131072,
-        "max_output_tokens": 16384,
+        "max_output_tokens": 131072,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -2793,6 +3052,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "microsoft/phi-4": {
         "name": "Phi 4",
+        "status": "deprecated",
         "release_date": "2025-01-10",
         "last_updated": "2025-01-10",
         "open_weights": True,
@@ -3106,6 +3366,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "mistralai/mistral-medium-3-5": {
         "name": "Mistral Medium 3.5",
+        "status": "deprecated",
         "release_date": "2026-04-28",
         "last_updated": "2026-04-28",
         "open_weights": True,
@@ -3328,52 +3589,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "temperature": True,
         "tool_call_streaming": True,
     },
-    "moondream/moondream3-preview": {
-        "name": "Moondream 3 Preview",
-        "release_date": "2026-10-15",
-        "last_updated": "2026-10-15",
-        "open_weights": True,
-        "max_input_tokens": 32000,
-        "max_output_tokens": 4096,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": False,
-        "structured_output": False,
-        "attachment": True,
-        "temperature": True,
-        "tool_call_streaming": True,
-    },
-    "moondream/moondream3.1-9b-a2b": {
-        "name": "Moondream 3.1",
-        "release_date": "2026-10-15",
-        "last_updated": "2026-10-15",
-        "open_weights": True,
-        "max_input_tokens": 32000,
-        "max_output_tokens": 4096,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": False,
-        "structured_output": False,
-        "attachment": True,
-        "temperature": True,
-        "tool_call_streaming": True,
-    },
     "moonshotai/kimi-k2-0905": {
         "name": "Kimi K2 Instruct 0905",
+        "status": "deprecated",
         "release_date": "2025-09-05",
         "last_updated": "2025-09-05",
         "open_weights": True,
@@ -3570,72 +3788,6 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "temperature": True,
         "tool_call_streaming": True,
     },
-    "nex-agi/nex-n2.5-mini": {
-        "name": "Nex-N2.5-Mini",
-        "release_date": "2026-09-08",
-        "last_updated": "2026-09-08",
-        "open_weights": True,
-        "max_input_tokens": 262144,
-        "max_output_tokens": 235929,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": False,
-        "structured_output": True,
-        "attachment": True,
-        "temperature": True,
-        "tool_call_streaming": True,
-    },
-    "nex-agi/nex-n2.5-pro": {
-        "name": "Nex-N2.5-Pro",
-        "release_date": "2026-09-08",
-        "last_updated": "2026-09-08",
-        "open_weights": True,
-        "max_input_tokens": 262144,
-        "max_output_tokens": 235929,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": True,
-        "temperature": True,
-        "tool_call_streaming": True,
-    },
-    "nex-agi/nex-n2.6": {
-        "name": "Nex-N2.6",
-        "release_date": "2026-11-10",
-        "last_updated": "2026-11-10",
-        "open_weights": True,
-        "max_input_tokens": 262144,
-        "max_output_tokens": 235929,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": True,
-        "temperature": True,
-        "tool_call_streaming": True,
-    },
     "nousresearch/hermes-4-405b": {
         "name": "Hermes 4 405B",
         "release_date": "2025-08-26",
@@ -3818,7 +3970,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-10-15",
         "open_weights": True,
         "max_input_tokens": 1048576,
-        "max_output_tokens": 131072,
+        "max_output_tokens": 8192,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -3944,6 +4096,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-4.1-mini": {
         "name": "GPT-4.1 mini",
@@ -3967,6 +4124,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-4.1-nano": {
         "name": "GPT-4.1 nano",
@@ -3990,6 +4152,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-4o": {
         "name": "GPT-4o",
@@ -4013,6 +4180,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-4o-2024-05-13": {
         "name": "GPT-4o (2024-05-13)",
@@ -4059,6 +4231,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-4o-2024-11-20": {
         "name": "GPT-4o (2024-11-20)",
@@ -4082,6 +4259,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-4o-mini": {
         "name": "GPT-4o mini",
@@ -4105,6 +4287,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-4o-mini-2024-07-18": {
         "name": "GPT-4o-mini (2024-07-18)",
@@ -4128,9 +4315,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5": {
         "name": "GPT-5",
+        "status": "deprecated",
         "release_date": "2025-08-07",
         "last_updated": "2025-08-07",
         "open_weights": False,
@@ -4151,9 +4344,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5-image": {
         "name": "GPT-5 Image",
+        "status": "deprecated",
         "release_date": "2025-10-14",
         "last_updated": "2025-10-14",
         "open_weights": False,
@@ -4174,32 +4373,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
-    },
-    "openai/gpt-5-image-mini": {
-        "name": "GPT-5 Image Mini",
-        "release_date": "2025-10-16",
-        "last_updated": "2025-10-16",
-        "open_weights": False,
-        "max_input_tokens": 400000,
-        "max_output_tokens": 128000,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": False,
-        "pdf_inputs": True,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": True,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": False,
-        "structured_output": True,
-        "attachment": True,
-        "temperature": True,
-        "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5-mini": {
         "name": "GPT-5 Mini",
+        "status": "deprecated",
         "release_date": "2025-08-07",
         "last_updated": "2025-08-07",
         "open_weights": False,
@@ -4220,9 +4402,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5-nano": {
         "name": "GPT-5 Nano",
+        "status": "deprecated",
         "release_date": "2025-08-07",
         "last_updated": "2025-08-07",
         "open_weights": False,
@@ -4243,9 +4431,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5-pro": {
         "name": "GPT-5 Pro",
+        "status": "deprecated",
         "release_date": "2025-10-06",
         "last_updated": "2025-10-06",
         "open_weights": False,
@@ -4289,6 +4483,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.1-codex": {
         "name": "GPT-5.1 Codex",
@@ -4311,6 +4510,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.1-codex-max": {
         "name": "GPT-5.1 Codex Max",
@@ -4333,6 +4537,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.1-codex-mini": {
         "name": "GPT-5.1 Codex mini",
@@ -4355,6 +4564,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.2": {
         "name": "GPT-5.2",
@@ -4378,6 +4592,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.2-codex": {
         "name": "GPT-5.2 Codex",
@@ -4400,6 +4619,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.2-pro": {
         "name": "GPT-5.2 Pro",
@@ -4446,6 +4670,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.4": {
         "name": "GPT-5.4",
@@ -4469,6 +4698,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.4-image-2": {
         "name": "GPT-5.4 Image 2",
@@ -4492,6 +4726,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.4-mini": {
         "name": "GPT-5.4 mini",
@@ -4515,6 +4754,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.4-nano": {
         "name": "GPT-5.4 nano",
@@ -4538,6 +4782,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.4-pro": {
         "name": "GPT-5.4 Pro",
@@ -4584,6 +4833,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.5-pro": {
         "name": "GPT-5.5 Pro",
@@ -4630,6 +4884,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.6-luna-pro": {
         "name": "GPT-5.6 Luna Pro",
@@ -4653,6 +4918,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.6-sol": {
         "name": "GPT-5.6 Sol",
@@ -4676,6 +4952,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.6-sol-pro": {
         "name": "GPT-5.6 Sol Pro",
@@ -4699,6 +4986,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.6-terra": {
         "name": "GPT-5.6 Terra",
@@ -4722,6 +5020,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-5.6-terra-pro": {
         "name": "GPT-5.6 Terra Pro",
@@ -4745,6 +5054,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6-astra": {
         "name": "GPT-6 Astra",
@@ -4768,6 +5088,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6-astra-pro": {
         "name": "GPT-6 Astra Pro",
@@ -4791,6 +5122,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6-luna": {
         "name": "GPT-6 Luna",
@@ -4814,6 +5156,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6-luna-pro": {
         "name": "GPT-6 Luna Pro",
@@ -4837,6 +5190,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6-sol": {
         "name": "GPT-6 Sol",
@@ -4860,6 +5224,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6-sol-pro": {
         "name": "GPT-6 Sol Pro",
@@ -4883,6 +5258,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6.1-sol": {
         "name": "GPT-6.1 Sol",
@@ -4906,6 +5292,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6.1-sol-pro": {
         "name": "GPT-6.1 Sol Pro",
@@ -4929,6 +5326,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6.1-terra": {
         "name": "GPT-6.1 Terra",
@@ -4952,6 +5360,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6.1-terra-pro": {
         "name": "GPT-6.1 Terra Pro",
@@ -4998,6 +5417,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6.2-astra-pro": {
         "name": "GPT-6.2 Astra Pro",
@@ -5021,6 +5451,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6.2-sol": {
         "name": "GPT-6.2 Sol",
@@ -5044,6 +5485,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-6.2-sol-pro": {
         "name": "GPT-6.2 Sol Pro",
@@ -5067,6 +5519,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-audio": {
         "name": "GPT-Audio",
@@ -5134,6 +5597,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/gpt-oss-120b": {
         "name": "GPT OSS 120B",
@@ -5203,6 +5671,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "openai/o3": {
         "name": "o3",
+        "status": "deprecated",
         "release_date": "2025-04-16",
         "last_updated": "2025-04-16",
         "open_weights": False,
@@ -5223,9 +5692,15 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "openai/o3-pro": {
         "name": "o3-pro",
+        "status": "deprecated",
         "release_date": "2025-06-10",
         "last_updated": "2025-06-10",
         "open_weights": False,
@@ -5268,28 +5743,6 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "structured_output": True,
         "attachment": True,
         "temperature": True,
-        "tool_call_streaming": True,
-    },
-    "openrouter/bodybuilder": {
-        "name": "Body Builder (beta)",
-        "release_date": "2025-12-05",
-        "last_updated": "2025-12-05",
-        "open_weights": False,
-        "max_input_tokens": 128000,
-        "max_output_tokens": 128000,
-        "text_inputs": True,
-        "image_inputs": False,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": False,
-        "tool_calling": False,
-        "structured_output": False,
-        "attachment": False,
-        "temperature": False,
         "tool_call_streaming": True,
     },
     "openrouter/free": {
@@ -5360,28 +5813,6 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "particle-ai/particle-1": {
         "name": "Particle-1",
-        "release_date": "2026-10-28",
-        "last_updated": "2026-10-28",
-        "open_weights": False,
-        "max_input_tokens": 1048576,
-        "max_output_tokens": 943718,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": True,
-        "temperature": True,
-        "tool_call_streaming": True,
-    },
-    "particle-ai/particle-1:free": {
-        "name": "Particle-1 (free)",
         "release_date": "2026-10-28",
         "last_updated": "2026-10-28",
         "open_weights": False,
@@ -6333,7 +6764,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-08-14",
         "open_weights": True,
         "max_input_tokens": 1024000,
-        "max_output_tokens": 32768,
+        "max_output_tokens": 131072,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -6728,33 +7159,12 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "sao10k/l3-lunaris-8b": {
         "name": "Llama 3 8B Lunaris",
+        "status": "deprecated",
         "release_date": "2024-08-13",
         "last_updated": "2024-08-13",
         "open_weights": True,
         "max_input_tokens": 8192,
         "max_output_tokens": 7372,
-        "text_inputs": True,
-        "image_inputs": False,
-        "audio_inputs": False,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": False,
-        "tool_calling": False,
-        "structured_output": True,
-        "attachment": False,
-        "temperature": True,
-        "tool_call_streaming": True,
-    },
-    "sao10k/l3.1-euryale-70b": {
-        "name": "Llama 3.1 Euryale 70B v2.2",
-        "release_date": "2024-08-28",
-        "last_updated": "2024-08-28",
-        "open_weights": True,
-        "max_input_tokens": 131072,
-        "max_output_tokens": 16384,
         "text_inputs": True,
         "image_inputs": False,
         "audio_inputs": False,
@@ -6816,6 +7226,28 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "temperature": False,
         "tool_call_streaming": True,
     },
+    "scaledown/toolcall:free": {
+        "name": "Toolcall (free)",
+        "release_date": "2026-12-01",
+        "last_updated": "2026-12-01",
+        "open_weights": False,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 900000,
+        "text_inputs": True,
+        "image_inputs": False,
+        "audio_inputs": False,
+        "video_inputs": False,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": False,
+        "tool_calling": True,
+        "structured_output": False,
+        "attachment": False,
+        "temperature": False,
+        "tool_call_streaming": True,
+    },
     "stepfun/step-3.7-flash": {
         "name": "Step 3.7 Flash",
         "release_date": "2026-05-29",
@@ -6838,13 +7270,35 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "temperature": True,
         "tool_call_streaming": True,
     },
+    "stepfun/step-5": {
+        "name": "Step 5",
+        "release_date": "2026-12-01",
+        "last_updated": "2026-12-01",
+        "open_weights": False,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 64000,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": False,
+        "video_inputs": True,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": True,
+        "tool_call_streaming": True,
+    },
     "stepfun/step-5-preview": {
         "name": "Step 5 Preview",
         "release_date": "2026-09-16",
         "last_updated": "2026-09-20",
         "open_weights": True,
-        "max_input_tokens": 1000000,
-        "max_output_tokens": 64000,
+        "max_input_tokens": 262144,
+        "max_output_tokens": 32768,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -7130,7 +7584,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-11-12",
         "open_weights": True,
         "max_input_tokens": 1048576,
-        "max_output_tokens": 131072,
+        "max_output_tokens": 262144,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -7170,8 +7624,8 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "tngtech/deepseek-r1t2-chimera": {
         "name": "DeepSeek R1T2 Chimera",
-        "release_date": "2025-07-08",
-        "last_updated": "2025-07-08",
+        "release_date": "2025-07-02",
+        "last_updated": "2025-07-02",
         "open_weights": True,
         "max_input_tokens": 131072,
         "max_output_tokens": 32768,
@@ -7236,6 +7690,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "upstage/solar-mini4": {
         "name": "Solar Mini 4",
+        "status": "deprecated",
         "release_date": "2026-09-22",
         "last_updated": "2026-09-22",
         "open_weights": False,
@@ -7344,6 +7799,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "x-ai/grok-4.20-multi-agent": {
         "name": "Grok 4.20 Multi-Agent",
@@ -7367,6 +7825,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "x-ai/grok-4.3": {
         "name": "Grok 4.3",
@@ -7390,6 +7851,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "x-ai/grok-4.5": {
         "name": "Grok 4.5",
@@ -7413,6 +7877,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "x-ai/grok-4.6": {
         "name": "Grok 4.6",
@@ -7436,6 +7903,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "x-ai/grok-4.7": {
         "name": "Grok 4.7",
@@ -7459,6 +7929,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "xiaomi/mimo-v2.6-flash": {
         "name": "MiMo-V2.6-Flash",
@@ -7595,6 +8068,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "z-ai/glm-4.5v": {
         "name": "GLM-4.5V",
+        "status": "deprecated",
         "release_date": "2025-08-11",
         "last_updated": "2025-08-11",
         "open_weights": True,
@@ -7664,7 +8138,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "release_date": "2025-12-22",
         "last_updated": "2025-12-22",
         "open_weights": True,
-        "max_input_tokens": 204800,
+        "max_input_tokens": 202752,
         "max_output_tokens": 131072,
         "text_inputs": True,
         "image_inputs": False,
@@ -7836,10 +8310,10 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
     },
     "z-ai/glm-5.3-flashx": {
-        "name": "GLM 5.3 FlashX",
+        "name": "GLM-5.3-FlashX",
         "release_date": "2026-09-18",
         "last_updated": "2026-09-18",
-        "open_weights": False,
+        "open_weights": True,
         "max_input_tokens": 1048576,
         "max_output_tokens": 131072,
         "text_inputs": True,
@@ -7901,6 +8375,28 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "temperature": True,
         "tool_call_streaming": True,
     },
+    "z-ai/glm-5.4": {
+        "name": "GLM-5.4",
+        "release_date": "2026-11-23",
+        "last_updated": "2026-11-23",
+        "open_weights": False,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": False,
+        "video_inputs": True,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": True,
+        "tool_call_streaming": True,
+    },
     "z-ai/glm-5v-turbo": {
         "name": "GLM-5V-Turbo",
         "release_date": "2026-04-01",
@@ -7945,6 +8441,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 512,
+            },
+        },
     },
     "~anthropic/claude-haiku-latest": {
         "name": "Claude Haiku Latest",
@@ -7968,6 +8474,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 512,
+            },
+        },
     },
     "~anthropic/claude-opus-latest": {
         "name": "Claude Opus Latest",
@@ -7991,6 +8507,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 512,
+            },
+        },
     },
     "~anthropic/claude-sonnet-latest": {
         "name": "Claude Sonnet Latest",
@@ -8014,6 +8540,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "min_tokens": 512,
+            },
+        },
     },
     "~deepseek/deepseek-flash-latest": {
         "name": "DeepSeek Flash Latest",
@@ -8021,7 +8557,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-09-14",
         "open_weights": False,
         "max_input_tokens": 1048576,
-        "max_output_tokens": 943718,
+        "max_output_tokens": 384000,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
@@ -8065,7 +8601,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-08-01",
         "open_weights": False,
         "max_input_tokens": 1048576,
-        "max_output_tokens": 943718,
+        "max_output_tokens": 131072,
         "text_inputs": True,
         "image_inputs": False,
         "audio_inputs": False,
@@ -8081,6 +8617,29 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "temperature": True,
         "tool_call_streaming": True,
     },
+    "~google/gemini-carbon-latest": {
+        "name": "Gemini Carbon Latest",
+        "release_date": "2026-11-30",
+        "last_updated": "2026-11-30",
+        "open_weights": False,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 943718,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": True,
+        "pdf_inputs": True,
+        "video_inputs": True,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": True,
+        "tool_call_streaming": True,
+    },
     "~google/gemini-flash-latest": {
         "name": "Gemini Flash Latest",
         "release_date": "2026-04-27",
@@ -8088,6 +8647,61 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "open_weights": False,
         "max_input_tokens": 1048576,
         "max_output_tokens": 943718,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": True,
+        "pdf_inputs": True,
+        "video_inputs": True,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": True,
+        "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
+    },
+    "~google/gemini-hydrogen-latest": {
+        "name": "Gemini Hydrogen Latest",
+        "release_date": "2026-11-30",
+        "last_updated": "2026-11-30",
+        "open_weights": False,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 943718,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": True,
+        "pdf_inputs": True,
+        "video_inputs": True,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": True,
+        "tool_call_streaming": True,
+    },
+    "~google/gemini-neon-latest": {
+        "name": "Gemini Neon Latest",
+        "release_date": "2026-11-30",
+        "last_updated": "2026-11-30",
+        "open_weights": False,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 65536,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": True,
@@ -8126,11 +8740,42 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+            "explicit": {
+                "ttl": [
+                    "5m",
+                ],
+                "max_breakpoints": 1,
+            },
+        },
     },
     "~moonshotai/kimi-latest": {
         "name": "Kimi Latest",
         "release_date": "2026-04-27",
         "last_updated": "2026-04-27",
+        "open_weights": False,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 943718,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": False,
+        "video_inputs": True,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": True,
+        "tool_call_streaming": True,
+    },
+    "~moonshotai/kimi-pro-latest": {
+        "name": "Kimi Pro Latest",
+        "release_date": "2026-11-30",
+        "last_updated": "2026-11-30",
         "open_weights": False,
         "max_input_tokens": 1048576,
         "max_output_tokens": 943718,
@@ -8171,6 +8816,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "~openai/gpt-luna-latest": {
         "name": "GPT Luna Latest",
@@ -8194,6 +8850,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "~openai/gpt-mini-latest": {
         "name": "GPT Mini Latest",
@@ -8217,6 +8884,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+        },
     },
     "~openai/gpt-sol-latest": {
         "name": "GPT Sol Latest",
@@ -8240,6 +8912,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "~openai/gpt-terra-latest": {
         "name": "GPT Terra Latest",
@@ -8263,6 +8946,17 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": False,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": {
+                "min_tokens": 1024,
+            },
+            "explicit": {
+                "ttl": [
+                    "30m",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "~x-ai/grok-latest": {
         "name": "Grok Latest",
@@ -8286,6 +8980,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "~z-ai/glm-flash-latest": {
         "name": "GLM Flash Latest",
@@ -8317,9 +9014,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "max_input_tokens": 1048576,
         "max_output_tokens": 131072,
         "text_inputs": True,
-        "image_inputs": False,
+        "image_inputs": True,
         "audio_inputs": False,
-        "video_inputs": False,
+        "video_inputs": True,
         "text_outputs": True,
         "image_outputs": False,
         "audio_outputs": False,
@@ -8327,7 +9024,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_output": True,
         "tool_calling": True,
         "structured_output": True,
-        "attachment": False,
+        "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
     },

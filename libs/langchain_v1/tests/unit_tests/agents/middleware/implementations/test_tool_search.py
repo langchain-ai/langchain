@@ -973,10 +973,8 @@ def test_only_dispatched_ids_are_replayed_even_when_the_tool_leaves_the_catalog(
     assert fork_seen.results[-1] == ["call_tool", "refund_order"]
 
 
-@pytest.mark.parametrize("async_run", [False, True])
-async def test_search_and_dispatch_callbacks_receive_graph_runtime(*, async_run: bool) -> None:
-    lookup: SearchableToolsFn[User] = async_user_tools if async_run else user_tools
-    agent = _per_user_agent(
+def _runtime_callback_agent(lookup: SearchableToolsFn[User]) -> Any:
+    return _per_user_agent(
         [
             [_call("tool_search", "s1", query="time off")],
             [_dispatch("missing", "c1")],
@@ -985,16 +983,26 @@ async def test_search_and_dispatch_callbacks_receive_graph_runtime(*, async_run:
             retriever=BM25ToolRetriever(), loading="dispatch", searchable_tools=lookup
         ),
     )
-    inputs = {"messages": [HumanMessage("two days off")]}
-    context = User(tools=[book_time_off])
-    result = (
-        await agent.ainvoke(inputs, context=context)
-        if async_run
-        else agent.invoke(inputs, context=context)
-    )
+
+
+def _assert_runtime_callback_result(result: dict[str, Any]) -> None:
     replies = _replies(result)
     assert replies["tool_search"].artifact == ["book_time_off"]
     assert "No tool named 'missing'" in replies["call_tool"].content
+
+
+def test_search_and_dispatch_callbacks_receive_graph_runtime() -> None:
+    result = _runtime_callback_agent(user_tools).invoke(
+        {"messages": [HumanMessage("two days off")]}, context=User(tools=[book_time_off])
+    )
+    _assert_runtime_callback_result(result)
+
+
+async def test_async_search_and_dispatch_callbacks_receive_graph_runtime() -> None:
+    result = await _runtime_callback_agent(async_user_tools).ainvoke(
+        {"messages": [HumanMessage("two days off")]}, context=User(tools=[book_time_off])
+    )
+    _assert_runtime_callback_result(result)
 
 
 async def test_async_search_prefers_aretrieve_and_keeps_tool_names_in_artifact() -> None:
