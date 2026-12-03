@@ -96,7 +96,12 @@ from langchain_core.utils.function_calling import (
     convert_to_openai_tool,
 )
 from langchain_core.utils.pydantic import is_basemodel_subclass
-from langchain_core.utils.utils import LC_AUTO_PREFIX, LC_ID_PREFIX, from_env
+from langchain_core.utils.utils import (
+    LC_AUTO_PREFIX,
+    LC_ID_PREFIX,
+    _is_auto_id,
+    from_env,
+)
 
 if TYPE_CHECKING:
     import uuid
@@ -126,10 +131,7 @@ def _needs_reply_id(message_id: str | None) -> bool:
     Auto-generated ids (`lc_` but not `lc_run-`) count as missing so a reply
     gets the provider id or `lc_run--<run id>`, its link to the trace.
     """
-    return message_id is None or (
-        message_id.startswith(LC_AUTO_PREFIX)
-        and not message_id.startswith(LC_ID_PREFIX)
-    )
+    return message_id is None or _is_auto_id(message_id)
 
 
 def _generate_response_from_error(error: BaseException) -> list[ChatGeneration]:

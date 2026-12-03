@@ -977,7 +977,7 @@ def test_convert_to_openai_messages_string() -> None:
 
 
 def test_convert_to_openai_messages_single_message() -> None:
-    message: BaseMessage = HumanMessage(content="Hello")
+    message: BaseMessage = HumanMessage(content="Hello", id=None)
     result = convert_to_openai_messages(message)
     assert result == {"role": "user", "content": "Hello"}
 
