@@ -855,11 +855,13 @@ def test_search_never_returns_another_users_tool() -> None:
     assert "No tool named 'book_time_off'" in replies["call_tool"].content
 
 
-def test_a_searchable_tool_instance_need_not_be_registered() -> None:
+def test_an_unregistered_tool_is_searchable_through_a_callable() -> None:
     plain = StructuredTool.from_function(
         lambda: "ok", name="list_payslips", description="List payslips."
     )
-    search = ToolSearchMiddleware(retriever=BM25ToolRetriever(), searchable_tools=[plain])
+    search = ToolSearchMiddleware(
+        retriever=BM25ToolRetriever(), searchable_tools=lambda _state, _runtime: [plain]
+    )
     agent = create_agent(
         FakeToolCallingModel(tool_calls=[[_call("tool_search", "s1", query="payslips")], []]),
         tools=[get_weather],
@@ -869,6 +871,30 @@ def test_a_searchable_tool_instance_need_not_be_registered() -> None:
     result = agent.invoke({"messages": [HumanMessage("payslips")]}, context=User())
 
     assert "list_payslips" in _replies(result)["tool_search"].content
+
+
+@pytest.mark.parametrize("entry", ["refund_order", refund_order], ids=["name", "object"])
+def test_a_static_tool_removed_from_the_request_is_not_bound(entry: str | BaseTool) -> None:
+    class DropRefunds(AgentMiddleware):
+        def wrap_model_call(
+            self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
+        ) -> ModelResponse:
+            tools = [t for t in request.tools if getattr(t, "name", None) != "refund_order"]
+            return handler(request.override(tools=tools))
+
+    seen = ToolsSeen()
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[[_call("tool_search", "s1", query="refund order")], []]),
+        tools=[get_weather, refund_order],
+        middleware=_stack(
+            DropRefunds(),
+            ToolSearchMiddleware(retriever=BM25ToolRetriever(), searchable_tools=[entry]),
+            seen,
+        ),
+    )
+    agent.invoke({"messages": [HumanMessage("refund 42")]})
+
+    assert seen.calls == [["tool_search", "get_weather"]] * 2
 
 
 def test_bm25_keeps_one_index_per_tool_set(monkeypatch: pytest.MonkeyPatch) -> None:
