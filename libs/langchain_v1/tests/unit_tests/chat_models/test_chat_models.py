@@ -449,6 +449,7 @@ def test_configurable_with_default() -> None:
             "context_management": None,
             "container": None,
             "anthropic_api_key": SecretStr("bar"),
+            "anthropic_auth_token": None,
             "betas": None,
             "default_headers": None,
             "model_kwargs": {},
