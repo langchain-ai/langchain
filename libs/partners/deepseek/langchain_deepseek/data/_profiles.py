@@ -37,6 +37,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-v4-flash": {
         "name": "DeepSeek V4 Flash",
@@ -60,6 +63,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-v4-flash-vision-exp": {
         "name": "DeepSeek V4 Flash Vision Exp",
@@ -83,6 +89,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "deepseek-v4-pro": {
         "name": "DeepSeek V4 Pro",
@@ -105,5 +114,8 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": False,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
 }
