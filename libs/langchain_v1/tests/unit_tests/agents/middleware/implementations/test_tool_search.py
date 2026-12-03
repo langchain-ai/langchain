@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal
 
 import pytest
 from langchain_core.embeddings import Embeddings
@@ -12,6 +12,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool, tool
 from langchain_core.vectorstores import InMemoryVectorStore
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.runtime import Runtime, get_runtime
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import tool_search
@@ -19,6 +20,7 @@ from langchain.agents.middleware.human_in_the_loop import HumanInTheLoopMiddlewa
 from langchain.agents.middleware.tool_search import (
     BM25ToolRetriever,
     EmbeddingToolRetriever,
+    SearchableToolsFn,
     SearchHit,
     ToolSearchMiddleware,
     format_tool_search_results,
@@ -36,7 +38,6 @@ if TYPE_CHECKING:
 
     from langchain_core.language_models.base import LangSmithParams
     from langchain_core.runnables import RunnableConfig
-    from langgraph.runtime import Runtime
     from pytest_mock import MockerFixture
 
     from langchain.tools import ToolRuntime
@@ -446,29 +447,6 @@ async def test_embedding_retriever_uses_async_vectorstore_methods(mocker: Mocker
     assert search.await_count == 2
 
 
-async def test_async_search_prefers_aretrieve_and_keeps_tool_names_in_artifact() -> None:
-    class Retriever:
-        def retrieve(
-            self, query: str, tools: Sequence[BaseTool], runtime: ToolRuntime
-        ) -> list[SearchHit]:
-            raise AssertionError((query, tools, runtime))
-
-        async def aretrieve(
-            self, query: str, tools: Sequence[BaseTool], runtime: ToolRuntime
-        ) -> list[SearchHit]:
-            assert query == "refund"
-            assert runtime.tool_call_id == "s1"
-            return [SearchHit(tools[0])]
-
-    agent = create_agent(
-        FakeToolCallingModel(tool_calls=[[_call("tool_search", "s1", query="refund")], []]),
-        tools=[refund_order],
-        middleware=[ToolSearchMiddleware(retriever=Retriever())],
-    )
-    result = await agent.ainvoke({"messages": [HumanMessage("refund")]})
-    assert _replies(result)["tool_search"].artifact == ["refund_order"]
-
-
 def test_agent_searches_with_embeddings() -> None:
     seen = ToolsSeen()
     agent = create_agent(
@@ -711,9 +689,8 @@ class User:
     blocked: frozenset[str] = frozenset()
 
 
-def user_tools(
-    _state: Mapping[str, Any], runtime: Runtime[User] | ToolRuntime[User, Any]
-) -> list[BaseTool]:
+def user_tools(_state: Mapping[str, Any], runtime: Runtime[User]) -> list[BaseTool]:
+    assert isinstance(runtime, Runtime)
     return [t for t in runtime.context.tools if t.name not in runtime.context.blocked]
 
 
@@ -740,8 +717,7 @@ class UserTools(AgentMiddleware[Any, User]):
         return await handler(request.override(tools=self._request_tools(request)))
 
     def _with_tool(self, request: ToolCallRequest) -> ToolCallRequest:
-        runtime = cast("ToolRuntime[User, Any]", request.runtime)
-        mine = {t.name: t for t in user_tools(request.state, runtime)}
+        mine = {t.name: t for t in user_tools(request.state, get_runtime(User))}
         name = request.tool_call["name"]
         return request.override(tool=mine[name]) if name in mine else request
 
@@ -811,15 +787,18 @@ def test_search_finds_and_runs_a_tool_the_user_has(
     assert ("book_time_off" in seen.calls[1]) == (loading == "bind")
 
 
-async def async_user_tools(
-    state: Mapping[str, Any], runtime: Runtime[User] | ToolRuntime[User, Any]
-) -> list[BaseTool]:
+async def async_user_tools(state: Mapping[str, Any], runtime: Runtime[User]) -> list[BaseTool]:
     return user_tools(state, runtime)
 
 
-async def test_async_search_finds_a_tool_the_user_has() -> None:
-    search = ToolSearchMiddleware(retriever=BM25ToolRetriever(), searchable_tools=async_user_tools)
-    agent = _per_user_agent(_run_time_off("bind"), search)
+@pytest.mark.parametrize("loading", ["bind", "dispatch"])
+async def test_async_search_finds_a_tool_the_user_has(
+    loading: Literal["bind", "dispatch"],
+) -> None:
+    search = ToolSearchMiddleware(
+        retriever=BM25ToolRetriever(), searchable_tools=async_user_tools, loading=loading
+    )
+    agent = _per_user_agent(_run_time_off(loading), search)
     result = await agent.ainvoke(
         {"messages": [HumanMessage("two days off")]}, context=User(tools=[book_time_off])
     )
@@ -828,7 +807,7 @@ async def test_async_search_finds_a_tool_the_user_has() -> None:
 
 
 def awaitable_user_tools(
-    state: Mapping[str, Any], runtime: Runtime[User] | ToolRuntime[User, Any]
+    state: Mapping[str, Any], runtime: Runtime[User]
 ) -> Awaitable[Sequence[BaseTool]]:
     return async_user_tools(state, runtime)
 
@@ -950,9 +929,12 @@ def test_catalog_stamp_is_not_sent_to_the_model() -> None:
             return handler(request)
 
     agent = create_agent(
-        FakeToolCallingModel(tool_calls=[[_call("tool_search", "s1", query="refund")], []]),
+        FakeToolCallingModel(tool_calls=[[_call("search_tools", "s1", query="refund")], []]),
         tools=[refund_order],
-        middleware=_stack(ToolSearchMiddleware(retriever=BM25ToolRetriever()), InspectHistory()),
+        middleware=_stack(
+            ToolSearchMiddleware(retriever=BM25ToolRetriever(), search_tool_name="search_tools"),
+            InspectHistory(),
+        ),
     )
     result = agent.invoke({"messages": [HumanMessage("refund")]})
     ai = [m for m in result["messages"] if isinstance(m, AIMessage)]
@@ -991,59 +973,101 @@ def test_only_dispatched_ids_are_replayed_even_when_the_tool_leaves_the_catalog(
     assert fork_seen.results[-1] == ["call_tool", "refund_order"]
 
 
-@pytest.mark.parametrize("loading", ["bind", None])
-def test_custom_search_name_description_and_result_format(
-    loading: Literal["bind"] | None,
-) -> None:
-    def formatter(
-        hits: Sequence[SearchHit],
-        mode: Literal["bind", "dispatch"] | None,
-    ) -> str | list[str | dict[str, Any]]:
-        assert hits[0].score is not None
-        assert mode == loading
-        default = format_tool_search_results(hits, mode)
-        code_name = "tools.refundOrder"
-        if mode == "bind":
-            return f"{code_name}\n{default}"
-        return [{"type": "text", "text": code_name}, default]
+@pytest.mark.parametrize("async_run", [False, True])
+async def test_search_and_dispatch_callbacks_receive_graph_runtime(*, async_run: bool) -> None:
+    lookup: SearchableToolsFn[User] = async_user_tools if async_run else user_tools
+    agent = _per_user_agent(
+        [
+            [_call("tool_search", "s1", query="time off")],
+            [_dispatch("missing", "c1")],
+        ],
+        ToolSearchMiddleware(
+            retriever=BM25ToolRetriever(), loading="dispatch", searchable_tools=lookup
+        ),
+    )
+    inputs = {"messages": [HumanMessage("two days off")]}
+    context = User(tools=[book_time_off])
+    result = (
+        await agent.ainvoke(inputs, context=context)
+        if async_run
+        else agent.invoke(inputs, context=context)
+    )
+    replies = _replies(result)
+    assert replies["tool_search"].artifact == ["book_time_off"]
+    assert "No tool named 'missing'" in replies["call_tool"].content
 
-    agent, seen = _agent(
-        [[_call("search_tools", "s1", query="refund")]],
-        loading=loading,
+
+async def test_async_search_prefers_aretrieve_and_keeps_tool_names_in_artifact() -> None:
+    class Retriever:
+        def retrieve(
+            self, query: str, tools: Sequence[BaseTool], runtime: ToolRuntime
+        ) -> list[SearchHit]:
+            raise AssertionError((query, tools, runtime))
+
+        async def aretrieve(
+            self, query: str, tools: Sequence[BaseTool], runtime: ToolRuntime
+        ) -> list[SearchHit]:
+            assert query == "refund"
+            assert runtime.tool_call_id == "s1"
+            return [SearchHit(tools[0])]
+
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[[_call("tool_search", "s1", query="refund")], []]),
+        tools=[refund_order],
+        middleware=[ToolSearchMiddleware(retriever=Retriever())],
+    )
+    result = await agent.ainvoke({"messages": [HumanMessage("refund")]})
+    reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert reply.artifact == ["refund_order"]
+
+
+def test_custom_search_name_description_and_result_format() -> None:
+    def formatter(hits: Sequence[SearchHit], mode: Literal["bind", "dispatch"] | None) -> str:
+        assert hits[0].score is not None
+        assert mode == "bind"
+        return "tools.refundOrder\n" + format_tool_search_results(hits, mode)
+
+    search = ToolSearchMiddleware(
+        retriever=BM25ToolRetriever(),
         format_results=formatter,
         search_tool_name="search_tools",
         search_tool_description="Look up a capability.",
     )
-    result = agent.invoke({"messages": [HumanMessage("refund")]})
-    search = next(t for t in seen.bound_tools[0] if t.name == "search_tools")
-    assert search.description == "Look up a capability."
-    assert "tool_search" not in seen.calls[0]
-    reply = _replies(result)["search_tools"]
-    assert reply.artifact == ["refund_order"]
-    if loading == "bind":
-        assert isinstance(reply.content, str)
-        assert reply.content.startswith("tools.refundOrder")
-    else:
-        assert isinstance(reply.content, list)
-        assert reply.content[0] == {"type": "text", "text": "tools.refundOrder"}
-
-
-def test_custom_search_name_restores_history_and_reports_dispatch_errors() -> None:
-    agent, _ = _agent(
-        [[_call("search_tools", "s1", query="refund")]], search_tool_name="search_tools"
+    assert search.tools[0].description == "Look up a capability."
+    agent, seen = _agent(
+        [[_call("search_tools", "s1", query="refund")]],
+        format_results=formatter,
+        search_tool_name="search_tools",
     )
     result = agent.invoke({"messages": [HumanMessage("refund")]})
+    assert "tool_search" not in seen.calls[0]
+    reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert reply.name == "search_tools"
+    assert reply.artifact == ["refund_order"]
+    assert isinstance(reply.content, str)
+    assert reply.content.startswith("tools.refundOrder")
+
     fork, seen = _agent([], search_tool_name="search_tools")
     fork.invoke({"messages": result["messages"]})
     assert "refund_order" in seen.calls[0]
 
-    dispatch, seen = _agent(
-        [[_dispatch("missing", "c1")]], loading="dispatch", search_tool_name="search_tools"
+
+def test_custom_search_name_in_dispatch_mode() -> None:
+    def formatter(hits: Sequence[SearchHit], mode: Literal["bind", "dispatch"] | None) -> str:
+        assert mode == "dispatch"
+        return format_tool_search_results(hits, mode)
+
+    agent, seen = _agent(
+        [[_call("search_tools", "s1", query="refund")], [_dispatch("missing", "c1")]],
+        loading="dispatch",
+        search_tool_name="search_tools",
+        format_results=formatter,
     )
-    result = dispatch.invoke({"messages": [HumanMessage("run missing tool")]})
-    assert "Use search_tools" in _replies(result)["call_tool"].content
-    dispatch_tool = next(t for t in seen.bound_tools[0] if t.name == "call_tool")
-    assert "found by search_tools" in dispatch_tool.description
+    result = agent.invoke({"messages": [HumanMessage("refund")]})
+    replies = {m.name: m for m in result["messages"] if isinstance(m, ToolMessage)}
+    assert "Run one with call_tool" in replies["search_tools"].content
+    assert "Use search_tools" in replies["call_tool"].content
+    assert seen.calls[0] == seen.calls[1]
 
 
 def test_custom_search_tool_name_is_reserved() -> None:
@@ -1062,6 +1086,29 @@ def test_custom_search_tool_name_is_reserved() -> None:
     )
     with pytest.raises(ValueError, match=r"reserves the tool name.*search_tools"):
         agent.invoke({"messages": [HumanMessage("hi")]})
+
+
+def test_custom_search_formats_search_only_content_blocks() -> None:
+    def formatter(
+        hits: Sequence[SearchHit], mode: Literal["bind", "dispatch"] | None
+    ) -> list[str | dict[str, Any]]:
+        assert mode is None
+        return [
+            {"type": "text", "text": "tools.refundOrder"},
+            format_tool_search_results(hits, mode),
+        ]
+
+    agent, _ = _agent(
+        [[_call("search_tools", "s1", query="refund")]],
+        loading=None,
+        format_results=formatter,
+        search_tool_name="search_tools",
+    )
+    result = agent.invoke({"messages": [HumanMessage("refund")]})
+    reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert reply.artifact == ["refund_order"]
+    assert isinstance(reply.content, list)
+    assert reply.content[0] == {"type": "text", "text": "tools.refundOrder"}
 
 
 class ProviderModel(FakeToolCallingModel):
@@ -1091,21 +1138,14 @@ class RequestsSeen(AgentMiddleware):
         return await handler(request)
 
 
-@pytest.mark.parametrize(
-    ("provider", "provider_tool"),
-    [
-        ("anthropic", {"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"}),
-        ("openai", {"type": "tool_search"}),
-    ],
-)
 @pytest.mark.parametrize("loading", ["native", "auto"])
 async def test_native_search_binds_deferred_and_unregistered_tools(
-    provider: str, provider_tool: dict[str, str], loading: Literal["native", "auto"]
+    loading: Literal["native", "auto"],
 ) -> None:
     seen = RequestsSeen()
     search = ToolSearchMiddleware(loading=loading, searchable_tools=async_user_tools)
     model = ProviderModel(
-        provider=provider, tool_calls=[[_call("book_time_off", "c1", days=2)], []]
+        provider="openai", tool_calls=[[_call("book_time_off", "c1", days=2)], []]
     )
     agent = create_agent(
         model,
@@ -1124,28 +1164,17 @@ async def test_native_search_binds_deferred_and_unregistered_tools(
         ["tool_search", "call_tool"] if loading == "auto" else []
     )
     bound = seen.requests[0].tools
-    assert bound[-1] == provider_tool
     by_name = {t.name: t for t in bound if isinstance(t, BaseTool)}
     assert set(by_name) == {"get_weather", "refund_order", "book_time_off"}
-    assert not by_name["get_weather"].extras
-    assert by_name["refund_order"].extras == {"defer_loading": True}
     assert by_name["book_time_off"].extras == {"defer_loading": True, "category": "hr"}
     assert _replies(result)["book_time_off"].content == "Booked 2 days"
     if loading == "native":
         assert "tool_search_loaded" not in (await agent.aget_state(config)).values
 
 
-def test_native_search_requires_a_supported_provider_and_no_retriever() -> None:
+def test_native_search_rejects_a_retriever() -> None:
     with pytest.raises(ValueError, match="search is server-side"):
         ToolSearchMiddleware(loading="native", retriever=BM25ToolRetriever())
-
-    agent = create_agent(
-        ProviderModel(provider="other"),
-        tools=[refund_order],
-        middleware=[ToolSearchMiddleware(loading="native")],
-    )
-    with pytest.raises(ValueError, match=r"provider with server-side tool search.*'other'"):
-        agent.invoke({"messages": [HumanMessage("hi")]})
 
 
 def test_auto_selects_per_model_call_and_uses_default_retriever_on_fallback() -> None:

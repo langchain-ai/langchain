@@ -10,6 +10,7 @@ import json
 import math
 import re
 from collections import Counter
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import (
     TYPE_CHECKING,
@@ -18,6 +19,7 @@ from typing import (
     Literal,
     NotRequired,
     Protocol,
+    TypeAlias,
     cast,
     runtime_checkable,
 )
@@ -33,6 +35,7 @@ from langchain_core.runnables.config import run_in_executor
 from langchain_core.tools import BaseTool, StructuredTool, ToolException
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_core.vectorstores import InMemoryVectorStore
+from langgraph.runtime import Runtime, get_runtime
 from langgraph.types import Command
 
 from langchain.agents.middleware.provider_tool_search import (
@@ -52,11 +55,8 @@ from langchain.agents.middleware.types import (
 from langchain.tools import ToolRuntime  # noqa: TC001  # resolved at runtime for tool injection
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping, Sequence
-
     from langchain_core.embeddings import Embeddings
     from langchain_core.vectorstores import VectorStore
-    from langgraph.runtime import Runtime
 
 DEFER_LOADING = "defer_loading"
 """Tool `extras` key that marks a tool as searchable instead of bound up front."""
@@ -79,6 +79,13 @@ _WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 
 _INDEXES_KEPT = 64
 """Tool sets `BM25ToolRetriever` keeps indexed, such as one per user."""
+
+
+SearchableToolsFn: TypeAlias = Callable[
+    [Mapping[str, Any], Runtime[ContextT]],
+    Sequence[BaseTool] | Awaitable[Sequence[BaseTool]],
+]
+"""Sync or async lookup of searchable tools for the current agent run."""
 
 
 @dataclass(frozen=True)
@@ -426,12 +433,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         self,
         *,
         retriever: ToolRetriever | None = None,
-        searchable_tools: Sequence[str | BaseTool]
-        | Callable[
-            [Mapping[str, Any], Runtime[ContextT] | ToolRuntime[ContextT, Any]],
-            Sequence[BaseTool] | Awaitable[Sequence[BaseTool]],
-        ]
-        | None = None,
+        searchable_tools: Sequence[str | BaseTool] | SearchableToolsFn[ContextT] | None = None,
         loading: Literal["bind", "dispatch", "native", "auto"] | None = "bind",
         format_results: Callable[
             [Sequence[SearchHit], Literal["bind", "dispatch"] | None],
@@ -450,9 +452,9 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             searchable_tools: Tools or tool names to make searchable, in addition to
                 tools whose `extras` set `defer_loading`. Alternatively, a sync or
                 async callable of `(state, runtime)` returning tools for this run.
-                The runtime is a `Runtime` at model time and a `ToolRuntime` in
-                search; both expose `context` and `store`. Return the same gated
-                tools in both contexts. Async callables require the async agent API.
+                Both model and tool calls pass the graph `Runtime`, with `context`
+                and `store`. Return the same gated tools in both contexts. Async
+                callables require the async agent API.
             loading: How the model reaches a found tool. `"bind"` makes it an
                 ordinary tool. `"dispatch"` keeps the tool list fixed and runs it
                 through `call_tool`. `None` keeps the tool list fixed and adds no
@@ -495,9 +497,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             if client_mode == "dispatch":
                 self.tools.append(self._dispatch_tool())
 
-    def _supplied(
-        self, state: Mapping[str, Any], runtime: Runtime[ContextT] | ToolRuntime[ContextT, Any]
-    ) -> Sequence[BaseTool]:
+    def _supplied(self, state: Mapping[str, Any], runtime: Runtime[ContextT]) -> Sequence[BaseTool]:
         if self._lookup is None:
             return ()
         if inspect.iscoroutinefunction(self._lookup):
@@ -510,7 +510,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         return tools
 
     async def _asupplied(
-        self, state: Mapping[str, Any], runtime: Runtime[ContextT] | ToolRuntime[ContextT, Any]
+        self, state: Mapping[str, Any], runtime: Runtime[ContextT]
     ) -> Sequence[BaseTool]:
         tools = self._lookup(state, runtime) if self._lookup else ()
         return await tools if inspect.isawaitable(tools) else tools
@@ -587,20 +587,12 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         self, retriever: ToolRetriever, loading: Literal["bind", "dispatch"] | None
     ) -> BaseTool:
         def search(query: str, runtime: ToolRuntime[Any, Any]) -> Command[Any]:
-            return self._found(
-                retriever.retrieve(
-                    query,
-                    list(
-                        self._tool_catalog(runtime, self._supplied(runtime.state, runtime)).values()
-                    ),
-                    runtime,
-                ),
-                runtime,
-                loading,
-            )
+            supplied = self._supplied(runtime.state, get_runtime())
+            catalog = list(self._tool_catalog(runtime, supplied).values())
+            return self._found(retriever.retrieve(query, catalog, runtime), runtime, loading)
 
         async def asearch(query: str, runtime: ToolRuntime[Any, Any]) -> Command[Any]:
-            supplied = await self._asupplied(runtime.state, runtime)
+            supplied = await self._asupplied(runtime.state, get_runtime())
             catalog = list(self._tool_catalog(runtime, supplied).values())
             if isinstance(retriever, _AsyncToolRetriever):
                 hits = await retriever.aretrieve(query, catalog, runtime)
@@ -656,12 +648,14 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         def call_tool(
             name: str, runtime: ToolRuntime[Any, Any], arguments: dict[str, Any] | None = None
         ) -> str:
-            return reject(name, runtime, arguments, self._supplied(runtime.state, runtime))
+            return reject(name, runtime, arguments, self._supplied(runtime.state, get_runtime()))
 
         async def acall_tool(
             name: str, runtime: ToolRuntime[Any, Any], arguments: dict[str, Any] | None = None
         ) -> str:
-            return reject(name, runtime, arguments, await self._asupplied(runtime.state, runtime))
+            return reject(
+                name, runtime, arguments, await self._asupplied(runtime.state, get_runtime())
+            )
 
         return StructuredTool.from_function(
             func=call_tool,
