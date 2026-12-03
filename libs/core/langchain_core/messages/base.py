@@ -90,7 +90,7 @@ class TextAccessor(str):
         return str(self)
 
 
-class BaseMessage(Serializable):
+class BaseMessage(Serializable):  # noqa: PLW1641  # mutable, so unhashable
     """Base abstract message class.
 
     Messages are the inputs and outputs of a chat model.
@@ -194,14 +194,11 @@ class BaseMessage(Serializable):
         Returns:
             Whether the messages are equal.
         """
-        if not isinstance(other, BaseMessage):
-            return super().__eq__(other)
-        # Use the next `__eq__` in the MRO so mixins after `BaseMessage` still apply.
-        return super(BaseMessage, _without_auto_id(self)).__eq__(
-            _without_auto_id(other)
-        )
-
-    __hash__ = None  # type: ignore[assignment]
+        if isinstance(other, BaseMessage) and (
+            _is_auto_id(self.id) or _is_auto_id(other.id)
+        ):
+            return _without_auto_id(self) == _without_auto_id(other)
+        return super().__eq__(other)
 
     @classmethod
     def is_lc_serializable(cls) -> bool:
