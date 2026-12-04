@@ -656,7 +656,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "max_input_tokens": 1048576,
         "max_output_tokens": 128000,
         "text_inputs": True,
-        "image_inputs": False,
+        "image_inputs": True,
         "audio_inputs": False,
         "video_inputs": False,
         "text_outputs": True,
@@ -666,7 +666,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_output": True,
         "tool_calling": True,
         "structured_output": True,
-        "attachment": False,
+        "attachment": True,
         "temperature": True,
         "cache": {
             "implicit": {
