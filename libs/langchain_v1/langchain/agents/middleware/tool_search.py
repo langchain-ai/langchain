@@ -268,6 +268,12 @@ class EmbeddingToolRetriever:
             else target
         )
 
+    def _exhausted(self, scored: Sequence[tuple[Document, float]], fetch: int) -> bool:
+        """Whether a larger search can't add hits: the store ran out or fell below the threshold."""
+        if len(scored) < fetch:
+            return True
+        return self.score_threshold is not None and scored[-1][1] < self.score_threshold
+
     def retrieve(
         self,
         query: str,
@@ -292,7 +298,7 @@ class EmbeddingToolRetriever:
         while True:
             scored = self._store.similarity_search_with_score(query, k=fetch)
             hits = self._ranked(scored, by_id)
-            if self._indexed is not None or len(hits) >= target or len(scored) < fetch:
+            if self._indexed is not None or len(hits) >= target or self._exhausted(scored, fetch):
                 return hits
             fetch *= 2
 
@@ -320,7 +326,7 @@ class EmbeddingToolRetriever:
         while True:
             scored = await self._store.asimilarity_search_with_score(query, k=fetch)
             hits = self._ranked(scored, by_id)
-            if self._indexed is not None or len(hits) >= target or len(scored) < fetch:
+            if self._indexed is not None or len(hits) >= target or self._exhausted(scored, fetch):
                 return hits
             fetch *= 2
 
