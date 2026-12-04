@@ -21,6 +21,7 @@ from langchain_classic.chains.query_constructor.base import (
     load_query_constructor_runnable,
 )
 from langchain_classic.chains.query_constructor.schema import AttributeInfo
+from langchain_classic.retrievers.self_query.milvus import MilvusTranslator
 
 logger = logging.getLogger(__name__)
 QUERY_CONSTRUCTOR_RUN_NAME = "query_constructor"
@@ -48,7 +49,6 @@ def _get_builtin_translator(vectorstore: VectorStore) -> Visitor:
     from langchain_community.query_constructors.elasticsearch import (
         ElasticsearchTranslator,
     )
-    from langchain_community.query_constructors.milvus import MilvusTranslator
     from langchain_community.query_constructors.mongodb_atlas import (
         MongoDBAtlasTranslator,
     )
