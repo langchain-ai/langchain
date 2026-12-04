@@ -167,6 +167,20 @@ def test_bedrock_mantle_providers_registered() -> None:
     )
 
 
+@pytest.mark.parametrize("provider", ["grok", "xai"])
+def test_grok_provider_registered(provider: str) -> None:
+    assert _BUILTIN_PROVIDERS[provider][:2] == ("langchain_xai", "ChatXAI")
+
+
+@pytest.mark.parametrize("provider", ["grok", "xai"])
+def test_init_chat_model_grok_provider_prefix(provider: str) -> None:
+    with mock.patch("langchain.chat_models.base._get_chat_model_creator") as get_creator:
+        init_chat_model(f"{provider}:grok-4")
+
+    get_creator.assert_called_once_with(provider)
+    get_creator.return_value.assert_called_once_with(model="grok-4")
+
+
 @pytest.mark.parametrize(
     ("model_name", "expected_provider"),
     [

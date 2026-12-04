@@ -17,6 +17,32 @@ uv add langchain-xai
 
 This package contains the LangChain integrations for [xAI](https://x.ai/) through their [APIs](https://console.x.ai).
 
+## 🚀 Usage
+
+```python
+from langchain_xai import ChatXAI
+
+model = ChatXAI(model="grok-4")
+model.invoke("Hello!").text
+```
+
+Or with `init_chat_model`:
+
+```python
+from langchain.chat_models import init_chat_model
+
+model = init_chat_model("xai:grok-4")
+```
+
+- `ChatGrok` is an alias of `ChatXAI`. Both names are the same class.
+- `init_chat_model` accepts `grok` as an alias of the `xai` provider.
+- The API key is read from `XAI_API_KEY`. `GROK_API_KEY` is read when `XAI_API_KEY` is not set.
+
+`ChatXAI` sends requests to xAI's [Responses API](https://docs.x.ai/developers/model-capabilities/text/generate-text) (`/v1/responses`) by default.
+
+> [!WARNING]
+> **Deprecated:** the Chat Completions API (`use_responses_api=False`) is deprecated as of `langchain-xai` 1.5.0 and will be removed in 2.0.0. Passing `use_responses_api=False` emits a `LangChainDeprecationWarning`.
+
 ## 📖 Documentation
 
 For full documentation, see the [API reference](https://reference.langchain.com/python/integrations/langchain_xai/). For conceptual guides, tutorials, and examples on using these classes, see the [LangChain Docs](https://docs.langchain.com/oss/python/integrations/providers/xai).
