@@ -29,6 +29,9 @@ class PIIMatch(TypedDict):
 class PIIDetectionError(Exception):
     """Raised when configured to block on detected sensitive values."""
 
+    is_retryable = False
+    """A blocked result is not a failed call, so retrying it does not help."""
+
     def __init__(self, pii_type: str, matches: Sequence[PIIMatch]) -> None:
         """Initialize the exception with match context.
 
