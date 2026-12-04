@@ -23,6 +23,7 @@ from typing import (
 
 from typing_extensions import override
 
+from langchain_core._api import deprecated
 from langchain_core.utils._signature import _signature_parameters
 
 # Re-export create-model for backwards compatibility
@@ -37,6 +38,7 @@ if TYPE_CHECKING:
         Coroutine,
         Iterable,
     )
+    from contextvars import Context
 
     from langchain_core.runnables.schema import StreamEvent
 
@@ -124,6 +126,28 @@ def accepts_context(callable: Callable[..., Any]) -> bool:  # noqa: A002
         return _signature_parameters(callable).get("context") is not None
     except ValueError:
         return False
+
+
+@deprecated(
+    "1.9.0",
+    removal="2.0.0",
+    addendum="All supported Python versions accept the `context` argument.",
+)
+def asyncio_accepts_context() -> bool:
+    """Return whether `asyncio.create_task` accepts a `context` argument."""
+    return True
+
+
+_T = TypeVar("_T")
+
+
+@deprecated("1.9.0", alternative="asyncio.create_task", removal="2.0.0")
+def coro_with_context(
+    coro: Awaitable[_T], context: Context, *, create_task: bool = False
+) -> Awaitable[_T]:
+    """Schedule a coroutine in a context; `create_task` has no effect."""
+    del create_task
+    return asyncio.create_task(coro, context=context)  # type: ignore[arg-type]
 
 
 class IsLocalDict(ast.NodeVisitor):
