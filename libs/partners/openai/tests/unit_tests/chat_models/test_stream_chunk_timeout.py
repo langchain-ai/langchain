@@ -19,6 +19,7 @@ from types import TracebackType
 from typing import Any, Self, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 
 from langchain_openai import ChatOpenAI
@@ -531,6 +532,34 @@ async def test_astream_times_out_waiting_for_stream_open(
     ]
     assert len(records) == 1
     assert records[0].__dict__["chunks_received"] == 0
+
+
+@pytest.mark.asyncio
+async def test_astream_stream_open_timeout_includes_sdk_backoff(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    attempts = 0
+
+    def rate_limit(_request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(429, headers={"Retry-After": "2"}, json={"error": {}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(rate_limit)) as client:
+        llm = ChatOpenAI(
+            model=OPENAI_TEST_MODEL,
+            http_async_client=client,
+            max_retries=1,
+            stream_chunk_timeout=0.1,
+            use_responses_api=False,
+        )
+        with pytest.raises(StreamChunkTimeoutError) as exc_info:
+            async for _ in llm.astream("hello"):
+                pass
+
+    assert attempts == 1
+    assert exc_info.value.chunks_received == 0
 
 
 @pytest.mark.asyncio

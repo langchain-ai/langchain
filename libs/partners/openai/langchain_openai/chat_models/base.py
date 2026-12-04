@@ -1156,14 +1156,12 @@ class BaseChatOpenAI(BaseChatModel):
     Applies to async invocations only (`astream`, `ainvoke` with streaming,
     etc.). Sync streaming (`stream`) is not affected.
 
-    Also bounds the wait for the stream to open: the streaming request
-    returns only once response headers arrive, and that wait gets the same
-    timeout, so a provider that accepts the request but never responds
-    fails after `stream_chunk_timeout` rather than the client's much longer
-    request timeout. The header wait and each chunk gap are timed
-    separately, so no phase of the stream can stay silent longer than
-    `stream_chunk_timeout`; a header-wait timeout raises the same error
-    with `chunks_received=0`.
+    Opening the stream (waiting for response headers) gets a single timeout
+    that includes all SDK retries and delays between attempts. If that budget
+    expires, even during a retry delay after a rate limit, the call raises
+    `StreamChunkTimeoutError` with `chunks_received=0` rather than an SDK error
+    such as `openai.RateLimitError`. The first chunk and each subsequent chunk
+    get their own timeout once the stream is open.
 
     Fires between content chunks yielded by the openai SDK's streaming iterator
     (i.e., each call to `__anext__` on the response). Crucially, this is

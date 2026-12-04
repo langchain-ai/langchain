@@ -666,7 +666,7 @@ async def _await_stream_open(
     bound here, a provider that accepts the request but never sends headers
     holds the caller until the SDK's request timeout (10 minutes by
     default), because `_astream_with_chunk_timeout` only starts timing once
-    the stream is open.
+    the stream is open. SDK retries and backoff share the stream-open budget.
 
     If `timeout` is None or <=0, awaits directly with no wall-clock bound.
     Otherwise a timeout raises `StreamChunkTimeoutError` with
