@@ -55,7 +55,7 @@ test = []
 test_integration = []
 lint = ["ruff>=0.17.3,<0.18.0"]
 typing = [
-    "ty>=1.1.0,<1.2.0",
+    "ty>=1.1.0",
     "types-pyyaml>=6.0.12.2,<7.0.0.0",
 ]
 

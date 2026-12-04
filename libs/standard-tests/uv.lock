@@ -379,7 +379,7 @@ lint = [{ name = "ruff", specifier = ">=0.17.3,<0.18.0" }]
 test = []
 test-integration = []
 typing = [
-    { name = "ty", specifier = ">=1.1.0,<1.2.0" },
+    { name = "ty", specifier = ">=1.1.0" },
     { name = "types-pyyaml", specifier = ">=6.0.12.2,<7.0.0.0" },
 ]
 
