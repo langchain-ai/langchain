@@ -1,6 +1,7 @@
 """Tests for ToolTimeoutMiddleware functionality."""
 
 import asyncio
+import time
 
 import pytest
 from langchain_core.messages import HumanMessage, ToolCall, ToolMessage
@@ -98,6 +99,54 @@ async def test_tool_own_timeout_error_is_not_reported_as_limit() -> None:
 
     with pytest.raises(TimeoutError, match="upstream timed out"):
         await _tool_message(middleware, "flaky", {})
+
+
+@tool
+def nap(seconds: float) -> str:
+    """Wait on a thread, then answer."""
+    time.sleep(seconds)
+    return "napped"
+
+
+@tool
+def sync_flaky() -> str:
+    """Fail with the tool's own timeout."""
+    msg = "upstream timed out"
+    raise TimeoutError(msg)
+
+
+def _sync_tool_message(
+    middleware: ToolTimeoutMiddleware, name: str, args: dict[str, float]
+) -> ToolMessage:
+    agent = create_agent(model=_model(name, args), tools=[nap, sync_flaky], middleware=[middleware])
+    result = agent.invoke({"messages": [HumanMessage("go")]})
+    return next(m for m in result["messages"] if isinstance(m, ToolMessage))
+
+
+def test_sync_timed_out_call_returns_error_message() -> None:
+    message = _sync_tool_message(ToolTimeoutMiddleware({"nap": 0.05}), "nap", {"seconds": 1})
+
+    assert message.status == "error"
+    assert "'nap' timed out after 0.05 seconds" in message.text
+
+
+def test_sync_call_within_limit_passes_through() -> None:
+    message = _sync_tool_message(ToolTimeoutMiddleware({"nap": 5}), "nap", {"seconds": 0})
+
+    assert message.status == "success"
+    assert message.text == "napped"
+
+
+def test_sync_tool_own_timeout_error_is_not_reported_as_limit() -> None:
+    with pytest.raises(TimeoutError, match="upstream timed out"):
+        _sync_tool_message(ToolTimeoutMiddleware(default=5), "sync_flaky", {})
+
+
+async def test_tool_object_works_as_key() -> None:
+    message = await _tool_message(ToolTimeoutMiddleware([(fetch, 0.05)]), "fetch", {"seconds": 10})
+
+    assert message.status == "error"
+    assert "'fetch' timed out" in message.text
 
 
 @pytest.mark.parametrize(
