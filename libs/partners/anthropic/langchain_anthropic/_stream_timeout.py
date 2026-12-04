@@ -207,9 +207,9 @@ async def _astream_with_chunk_timeout(
 
     If `timeout_s` is `None` or `<= 0`, yields directly with no bound.
 
-    Otherwise the deadline for each item is `timeout_s` seconds after the later
-    of the last yielded item and `last_activity()` (when given), so events the
-    source consumes internally (keepalive pings) also keep the stream alive.
+    Otherwise each wait starts when the consumer asks for the next item.
+    Activity reported by `last_activity()` (such as keepalive pings) during
+    that wait extends the deadline.
     On timeout, raises `StreamChunkTimeoutError` and logs a WARNING.
 
     When the timeout is active, the source is closed on any early exit
@@ -223,14 +223,14 @@ async def _astream_with_chunk_timeout(
 
     loop = asyncio.get_running_loop()
     chunks_received = 0
-    last_item = loop.time()
     it = source.__aiter__()
     try:
         while True:
+            wait_started = loop.time()
             next_item = asyncio.ensure_future(it.__anext__())
             try:
                 while True:
-                    last_seen = last_item
+                    last_seen = wait_started
                     if last_activity is not None:
                         last_seen = max(last_seen, last_activity())
                     remaining = last_seen + timeout_s - loop.time()
@@ -257,7 +257,6 @@ async def _astream_with_chunk_timeout(
             except StopAsyncIteration:
                 return
             chunks_received += 1
-            last_item = loop.time()
             yield item
     finally:
         aclose = getattr(it, "aclose", None)

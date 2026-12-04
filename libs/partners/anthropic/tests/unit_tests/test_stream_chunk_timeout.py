@@ -234,6 +234,13 @@ async def _slow_source(delay: float) -> AsyncIterator[int]:
     yield 2
 
 
+async def test_wrapper_excludes_time_spent_by_consumer() -> None:
+    async with aclosing(_astream_with_chunk_timeout(_slow_source(0), 0.05)) as stream:
+        assert await anext(stream) == 1
+        await asyncio.sleep(0.1)
+        assert await anext(stream) == 2
+
+
 async def test_wrapper_ignores_untracked_keepalives() -> None:
     """Without `last_activity`, only yielded items reset the timer."""
     with pytest.raises(StreamChunkTimeoutError) as exc_info:
