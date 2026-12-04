@@ -1,6 +1,7 @@
 """Tests for ToolTimeoutMiddleware functionality."""
 
 import asyncio
+import threading
 import time
 
 import pytest
@@ -9,6 +10,7 @@ from langchain_core.tools import tool
 
 from langchain.agents.factory import create_agent
 from langchain.agents.middleware import ToolTimeoutError, ToolTimeoutMiddleware
+from langchain.agents.middleware import tool_timeout as tool_timeout_module
 from tests.unit_tests.agents.model import FakeToolCallingModel
 
 
@@ -140,6 +142,36 @@ def test_sync_call_within_limit_passes_through() -> None:
 def test_sync_tool_own_timeout_error_is_not_reported_as_limit() -> None:
     with pytest.raises(TimeoutError, match="upstream timed out"):
         _sync_tool_message(ToolTimeoutMiddleware(default=5), "sync_flaky", {})
+
+
+def test_sync_calls_still_running_are_capped(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tool_timeout_module, "MAX_RUNNING_SYNC_CALLS", 1)
+    started: list[str] = []
+    release = threading.Event()
+
+    @tool
+    def hang() -> str:
+        """Block until released."""
+        started.append("hang")
+        release.wait(5)
+        return "released"
+
+    middleware = ToolTimeoutMiddleware(default=0.05)
+
+    def call() -> ToolMessage:
+        agent = create_agent(model=_model("hang", {}), tools=[hang], middleware=[middleware])
+        result = agent.invoke({"messages": [HumanMessage("go")]})
+        return next(m for m in result["messages"] if isinstance(m, ToolMessage))
+
+    try:
+        first, second = call(), call()
+    finally:
+        release.set()
+
+    assert first.status == second.status == "error"
+    assert "'hang' timed out" in second.text
+    # The second call found the only slot held by the first, so it never started.
+    assert started == ["hang"]
 
 
 async def test_tool_object_works_as_key() -> None:
