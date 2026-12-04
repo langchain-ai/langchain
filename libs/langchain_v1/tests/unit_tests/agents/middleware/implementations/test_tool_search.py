@@ -393,6 +393,39 @@ def test_embedding_retriever_requires_exactly_one_backend(monkeypatch: pytest.Mo
     EmbeddingToolRetriever(vectorstore=store)
 
 
+def _shared_store_with_other_tools(embeddings: Embeddings) -> InMemoryVectorStore:
+    store = InMemoryVectorStore(embeddings)
+    others = [
+        StructuredTool.from_function(
+            lambda: "ok", name=f"forecast_{i}", description=f"Rain forecast for region {i}."
+        )
+        for i in range(8)
+    ]
+    EmbeddingToolRetriever(vectorstore=store).retrieve("rain", others, None)  # type: ignore[arg-type]
+    return store
+
+
+def test_embedding_search_below_the_threshold_stops_widening(mocker: MockerFixture) -> None:
+    store = _shared_store_with_other_tools(ConceptEmbeddings())
+    search = mocker.spy(store, "similarity_search_with_score")
+    retriever = EmbeddingToolRetriever(vectorstore=store, score_threshold=0.8)
+
+    assert retriever.retrieve("book a flight", [refund_order], None) == []  # type: ignore[arg-type]
+    assert search.call_count == 1
+    assert retriever.retrieve("money back", [refund_order], None)[0].tool is refund_order  # type: ignore[arg-type]
+
+
+async def test_async_embedding_search_below_the_threshold_stops_widening(
+    mocker: MockerFixture,
+) -> None:
+    store = _shared_store_with_other_tools(ConceptEmbeddings())
+    search = mocker.spy(store, "asimilarity_search_with_score")
+    retriever = EmbeddingToolRetriever(vectorstore=store, score_threshold=0.8)
+
+    assert await retriever.aretrieve("book a flight", [refund_order], None) == []  # type: ignore[arg-type]
+    assert search.await_count == 1
+
+
 def test_embedding_store_reuses_ids_and_filters_same_name_tools() -> None:
     embeddings = ConceptEmbeddings()
     store = InMemoryVectorStore(embeddings)
