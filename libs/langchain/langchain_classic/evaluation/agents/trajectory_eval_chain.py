@@ -103,38 +103,57 @@ class TrajectoryEvalChain(AgentTrajectoryEvaluator, LLMEvalChain):
 
     Example:
     ```python
-    from langchain_classic.agents import AgentType, initialize_agent
+    from langchain.agents import create_agent
+        from langchain_core.agents import AgentAction
     from langchain_openai import ChatOpenAI
     from langchain_classic.evaluation import TrajectoryEvalChain
     from langchain_classic.tools import tool
+    
 
     @tool
     def geography_answers(country: str, question: str) -> str:
         \"\"\"Very helpful answers to geography questions.\"\"\"
         return f"{country}? IDK - We may never know {question}."
+        
 
     model = ChatOpenAI(model="gpt-5.5", temperature=0)
-    agent = initialize_agent(
-        tools=[geography_answers],
-        llm=model,
-        agent=AgentType.OPENAI_FUNCTIONS,
-        return_intermediate_steps=True,
-    )
+    
+    agent = create_agent(model, [geography_answers])
 
     question = "How many dwell in the largest minor region in Argentina?"
-    response = agent(question)
+    
+    response = agent.invoke({"messages": [{"role": "user", "content": question}]})
 
-    eval_chain = TrajectoryEvalChain.from_llm(
+    # create_agent returns messages; convert the tool steps into the
+        # (AgentAction, observation) pairs TrajectoryEvalChain expects.
+        tool_outputs = {
+            message.tool_call_id: message.content
+            for message in response["messages"]
+            if message.type == "tool"
+        }
+        agent_trajectory = [
+            (
+                AgentAction(tool=call["name"], tool_input=call["args"], log=""),
+                tool_outputs.get(call["id"], ""),
+            )
+            for message in response["messages"]
+            if message.type == "ai"
+            for call in message.tool_calls
+        ]
+
+        eval_chain = TrajectoryEvalChain.from_llm(
         llm=model, agent_tools=[geography_answers], return_reasoning=True
     )
 
     result = eval_chain.evaluate_agent_trajectory(
         input=question,
-        agent_trajectory=response["intermediate_steps"],
-        prediction=response["output"],
+        agent_trajectory=agent_trajectory,
+        prediction=response["messages"][-1].content,
         reference="Paris",
     )
+    
     print(result["score"])  # noqa: T201
+    
     # 0
 
     ```
