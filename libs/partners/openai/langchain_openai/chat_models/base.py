@@ -112,12 +112,15 @@ from langchain_core.output_parsers.openai_tools import (
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from langchain_core.runnables import (
     Runnable,
-    RunnableGenerator,
+    RunnableConfig,
     RunnableLambda,
     RunnableMap,
     RunnablePassthrough,
+    RunnableSerializable,
 )
 from langchain_core.runnables.config import run_in_executor
+from langchain_core.runnables.graph import Graph
+from langchain_core.runnables.utils import ConfigurableFieldSpec
 from langchain_core.tools import BaseTool
 from langchain_core.tools.base import _stringify
 from langchain_core.utils import get_pydantic_field_names
@@ -150,6 +153,7 @@ from pydantic import (
     model_validator,
 )
 from pydantic.v1 import BaseModel as BaseModelV1
+from typing_extensions import override
 
 from langchain_openai._version import __version__
 from langchain_openai.chat_models._client_utils import (
@@ -2948,10 +2952,9 @@ class BaseChatOpenAI(BaseChatModel):
             )
             raise ValueError(msg)
 
-        # Checked per chunk so streamed structured output still streams.
-        checked_parser = (
-            RunnableGenerator(_check_refusal, _acheck_refusal) | output_parser
-        )
+        # A single step (not `check | parser`) so that `prompt | model` stays a
+        # `prompt | model | parser` sequence, which LangSmith Prompt Hub relies on.
+        checked_parser = _RefusalCheckedParser(parser=output_parser)
 
         if include_raw:
             parser_assign = RunnablePassthrough.assign(
@@ -4584,6 +4587,96 @@ async def _acheck_refusal(
     async for message in messages:
         _raise_on_refusal(message)
         yield message
+
+
+class _RefusalCheckedParser(RunnableSerializable[BaseMessage, Any]):
+    """Run `parser` after raising `OpenAIRefusalError` on any refused message.
+
+    Messages are checked one chunk at a time, so streamed structured output
+    still streams. The parser is traced as its own run, as if it were piped
+    directly after the model.
+    """
+
+    parser: Runnable[Any, Any]
+    """The structured output parser to run on messages that were not refused."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    @property
+    @override
+    def InputType(self) -> Any:
+        return self.parser.InputType
+
+    @property
+    @override
+    def OutputType(self) -> Any:
+        return self.parser.OutputType
+
+    @override
+    def get_output_schema(
+        self, config: RunnableConfig | None = None
+    ) -> type[PydanticBaseModel]:
+        return self.parser.get_output_schema(config)
+
+    @property
+    @override
+    def config_specs(self) -> list[ConfigurableFieldSpec]:
+        return self.parser.config_specs
+
+    @override
+    def get_graph(self, config: RunnableConfig | None = None) -> Graph:
+        return self.parser.get_graph(config)
+
+    @override
+    def invoke(
+        self, input: BaseMessage, config: RunnableConfig | None = None, **kwargs: Any
+    ) -> Any:
+        _raise_on_refusal(input)
+        return self.parser.invoke(input, config, **kwargs)
+
+    @override
+    async def ainvoke(
+        self, input: BaseMessage, config: RunnableConfig | None = None, **kwargs: Any
+    ) -> Any:
+        _raise_on_refusal(input)
+        return await self.parser.ainvoke(input, config, **kwargs)
+
+    @override
+    def transform(
+        self,
+        input: Iterator[BaseMessage],
+        config: RunnableConfig | None = None,
+        **kwargs: Any,
+    ) -> Iterator[Any]:
+        yield from self.parser.transform(_check_refusal(input), config, **kwargs)
+
+    @override
+    async def atransform(
+        self,
+        input: AsyncIterator[BaseMessage],
+        config: RunnableConfig | None = None,
+        **kwargs: Any,
+    ) -> AsyncIterator[Any]:
+        async for output in self.parser.atransform(
+            _acheck_refusal(input), config, **kwargs
+        ):
+            yield output
+
+    @override
+    def stream(
+        self, input: BaseMessage, config: RunnableConfig | None = None, **kwargs: Any
+    ) -> Iterator[Any]:
+        yield from self.transform(iter([input]), config, **kwargs)
+
+    @override
+    async def astream(
+        self, input: BaseMessage, config: RunnableConfig | None = None, **kwargs: Any
+    ) -> AsyncIterator[Any]:
+        async def _input() -> AsyncIterator[BaseMessage]:
+            yield input
+
+        async for output in self.atransform(_input(), config, **kwargs):
+            yield output
 
 
 class OpenAIRefusalError(ModelRefusalError):

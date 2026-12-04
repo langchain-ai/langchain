@@ -1,15 +1,41 @@
+import asyncio
 from collections.abc import Callable
+from contextvars import Context, ContextVar
 from typing import Any
 
 import pytest
 
+from langchain_core._api import LangChainDeprecationWarning
 from langchain_core.runnables.base import RunnableLambda
 from langchain_core.runnables.utils import (
     AddableDict,
+    asyncio_accepts_context,
+    coro_with_context,
     get_function_nonlocals,
     get_lambda_source,
     indent_lines_after_first,
 )
+
+
+def test_asyncio_accepts_context_deprecated() -> None:
+    with pytest.warns(LangChainDeprecationWarning, match=r"removed in 2\.0\.0"):
+        assert asyncio_accepts_context()
+
+
+async def test_coro_with_context_deprecated() -> None:
+    value = ContextVar("value", default="outside")
+    context = Context()
+    context.run(value.set, "inside")
+
+    async def read_value() -> str:
+        return value.get()
+
+    with pytest.warns(LangChainDeprecationWarning, match=r"removed in 2\.0\.0"):
+        task = coro_with_context(read_value(), context, create_task=True)
+
+    assert isinstance(task, asyncio.Task)
+    assert await task == "inside"
+    assert value.get() == "outside"
 
 
 @pytest.mark.parametrize(
