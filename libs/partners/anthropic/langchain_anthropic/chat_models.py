@@ -1475,8 +1475,15 @@ class ChatAnthropic(BaseChatModel):
     top_p: float | None = None
     """Total probability mass of tokens to consider at each step."""
 
-    default_request_timeout: float | None = Field(None, alias="timeout")
-    """Timeout for requests to Claude API."""
+    default_request_timeout: float | anthropic.Timeout | None = Field(
+        None, alias="timeout"
+    )
+    """Timeout for requests to Claude API, in seconds or as an `anthropic.Timeout`.
+
+    `None` (the default) means no timeout. When left unset and `http_client` /
+    `http_async_client` is passed with its own non-default timeout, that client's
+    timeout applies. Values `<= 0` are ignored, leaving the SDK default (10 minutes).
+    """
 
     # sdk default = 2: https://github.com/anthropics/anthropic-sdk-python?tab=readme-ov-file#retries
     max_retries: int = 2
@@ -1864,7 +1871,11 @@ class ChatAnthropic(BaseChatModel):
             "model_kwargs": self.model_kwargs,
             "streaming": self.streaming,
             "max_retries": self.max_retries,
-            "default_request_timeout": self.default_request_timeout,
+            "default_request_timeout": (
+                self.default_request_timeout.as_dict()
+                if isinstance(self.default_request_timeout, anthropic.Timeout)
+                else self.default_request_timeout
+            ),
             "thinking": self.thinking,
             "output_config": output_config or self.output_config,
         }
@@ -2019,10 +2030,30 @@ class ChatAnthropic(BaseChatModel):
         # value <= 0 indicates the param should be ignored. None is a meaningful value
         # for Anthropic client and treated differently than not specifying the param at
         # all.
-        if self.default_request_timeout is None or self.default_request_timeout > 0:
-            client_params["timeout"] = self.default_request_timeout
+        timeout = self.default_request_timeout
+        if isinstance(timeout, anthropic.Timeout) or timeout is None or timeout > 0:
+            client_params["timeout"] = timeout
 
         return client_params
+
+    def _custom_http_client_params(self, http_client: Any) -> dict[str, Any]:
+        """Client params for a user-supplied http client.
+
+        With `timeout` unset, defer to the custom client's own timeout rather than
+        overriding it with `None`. Only when that timeout is non-default, though: the
+        SDK maps httpx's default to its own `DEFAULT_TIMEOUT`, which turns on its
+        "streaming is required" guard for large `max_tokens` on non-streaming calls.
+        """
+        client_params = self._client_params
+        if "default_request_timeout" in self.model_fields_set:
+            return client_params
+        client_timeout = getattr(http_client, "timeout", None)
+        if client_timeout is None or client_timeout in (
+            anthropic.Timeout(5.0),  # httpx's default
+            anthropic.DEFAULT_TIMEOUT,
+        ):
+            return client_params
+        return {k: v for k, v in client_params.items() if k != "timeout"}
 
     @cached_property
     def _client(self) -> anthropic.Client:
@@ -2030,7 +2061,10 @@ class ChatAnthropic(BaseChatModel):
             return self.client
         client_params = self._client_params
         if self.http_client is not None:
-            return anthropic.Client(**client_params, http_client=self.http_client)
+            return anthropic.Client(
+                **self._custom_http_client_params(self.http_client),
+                http_client=self.http_client,
+            )
         http_client_params = {"base_url": client_params["base_url"]}
         if "timeout" in client_params:
             http_client_params["timeout"] = client_params["timeout"]
@@ -2050,7 +2084,8 @@ class ChatAnthropic(BaseChatModel):
         client_params = self._client_params
         if self.http_async_client is not None:
             return anthropic.AsyncClient(
-                **client_params, http_client=self.http_async_client
+                **self._custom_http_client_params(self.http_async_client),
+                http_client=self.http_async_client,
             )
         http_client_params = {"base_url": client_params["base_url"]}
         if "timeout" in client_params:
