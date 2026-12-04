@@ -1642,26 +1642,26 @@ class ChatAnthropic(BaseChatModel):
     stream_chunk_timeout: float | None = Field(
         default_factory=_default_stream_chunk_timeout, exclude=True
     )
-    """Seconds an async stream may go without any server-sent event before failing.
+    """Time limit in seconds for opening an async stream or waiting for an event.
 
     Applies to async streaming only (`astream`, `astream_events`, and `ainvoke`
     when streaming). Sync streaming is not affected.
 
     Bounds two waits:
 
-    - **Stream open:** the request that opens the stream (until response
-        headers arrive, including the SDK's internal retries).
+    - **Stream open:** the entire wait for the stream to open, including SDK
+        retries and backoff.
     - **Between events:** each wait for the next server-sent event once the
         stream is open.
 
     Anthropic's `ping` keepalive events count as activity. On current models,
     thinking defaults to `display: "omitted"`, which streams no deltas while the
     model thinks, so a healthy stream can go minutes with only pings. This
-    timeout therefore catches streams where Anthropic sends nothing at all,
-    rather than ones that are alive but slow.
+    timeout therefore catches silence after the stream opens without
+    interrupting a stream that keeps sending pings.
 
     Unlike `default_request_timeout`, which bounds the whole request, this
-    fails fast on silence without capping long, healthy generations.
+    bounds individual waits without capping long, healthy generations.
 
     When it fires, a `StreamChunkTimeoutError` (a `TimeoutError` subclass) is
     raised naming this setting, the model, the phase (`stream_open` or

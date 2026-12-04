@@ -4,7 +4,7 @@
 path:
 
 1. The wait for the stream to open (the awaited `messages.create(stream=True)`
-    call, which returns once response headers arrive).
+    call, including SDK retries and backoff).
 2. Each wait for the next server-sent event once the stream is open.
 
 Anthropic sends `ping` SSE events while the model works. The SDK consumes them
@@ -86,7 +86,7 @@ def _validate_stream_chunk_timeout(value: float | None) -> float | None:
 
 
 class StreamChunkTimeoutError(TimeoutError):
-    """Raised when an async stream sends nothing for `stream_chunk_timeout` seconds.
+    """Raised when an async stream does not open in time or goes silent.
 
     Subclasses `TimeoutError` (which is `asyncio.TimeoutError` on Python 3.11+),
     so existing `except TimeoutError:` handlers keep catching it.
@@ -96,8 +96,8 @@ class StreamChunkTimeoutError(TimeoutError):
     - `timeout_s`: the configured timeout.
     - `model_name`: the model that was called.
     - `chunks_received`: stream events received before the stall.
-    - `phase`: `"stream_open"` if the stream never opened (no response
-        headers), `"stream"` if it went silent after opening.
+    - `phase`: `"stream_open"` if the stream did not open before the deadline,
+        `"stream"` if it went silent after opening.
     """
 
     def __init__(
@@ -115,15 +115,19 @@ class StreamChunkTimeoutError(TimeoutError):
         self.phase = phase
         context = [f"model={model_name}"] if model_name else []
         context.append(f"chunks_received={chunks_received}")
-        what = (
-            "Stream did not open (no response headers)"
-            if phase == "stream_open"
-            else "No streaming event received"
-        )
+        if phase == "stream_open":
+            detail = (
+                f"Stream did not open within {timeout_s:.1f}s, "
+                "including SDK retries and backoff."
+            )
+        else:
+            detail = (
+                f"No streaming event received for {timeout_s:.1f}s. "
+                "Keepalive pings count as events."
+            )
         super().__init__(
-            f"{what} for {timeout_s:.1f}s ({', '.join(context)}). The "
-            f"connection may be open, but Anthropic sent no events (keepalive "
-            f"pings count as events). Tune or disable via the `stream_chunk_timeout` "
+            f"{detail} ({', '.join(context)}). "
+            f"Tune or disable via the `stream_chunk_timeout` "
             f"constructor kwarg (set to None or 0 to disable) or the "
             f"`{STREAM_CHUNK_TIMEOUT_ENV_VAR}` env var."
         )
@@ -155,7 +159,7 @@ async def _await_stream_open(
 ) -> T:
     """Await `awaitable` (the stream-open request), bounded by `timeout_s`.
 
-    The bound covers the whole SDK call, including its internal retries.
+    The bound covers the whole SDK call, including retries and backoff.
     """
     if not timeout_s or timeout_s <= 0:
         return await awaitable

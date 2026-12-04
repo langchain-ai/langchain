@@ -126,6 +126,9 @@ async def test_stream_open_hang_fails_fast() -> None:
     assert err.phase == "stream_open"
     assert err.chunks_received == 0
     assert err.model_name == MODEL_NAME
+    assert str(err).startswith(
+        "Stream did not open within 0.1s, including SDK retries and backoff."
+    )
     assert "stream_chunk_timeout" in str(err)
     assert STREAM_CHUNK_TIMEOUT_ENV_VAR in str(err)
 
