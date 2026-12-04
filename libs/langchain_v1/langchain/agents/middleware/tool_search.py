@@ -352,7 +352,7 @@ def _embedding_documents(
 
 
 def format_tool_search_results(
-    hits: Sequence[SearchHit], loading: Literal["bind", "dispatch"]
+    hits: Sequence[SearchHit], loading: Literal["bind", "dispatch"] | None
 ) -> str:
     """Format search results for the model using the default tool search layout.
 
@@ -369,7 +369,7 @@ def format_tool_search_results(
         lines = [f"- {hit.tool.name}: {hit.tool.description}" for hit in hits]
         return "Found tools, now available to call:\n" + "\n".join(lines) + _SEARCH_AGAIN
     specs = [convert_to_openai_tool(hit.tool)["function"] for hit in hits]
-    run = f". Run one with {DISPATCH_TOOL_NAME}(name, arguments)"
+    run = f". Run one with {DISPATCH_TOOL_NAME}(name, arguments)" if loading else ""
     return f"Found tools{run}:\n" + json.dumps(specs, indent=1) + _SEARCH_AGAIN
 
 
@@ -386,6 +386,11 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
     result carries each found tool's schema and the model runs one through
     `call_tool(name, arguments)`. The call is recorded in state under the tool's
     own name, so approval, limits and tracing treat it as a direct call.
+
+    With `loading=None`, the middleware only searches. The search result carries
+    each found tool's schema, the tool list never changes and there is no
+    `call_tool`. Use it when the model runs tools another way, such as from code.
+    List the middleware that runs them before this one, so it sees the hidden tools.
 
     Place this middleware after any middleware that swaps the model, and before
     prompt caching, so it shapes the final request.
@@ -406,9 +411,9 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         *,
         retriever: ToolRetriever,
         searchable_tools: Sequence[str | BaseTool] | None = None,
-        loading: Literal["bind", "dispatch"] = "bind",
+        loading: Literal["bind", "dispatch"] | None = "bind",
         format_results: Callable[
-            [Sequence[SearchHit], Literal["bind", "dispatch"]],
+            [Sequence[SearchHit], Literal["bind", "dispatch"] | None],
             str | list[str | dict[str, Any]],
         ]
         | None = None,
@@ -423,7 +428,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
                 tools whose `extras` set `defer_loading`.
             loading: How the model reaches a found tool. `"bind"` makes it an
                 ordinary tool. `"dispatch"` keeps the tool list fixed and runs it
-                through `call_tool`.
+                through `call_tool`. `None` keeps the tool list fixed and adds no
+                way to run it.
             format_results: Customize model-visible search content from the ranked
                 hits and loading mode. Defaults to `format_tool_search_results`,
                 which can also be called by custom formatters. The message artifact
@@ -479,7 +485,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             artifact=names,
         )
         update: dict[str, Any] = {"messages": [message]}
-        update["tool_search_loaded"] = dict.fromkeys(names, runtime.tool_call_id)
+        if self.loading is not None:
+            update["tool_search_loaded"] = dict.fromkeys(names, runtime.tool_call_id)
         return Command(update=update)
 
     def _search_tool(self) -> BaseTool:
@@ -506,7 +513,9 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
                 if self._search_tool_description is not None
                 else "Search for more tools by describing the capability you need. "
                 + (
-                    f"Run the tools it finds with {DISPATCH_TOOL_NAME}(name, arguments)."
+                    "The result gives each found tool's name and input schema."
+                    if self.loading is None
+                    else f"Run the tools it finds with {DISPATCH_TOOL_NAME}(name, arguments)."
                     if self.loading == "dispatch"
                     else "Tools it finds become available on your next turn."
                 )
@@ -608,12 +617,13 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
 
     def _prepare(self, request: ModelRequest[ContextT]) -> ModelRequest[ContextT]:
         self._validate(request.tools)
+        kept = [tool for tool in request.tools if not self._is_searchable(tool)]
+        if self.loading is None:
+            return request.override(tools=kept)
         if self.loading == "dispatch":
-            kept = [tool for tool in request.tools if not self._is_searchable(tool)]
             return request.override(tools=kept, messages=self._to_dispatch_calls(request))
         loaded = _loaded(request.state)
         found = {tool.name: tool for tool in request.tools if self._is_searchable(tool)}
-        kept = [tool for tool in request.tools if not self._is_searchable(tool)]
         kept.extend(_without_defer(found[name]) for name in loaded if name in found)
         return request.override(tools=kept)
 
@@ -627,6 +637,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         A run that starts from copied messages, such as a forked subagent, has the
         search results but not the private record of what they loaded.
         """
+        if self.loading is None:
+            return None
         loaded = _loaded(state)
         missing = {
             name: anchor
