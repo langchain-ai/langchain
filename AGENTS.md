@@ -333,7 +333,7 @@ Each partner package is released independently. The full flow is:
 
 ### Downstream compatibility checks
 
-Before publishing a `langchain-core` or `langchain` release that changes observable behavior, test affected consumers against the exact built wheel. The [release workflow](.github/workflows/_release.yml) already checks the Deep Agents SDK and, for core, selected published partner packages. Supplement it with focused checks for affected consumers outside that matrix (for example, LangGraph, Talon, or Robin for changes to message semantics). Record the wheel version, the checks and their results, and any gaps for the release owner before publishing. Use a release candidate when external validation is needed.
+Before publishing a `langchain-core` or `langchain` release that changes observable behavior, test affected consumers against the exact built wheel. The [release workflow](.github/workflows/_release.yml) already checks the Deep Agents SDK and, for core, selected published partner packages. Supplement it with focused checks for affected consumers outside that matrix (for example, LangGraph for changes to message semantics). Record the wheel version, the checks and their results, and any gaps for the release owner before publishing. Use a release candidate when external validation is needed.
 
 ### PR labeling and linting
 
