@@ -74,9 +74,6 @@ END = [
     _sse("message_stop", {"type": "message_stop"}),
 ]
 
-# A script is a list of bytes (sent immediately) or floats (sleep seconds).
-Script = list[bytes | float]
-
 
 def _model(handler: Callable[[Any], Any], **kwargs: Any) -> ChatAnthropic:
     return ChatAnthropic(
@@ -88,7 +85,12 @@ def _model(handler: Callable[[Any], Any], **kwargs: Any) -> ChatAnthropic:
     )
 
 
-def _streaming_handler(script: Script) -> Callable[[Any], Any]:
+def _streaming_handler(script: list[bytes | float]) -> Callable[[Any], Any]:
+    response = _streaming_response(script)
+    return lambda _: response
+
+
+def _streaming_response(script: list[bytes | float]) -> Any:
     async def body() -> AsyncIterator[bytes]:
         for step in script:
             if isinstance(step, float):
@@ -96,12 +98,9 @@ def _streaming_handler(script: Script) -> Callable[[Any], Any]:
             else:
                 yield step
 
-    async def handler(_: Any) -> Any:
-        return httpx.Response(
-            200, headers={"content-type": "text/event-stream"}, content=body()
-        )
-
-    return handler
+    return httpx.Response(
+        200, headers={"content-type": "text/event-stream"}, content=body()
+    )
 
 
 async def _collect(llm: ChatAnthropic) -> str:
@@ -133,22 +132,33 @@ async def test_stream_open_hang_fails_fast() -> None:
     assert STREAM_CHUNK_TIMEOUT_ENV_VAR in str(err)
 
 
-async def test_mid_stream_silence_fails_with_chunks_received() -> None:
-    llm = _model(
-        _streaming_handler([MESSAGE_START, TEXT_START, TEXT_DELTA, HANG]),
-        stream_chunk_timeout=0.1,
+@pytest.mark.parametrize("keepalives", [[], [0.025, PING, 0.025, PING]])
+async def test_mid_stream_silence_closes_response(
+    keepalives: list[bytes | float], caplog: pytest.LogCaptureFixture
+) -> None:
+    response = _streaming_response(
+        [MESSAGE_START, TEXT_START, TEXT_DELTA, *keepalives, HANG]
     )
-    start = time.monotonic()
+    llm = _model(lambda _: response, stream_chunk_timeout=0.1)
     with pytest.raises(StreamChunkTimeoutError) as exc_info:
         await _collect(llm)
-    assert time.monotonic() - start < 2
+    assert isinstance(exc_info.value, TimeoutError)
     assert exc_info.value.phase == "stream"
     assert exc_info.value.chunks_received == 3
+    assert response.is_closed
+    (record,) = [
+        record.__dict__
+        for record in caplog.records
+        if getattr(record, "source", None) == "stream_chunk_timeout"
+    ]
+    assert record["model_name"] == MODEL_NAME
+    assert record["chunks_received"] == 3
+    assert record["phase"] == "stream"
 
 
 async def test_pings_keep_stream_alive() -> None:
     """Pings are dropped by the SDK but still count as liveness."""
-    pings: Script = [step for _ in range(8) for step in (0.05, PING)]
+    pings = [step for _ in range(8) for step in (0.05, PING)]
     llm = _model(
         _streaming_handler([MESSAGE_START, TEXT_START, *pings, TEXT_DELTA, *END]),
         stream_chunk_timeout=0.2,
@@ -157,25 +167,7 @@ async def test_pings_keep_stream_alive() -> None:
     assert await _collect(llm) == "hello"
 
 
-async def test_pings_stop_then_silence_fails() -> None:
-    llm = _model(
-        _streaming_handler([MESSAGE_START, 0.05, PING, 0.05, PING, HANG]),
-        stream_chunk_timeout=0.15,
-    )
-    with pytest.raises(StreamChunkTimeoutError) as exc_info:
-        await _collect(llm)
-    assert exc_info.value.chunks_received == 1
-
-
-async def test_healthy_stream_passes() -> None:
-    llm = _model(
-        _streaming_handler([MESSAGE_START, TEXT_START, TEXT_DELTA, *END]),
-        stream_chunk_timeout=5.0,
-    )
-    assert await _collect(llm) == "hello"
-
-
-@pytest.mark.parametrize("value", [None, 0, 0.0])
+@pytest.mark.parametrize("value", [None, 0])
 async def test_disabled_does_not_wrap(value: float | None) -> None:
     llm = _model(
         _streaming_handler([MESSAGE_START, TEXT_START, TEXT_DELTA, *END]),
@@ -226,11 +218,6 @@ def test_not_serialized() -> None:
     assert "stream_chunk_timeout" not in llm.model_dump()
 
 
-def test_error_is_timeout_error() -> None:
-    assert issubclass(StreamChunkTimeoutError, TimeoutError)
-    assert issubclass(StreamChunkTimeoutError, asyncio.TimeoutError)
-
-
 async def _slow_source(delay: float) -> AsyncIterator[int]:
     yield 1
     await asyncio.sleep(delay)
@@ -252,38 +239,8 @@ async def test_wrapper_ignores_untracked_keepalives() -> None:
     assert exc_info.value.chunks_received == 1
 
 
-async def test_wrapper_logs_on_fire(caplog: pytest.LogCaptureFixture) -> None:
-    with (
-        caplog.at_level(logging.WARNING, logger="langchain_anthropic"),
-        pytest.raises(StreamChunkTimeoutError),
-    ):
-        async for _ in _astream_with_chunk_timeout(
-            _slow_source(HANG), 0.05, model_name="m"
-        ):
-            pass
-    records = [
-        r
-        for r in caplog.records
-        if getattr(r, "source", None) == "stream_chunk_timeout"
-    ]
-    assert len(records) == 1
-    assert records[0].model_name == "m"  # type: ignore[attr-defined]
-    assert records[0].chunks_received == 1  # type: ignore[attr-defined]
-    assert records[0].phase == "stream"  # type: ignore[attr-defined]
-
-
 async def test_wrapper_closes_source_on_early_exit() -> None:
-    closed = False
-
-    async def source() -> AsyncIterator[int]:
-        nonlocal closed
-        try:
-            yield 1
-            yield 2
-        finally:
-            closed = True
-
-    async with aclosing(_astream_with_chunk_timeout(source(), 5.0)) as stream:
-        async for _ in stream:
-            break
-    assert closed
+    source = _slow_source(0)
+    async with aclosing(_astream_with_chunk_timeout(source, 5.0)) as stream:
+        assert await anext(stream) == 1
+    assert await anext(source, None) is None

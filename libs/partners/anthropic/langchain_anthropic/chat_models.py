@@ -1649,36 +1649,17 @@ class ChatAnthropic(BaseChatModel):
     stream_chunk_timeout: float | None = Field(
         default_factory=_default_stream_chunk_timeout, exclude=True
     )
-    """Time limit in seconds for opening an async stream or waiting for an event.
+    """Deadline in seconds for opening an async stream or waiting for an event.
 
-    Applies to async streaming only (`astream`, `astream_events`, and `ainvoke`
-    when streaming). Sync streaming is not affected.
+    The opening deadline includes SDK retries and backoff. Once open, the timer
+    runs only while waiting for the next event. Keepalive pings reset it so Claude
+    can keep thinking without sending text.
 
-    Bounds two waits:
-
-    - **Stream open:** the entire wait for the stream to open, including SDK
-        retries and backoff.
-    - **Between events:** each wait for the next server-sent event once the
-        stream is open.
-
-    Anthropic's `ping` keepalive events count as activity. On current models,
-    thinking defaults to `display: "omitted"`, which streams no deltas while the
-    model thinks, so a healthy stream can go minutes with only pings. This
-    timeout therefore catches silence after the stream opens without
-    interrupting a stream that keeps sending pings.
-
-    Unlike `default_request_timeout`, which bounds the whole request, this
-    bounds individual waits without capping long, healthy generations.
-
-    When it fires, a `StreamChunkTimeoutError` (a `TimeoutError` subclass) is
-    raised naming this setting, the model, the phase (`stream_open` or
-    `stream`), and how many events arrived before the stall. A WARNING log with
-    `extra={"source": "stream_chunk_timeout", ...}` also fires.
-
-    Defaults to 120 seconds. Set to `None` or `0` to disable. Overridable via
-    the `LANGCHAIN_ANTHROPIC_STREAM_CHUNK_TIMEOUT_S` env var. Negative values
-    (from the env var or the constructor) fall back to the default with a
-    WARNING rather than disabling the timeout.
+    Defaults to 120 seconds. Set `LANGCHAIN_ANTHROPIC_STREAM_CHUNK_TIMEOUT_S`
+    to override the default or use `None` or `0` to disable the timeout. Negative
+    values fall back to the default with a warning. If the deadline expires,
+    raises `StreamChunkTimeoutError` and logs a warning. Sync streaming and
+    non-streaming calls are unchanged.
     """
 
     thinking: dict[str, Any] | None = Field(default=None)
