@@ -6,12 +6,14 @@ import json
 import warnings
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
 from operator import itemgetter
-from typing import Any, Literal, cast
+from typing import Any, Literal, NoReturn, Self, cast
 
+import groq
 from langchain_core.callbacks import (
     AsyncCallbackManagerForLLMRun,
     CallbackManagerForLLMRun,
 )
+from langchain_core.exceptions import ContextOverflowError
 from langchain_core.language_models import (
     LanguageModelInput,
     ModelProfile,
@@ -62,13 +64,24 @@ from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResu
 from langchain_core.runnables import Runnable, RunnableMap, RunnablePassthrough
 from langchain_core.tools import BaseTool
 from langchain_core.utils import from_env, get_pydantic_field_names, secret_from_env
+from langchain_core.utils._gateway import (
+    _apply_gateway_config,
+    _gateway_headers,
+    _with_gateway_headers,
+)
 from langchain_core.utils.function_calling import (
     convert_to_json_schema,
     convert_to_openai_tool,
 )
 from langchain_core.utils.pydantic import is_basemodel_subclass
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
-from typing_extensions import Self
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    SecretStr,
+    model_validator,
+)
 
 from langchain_groq._compat import _convert_from_v1_to_groq
 from langchain_groq._version import __version__
@@ -86,6 +99,39 @@ _STRICT_STRUCTURED_OUTPUT_MODELS = frozenset(
 def _get_default_model_profile(model_name: str) -> ModelProfile:
     default = _MODEL_PROFILES.get(model_name) or {}
     return default.copy()
+
+
+class GroqContextOverflowError(groq.BadRequestError, ContextOverflowError):
+    """`BadRequestError` raised when input exceeds Groq's context limit."""
+
+
+def _handle_groq_invalid_request(e: groq.BadRequestError) -> NoReturn:
+    """Promote context-length errors to `GroqContextOverflowError`.
+
+    Groq surfaces an over-long prompt as a 400 `BadRequestError`, but the body
+    shape varies by model and API version, so detection covers each observed
+    form:
+
+    - The current API (verified live) returns no error code; the message reads
+        "Please reduce the length of the messages or completion.", matched by
+        `"reduce the length"`. This is the signal that actually fires today.
+    - Some responses instead carry `"code": "context_length_exceeded"` in the
+        body (see letta-ai/letta#1963), which the SDK folds into `str(e)` and is
+        matched by the substring check.
+    - The `getattr` check is forward-compatible defense in case a future SDK
+        exposes the code as an attribute; no current version does.
+
+    Always raises: `GroqContextOverflowError` for a context overflow, otherwise
+    the original error unchanged. Callers depend on this (`NoReturn`) so that
+    code after the call site can assume the request did not overflow.
+    """
+    if (
+        getattr(e, "code", None) == "context_length_exceeded"
+        or "context_length_exceeded" in str(e)
+        or "reduce the length" in str(e)
+    ):
+        raise GroqContextOverflowError(str(e), response=e.response, body=e.body) from e
+    raise e
 
 
 class ChatGroq(BaseChatModel):
@@ -451,6 +497,9 @@ class ChatGroq(BaseChatModel):
 
     default_headers: Mapping[str, str] | None = None
 
+    _langsmith_gateway_headers: dict[str, str] | None = PrivateAttr(default=None)
+    """Headers from `langsmith_gateway`, sent by the client but never serialized."""
+
     default_query: Mapping[str, object] | None = None
 
     # Configure a custom httpx client. See the
@@ -499,6 +548,27 @@ class ChatGroq(BaseChatModel):
         values["model_kwargs"] = extra
         return values
 
+    @model_validator(mode="before")
+    @classmethod
+    def _apply_groq_gateway_config(cls, values: Any) -> Any:
+        """Resolve the base URL and API key, applying LangSmith gateway settings.
+
+        Routes through the gateway when `LANGSMITH_GATEWAY` is set or the model is
+        built inside `langsmith_gateway`. See `langchain_core.utils._gateway` for
+        precedence.
+        """
+        if isinstance(values, dict):
+            _apply_gateway_config(
+                values,
+                cls,
+                base_url_field="groq_api_base",
+                api_key_field="groq_api_key",
+                provider_path="groq",
+                base_url_env="GROQ_API_BASE",
+                api_key_env="GROQ_API_KEY",
+            )
+        return values
+
     @model_validator(mode="after")
     def validate_environment(self) -> Self:
         """Validate that api key and python package exists in environment."""
@@ -511,8 +581,11 @@ class ChatGroq(BaseChatModel):
         if self.temperature == 0:
             self.temperature = 1e-8
 
+        if self._langsmith_gateway_headers is None:
+            self._langsmith_gateway_headers = _gateway_headers()
         default_headers = {"User-Agent": f"langchain/{__version__}"} | dict(
-            self.default_headers or {}
+            _with_gateway_headers(self.default_headers, self._langsmith_gateway_headers)
+            or {}
         )
 
         client_params: dict[str, Any] = {
@@ -526,25 +599,14 @@ class ChatGroq(BaseChatModel):
             "default_query": self.default_query,
         }
 
-        try:
-            import groq  # noqa: PLC0415
-
-            sync_specific: dict[str, Any] = {"http_client": self.http_client}
-            if not self.client:
-                self.client = groq.Groq(
-                    **client_params, **sync_specific
-                ).chat.completions
-            if not self.async_client:
-                async_specific: dict[str, Any] = {"http_client": self.http_async_client}
-                self.async_client = groq.AsyncGroq(
-                    **client_params, **async_specific
-                ).chat.completions
-        except ImportError as exc:
-            msg = (
-                "Could not import groq python package. "
-                "Please install it with `pip install groq`."
-            )
-            raise ImportError(msg) from exc
+        sync_specific: dict[str, Any] = {"http_client": self.http_client}
+        if not self.client:
+            self.client = groq.Groq(**client_params, **sync_specific).chat.completions
+        if not self.async_client:
+            async_specific: dict[str, Any] = {"http_client": self.http_async_client}
+            self.async_client = groq.AsyncGroq(
+                **client_params, **async_specific
+            ).chat.completions
         return self
 
     @model_validator(mode="after")
@@ -630,11 +692,11 @@ class ChatGroq(BaseChatModel):
             )
             return generate_from_stream(stream_iter)
         message_dicts, params = self._create_message_dicts(messages, stop)
-        params = {
-            **params,
-            **kwargs,
-        }
-        response = self.client.create(messages=message_dicts, **params)
+        params = self._filter_gateway_headers({**params, **kwargs})
+        try:
+            response = self.client.create(messages=message_dicts, **params)
+        except groq.BadRequestError as e:
+            _handle_groq_invalid_request(e)
         return self._create_chat_result(response, params)
 
     async def _agenerate(
@@ -651,11 +713,11 @@ class ChatGroq(BaseChatModel):
             return await agenerate_from_stream(stream_iter)
 
         message_dicts, params = self._create_message_dicts(messages, stop)
-        params = {
-            **params,
-            **kwargs,
-        }
-        response = await self.async_client.create(messages=message_dicts, **params)
+        params = self._filter_gateway_headers({**params, **kwargs})
+        try:
+            response = await self.async_client.create(messages=message_dicts, **params)
+        except groq.BadRequestError as e:
+            _handle_groq_invalid_request(e)
         return self._create_chat_result(response, params)
 
     def _stream(
@@ -667,10 +729,14 @@ class ChatGroq(BaseChatModel):
     ) -> Iterator[ChatGenerationChunk]:
         message_dicts, params = self._create_message_dicts(messages, stop)
 
-        params = {**params, **kwargs, "stream": True}
+        params = self._filter_gateway_headers({**params, **kwargs, "stream": True})
 
+        try:
+            stream = self.client.create(messages=message_dicts, **params)
+        except groq.BadRequestError as e:
+            _handle_groq_invalid_request(e)
         default_chunk_class: type[BaseMessageChunk] = AIMessageChunk
-        for chunk in self.client.create(messages=message_dicts, **params):
+        for chunk in stream:
             if not isinstance(chunk, dict):
                 chunk = chunk.model_dump()  # noqa: PLW2901
             if len(chunk["choices"]) == 0:
@@ -719,12 +785,14 @@ class ChatGroq(BaseChatModel):
     ) -> AsyncIterator[ChatGenerationChunk]:
         message_dicts, params = self._create_message_dicts(messages, stop)
 
-        params = {**params, **kwargs, "stream": True}
+        params = self._filter_gateway_headers({**params, **kwargs, "stream": True})
 
+        try:
+            stream = await self.async_client.create(messages=message_dicts, **params)
+        except groq.BadRequestError as e:
+            _handle_groq_invalid_request(e)
         default_chunk_class: type[BaseMessageChunk] = AIMessageChunk
-        async for chunk in await self.async_client.create(
-            messages=message_dicts, **params
-        ):
+        async for chunk in stream:
             if not isinstance(chunk, dict):
                 chunk = chunk.model_dump()  # noqa: PLW2901
             if len(chunk["choices"]) == 0:
@@ -769,6 +837,18 @@ class ChatGroq(BaseChatModel):
     #
     # Internal methods
     #
+    def _filter_gateway_headers(self, params: dict[str, Any]) -> dict[str, Any]:
+        if self._langsmith_gateway_headers and isinstance(
+            params.get("extra_headers"), Mapping
+        ):
+            protected = {name.lower() for name in self._langsmith_gateway_headers}
+            params["extra_headers"] = {
+                name: value
+                for name, value in params["extra_headers"].items()
+                if name.lower() not in protected
+            }
+        return params
+
     @property
     def _default_params(self) -> dict[str, Any]:
         """Get the default parameters for calling Groq API."""
@@ -962,19 +1042,8 @@ class ChatGroq(BaseChatModel):
                 Learn more about the differences between the methods and which models
                 support which methods [here](https://console.groq.com/docs/structured-outputs).
 
-            method:
-                The method for steering model generation, either `'function_calling'`
-                or `'json_mode'`. If `'function_calling'` then the schema will be converted
-                to an OpenAI function and the returned model will make use of the
-                function-calling API. If `'json_mode'` then JSON mode will be used.
-
-                !!! note
-                    If using `'json_mode'` then you must include instructions for formatting
-                    the output into the desired schema into the model call. (either via the
-                    prompt itself or in the system message/prompt/instructions).
-
                 !!! warning
-                    `'json_mode'` does not support streaming responses stop sequences.
+                    `'json_mode'` does not support streaming responses or stop sequences.
 
             include_raw:
                 If `False` then only the parsed structured output is returned.

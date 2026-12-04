@@ -49,6 +49,7 @@ from langchain_core.load.serializable import (
     SerializedConstructor,
     SerializedNotImplemented,
 )
+from langchain_core.messages import AIMessageChunk
 from langchain_core.runnables.config import (
     RunnableConfig,
     acall_func_with_variable_args,
@@ -96,6 +97,7 @@ from langchain_core.tracers.root_listeners import (
     AsyncRootListenersTracer,
     RootListenersTracer,
 )
+from langchain_core.utils._signature import _signature_parameters
 from langchain_core.utils.aiter import aclosing, atee
 from langchain_core.utils.iter import safetee
 from langchain_core.utils.pydantic import (
@@ -128,6 +130,68 @@ if TYPE_CHECKING:
 Other = TypeVar("Other")
 
 _RUNNABLE_GENERIC_NUM_ARGS = 2  # Input and Output
+
+
+class _ChunkAccumulator:
+    """Adds up streamed chunks with `+`, as if one at a time.
+
+    Leading `AIMessageChunk`s are kept until the value is read, then merged in one
+    addition: every `AIMessageChunk` addition re-parses the tool call arguments
+    received so far, so adding them one at a time is quadratic in a tool call's
+    length. If that addition raises, they are added one at a time after all.
+
+    A chunk that can't be added replaces the value. After that, with
+    `stop_after_unaddable`, every later chunk replaces it too.
+    """
+
+    def __init__(self, *, stop_after_unaddable: bool) -> None:
+        self._value: Any = None
+        self._addable = True
+        self._stop_after_unaddable = stop_after_unaddable
+        self._message_chunks: list[AIMessageChunk] = []
+
+    @property
+    def value(self) -> Any:
+        self._flush()
+        return self._value
+
+    def value_for_error(self) -> Any:
+        """Return `value`, or what was merged so far if merging raises.
+
+        For error handlers, so a failed merge can't replace the error being
+        reported.
+        """
+        try:
+            return self.value
+        except Exception:
+            return self._value
+
+    def add(self, chunk: Any) -> None:
+        if self._value is None and self._addable and isinstance(chunk, AIMessageChunk):
+            self._message_chunks.append(chunk)
+        else:
+            self._flush()
+            self._add(chunk)
+
+    def _flush(self) -> None:
+        if not self._message_chunks:
+            return
+        chunks, self._message_chunks = self._message_chunks, []
+        try:
+            self._value = chunks[0] + chunks[1:] if len(chunks) > 1 else chunks[0]
+        except TypeError:
+            for chunk in chunks:
+                self._add(chunk)
+
+    def _add(self, chunk: Any) -> None:
+        if self._value is None or not self._addable:
+            self._value = chunk
+            return
+        try:
+            self._value = self._value + chunk
+        except TypeError:
+            self._value = chunk
+            self._addable = not self._stop_after_unaddable
 
 
 class Runnable(ABC, Generic[Input, Output]):
@@ -663,6 +727,12 @@ class Runnable(ABC, Generic[Input, Output]):
 
         Returns:
             A new `Runnable`.
+
+        Raises:
+            TypeError: If `other` cannot be coerced to a `Runnable`. This method does
+                not return `NotImplemented`, to avoid delegating LCEL composition to
+                unrelated reflected `|` implementations. To interoperate, implement
+                `Runnable`, make the object callable, or define `__or__` on the left.
         """
         return RunnableSequence(self, coerce_to_runnable(other))
 
@@ -706,6 +776,12 @@ class Runnable(ABC, Generic[Input, Output]):
 
         Returns:
             A new `Runnable`.
+
+        Raises:
+            TypeError: If `other` cannot be coerced to a `Runnable`. This method does
+                not return `NotImplemented`, to avoid delegating LCEL composition to
+                unrelated reflected `|` implementations. To interoperate, implement
+                `Runnable`, make the object callable, or define `__or__` on the left.
         """
         return RunnableSequence(coerce_to_runnable(other), self)
 
@@ -1516,13 +1592,13 @@ class Runnable(ABC, Generic[Input, Output]):
             await adispatch_custom_event(
                 "progress_event",
                 {"message": "Finished step 1 of 3"},
-                config=config # Must be included for python < 3.10
+                config=config
             )
             await asyncio.sleep(1) # Placeholder for some slow operation
             await adispatch_custom_event(
                 "progress_event",
                 {"message": "Finished step 2 of 3"},
-                config=config # Must be included for python < 3.10
+                config=config
             )
             await asyncio.sleep(1) # Placeholder for some slow operation
             return "Done"
@@ -1546,9 +1622,10 @@ class Runnable(ABC, Generic[Input, Output]):
                 protocol and is only supported on `Runnable` subclasses that
                 implement it (currently `BaseChatModel` and
                 `langgraph.CompiledGraph`); on a generic `Runnable` it raises
-                `NotImplementedError`. The `'v3'` API is in beta and may
-                change. See the subclass override (e.g.
-                `BaseChatModel.astream_events`) for the v3 return shape.
+                `NotImplementedError`. The `'v3'` API is deprecated; use
+                `astream()` or `astream_events(version="v2")` instead.
+                See the subclass override (e.g. `BaseChatModel.astream_events`)
+                for the v3 return shape.
 
                 `'v1'` is retained for backwards compatibility and will be
                 deprecated in `0.4.0`. Custom events are only surfaced in
@@ -1705,6 +1782,11 @@ class Runnable(ABC, Generic[Input, Output]):
         override this method. All other versions and base-class calls raise
         `NotImplementedError`.
 
+        !!! warning "Deprecated v3 streaming API"
+
+            `version="v3"` is deprecated. Use `stream()` or
+            `astream_events(version="v2")` instead.
+
         Args:
             input: The input to the `Runnable`.
             config: The config to use for the `Runnable`.
@@ -1767,7 +1849,7 @@ class Runnable(ABC, Generic[Input, Output]):
             The output of the `Runnable`.
 
         """
-        final: Input
+        accumulated = _ChunkAccumulator(stop_after_unaddable=False)
         got_first_val = False
 
         for ichunk in input:
@@ -1778,17 +1860,11 @@ class Runnable(ABC, Generic[Input, Output]):
             # If the input is not addable, then we'll assume that we can
             # only operate on the last chunk,
             # and we'll iterate until we get to the last chunk.
-            if not got_first_val:
-                final = ichunk
-                got_first_val = True
-            else:
-                try:
-                    final = final + ichunk  # type: ignore[operator]
-                except TypeError:
-                    final = ichunk
+            accumulated.add(ichunk)
+            got_first_val = True
 
         if got_first_val:
-            yield from self.stream(final, config, **kwargs)
+            yield from self.stream(accumulated.value, config, **kwargs)
 
     async def atransform(
         self,
@@ -1812,7 +1888,7 @@ class Runnable(ABC, Generic[Input, Output]):
             The output of the `Runnable`.
 
         """
-        final: Input
+        accumulated = _ChunkAccumulator(stop_after_unaddable=False)
         got_first_val = False
 
         async for ichunk in input:
@@ -1823,17 +1899,11 @@ class Runnable(ABC, Generic[Input, Output]):
             # If the input is not addable, then we'll assume that we can
             # only operate on the last chunk,
             # and we'll iterate until we get to the last chunk.
-            if not got_first_val:
-                final = ichunk
-                got_first_val = True
-            else:
-                try:
-                    final = final + ichunk  # type: ignore[operator]
-                except TypeError:
-                    final = ichunk
+            accumulated.add(ichunk)
+            got_first_val = True
 
         if got_first_val:
-            async for output in self.astream(final, config, **kwargs):
+            async for output in self.astream(accumulated.value, config, **kwargs):
                 yield output
 
     def bind(self, **kwargs: Any) -> Runnable[Input, Output]:
@@ -2089,7 +2159,8 @@ class Runnable(ABC, Generic[Input, Output]):
     def with_retry(
         self,
         *,
-        retry_if_exception_type: tuple[type[BaseException], ...] = (Exception,),
+        retry_if_exception_type: tuple[type[BaseException], ...]
+        | Callable[[BaseException], bool] = (Exception,),
         wait_exponential_jitter: bool = True,
         exponential_jitter_params: ExponentialJitterParams | None = None,
         stop_after_attempt: int = 3,
@@ -2097,7 +2168,9 @@ class Runnable(ABC, Generic[Input, Output]):
         """Create a new `Runnable` that retries the original `Runnable` on exceptions.
 
         Args:
-            retry_if_exception_type: A tuple of exception types to retry on.
+            retry_if_exception_type: A tuple of exception types to retry on, or a
+                callable that receives the raised exception and returns whether to
+                retry it.
             wait_exponential_jitter: Whether to add jitter to the wait
                 time between retries.
             stop_after_attempt: The maximum number of attempts to make before
@@ -2514,10 +2587,9 @@ class Runnable(ABC, Generic[Input, Output]):
         # tee the input so we can iterate over it twice
         input_for_tracing, input_for_transform = tee(inputs, 2)
         # Start the input iterator to ensure the input Runnable starts before this one
-        final_input: Input | None = next(input_for_tracing, None)
-        final_input_supported = True
-        final_output: Output | None = None
-        final_output_supported = True
+        final_input = _ChunkAccumulator(stop_after_unaddable=True)
+        final_input.add(next(input_for_tracing, None))
+        final_output = _ChunkAccumulator(stop_after_unaddable=True)
 
         config = ensure_config(config)
         callback_manager = get_callback_manager_for_config(config)
@@ -2554,36 +2626,20 @@ class Runnable(ABC, Generic[Input, Output]):
                     while True:
                         chunk: Output = context.run(next, iterator)
                         yield chunk
-                        if final_output_supported:
-                            if final_output is None:
-                                final_output = chunk
-                            else:
-                                try:
-                                    final_output = final_output + chunk  # type: ignore[operator]
-                                except TypeError:
-                                    final_output = chunk
-                                    final_output_supported = False
-                        else:
-                            final_output = chunk
+                        final_output.add(chunk)
                 except (StopIteration, GeneratorExit):
                     pass
                 for ichunk in input_for_tracing:
-                    if final_input_supported:
-                        if final_input is None:
-                            final_input = ichunk
-                        else:
-                            try:
-                                final_input = final_input + ichunk  # type: ignore[operator]
-                            except TypeError:
-                                final_input = ichunk
-                                final_input_supported = False
-                    else:
-                        final_input = ichunk
+                    final_input.add(ichunk)
+                # Reading a value merges its chunks, which can raise; read them here
+                # so the run still ends, inputs first so the error path has them.
+                merged_input = final_input.value
+                merged_output = final_output.value
         except BaseException as e:
-            run_manager.on_chain_error(e, inputs=final_input)
+            run_manager.on_chain_error(e, inputs=final_input.value_for_error())
             raise
         else:
-            run_manager.on_chain_end(final_output, inputs=final_input)
+            run_manager.on_chain_end(merged_output, inputs=merged_input)
 
     async def _atransform_stream_with_config(
         self,
@@ -2615,10 +2671,9 @@ class Runnable(ABC, Generic[Input, Output]):
         # tee the input so we can iterate over it twice
         input_for_tracing, input_for_transform = atee(inputs, 2)
         # Start the input iterator to ensure the input Runnable starts before this one
-        final_input: Input | None = await anext(input_for_tracing, None)
-        final_input_supported = True
-        final_output: Output | None = None
-        final_output_supported = True
+        final_input = _ChunkAccumulator(stop_after_unaddable=True)
+        final_input.add(await anext(input_for_tracing, None))
+        final_output = _ChunkAccumulator(stop_after_unaddable=True)
 
         config = ensure_config(config)
         callback_manager = get_async_callback_manager_for_config(config)
@@ -2658,36 +2713,18 @@ class Runnable(ABC, Generic[Input, Output]):
                     while True:
                         chunk = await coro_with_context(anext(iterator), context)
                         yield chunk
-                        if final_output_supported:
-                            if final_output is None:
-                                final_output = chunk
-                            else:
-                                try:
-                                    final_output = final_output + chunk
-                                except TypeError:
-                                    final_output = chunk
-                                    final_output_supported = False
-                        else:
-                            final_output = chunk
+                        final_output.add(chunk)
                 except StopAsyncIteration:
                     pass
                 async for ichunk in input_for_tracing:
-                    if final_input_supported:
-                        if final_input is None:
-                            final_input = ichunk
-                        else:
-                            try:
-                                final_input = final_input + ichunk  # type: ignore[operator]
-                            except TypeError:
-                                final_input = ichunk
-                                final_input_supported = False
-                    else:
-                        final_input = ichunk
+                    final_input.add(ichunk)
+                merged_input = final_input.value
+                merged_output = final_output.value
         except BaseException as e:
-            await run_manager.on_chain_error(e, inputs=final_input)
+            await run_manager.on_chain_error(e, inputs=final_input.value_for_error())
             raise
         else:
-            await run_manager.on_chain_end(final_output, inputs=final_input)
+            await run_manager.on_chain_end(merged_output, inputs=merged_input)
         finally:
             if iterator_ is not None and hasattr(iterator_, "aclose"):
                 await iterator_.aclose()
@@ -2927,7 +2964,7 @@ class RunnableSerializable(Serializable, Runnable[Input, Output]):
             from langchain_openai import ChatOpenAI
 
             model = ChatAnthropic(
-                model_name="claude-sonnet-4-5-20250929"
+                model_name="claude-sonnet-5-5"
             ).configurable_alternatives(
                 ConfigurableField(id="llm"),
                 default_key="anthropic",
@@ -2935,13 +2972,13 @@ class RunnableSerializable(Serializable, Runnable[Input, Output]):
             )
 
             # uses the default model ChatAnthropic
-            print(model.invoke("which organization created you?").content)
+            print(model.invoke("which organization created you?").text)
 
             # uses ChatOpenAI
             print(
                 model.with_config(configurable={"llm": "openai"})
                 .invoke("which organization created you?")
-                .content
+                .text
             )
             ```
         """
@@ -4276,8 +4313,7 @@ class RunnableParallel(RunnableSerializable[Input, dict[str, Any]]):
                 for future in completed_futures:
                     (step_name, generator) = futures.pop(future)
                     try:
-                        chunk = AddableDict({step_name: future.result()})
-                        yield chunk
+                        yield AddableDict({step_name: future.result()})
                         futures[executor.submit(next, generator)] = (
                             step_name,
                             generator,
@@ -4349,8 +4385,7 @@ class RunnableParallel(RunnableSerializable[Input, dict[str, Any]]):
             for task in completed_tasks:
                 (step_name, generator) = tasks.pop(task)
                 try:
-                    chunk = AddableDict({step_name: task.result()})
-                    yield chunk
+                    yield AddableDict({step_name: task.result()})
                     new_task = asyncio.create_task(get_next_chunk(generator))
                     tasks[new_task] = (step_name, generator)
                 except StopAsyncIteration:
@@ -5151,7 +5186,7 @@ class RunnableLambda(Runnable[Input, Output]):
         **kwargs: Any,
     ) -> Output:
         if inspect.isgeneratorfunction(self.func):
-            output: Output | None = None
+            accumulated = _ChunkAccumulator(stop_after_unaddable=False)
             for chunk in call_func_with_variable_args(
                 cast("Callable[[Input], Iterator[Output]]", self.func),
                 input_,
@@ -5159,13 +5194,8 @@ class RunnableLambda(Runnable[Input, Output]):
                 run_manager,
                 **kwargs,
             ):
-                if output is None:
-                    output = chunk
-                else:
-                    try:
-                        output = output + chunk  # type: ignore[operator]
-                    except TypeError:
-                        output = chunk
+                accumulated.add(chunk)
+            output: Output | None = accumulated.value
         else:
             output = call_func_with_variable_args(
                 self.func, input_, config, run_manager, **kwargs
@@ -5206,7 +5236,7 @@ class RunnableLambda(Runnable[Input, Output]):
                     config: RunnableConfig,
                     **kwargs: Any,
                 ) -> Output:
-                    output: Output | None = None
+                    accumulated = _ChunkAccumulator(stop_after_unaddable=False)
                     for chunk in call_func_with_variable_args(
                         cast("Callable[[Input], Iterator[Output]]", self.func),
                         value,
@@ -5214,14 +5244,8 @@ class RunnableLambda(Runnable[Input, Output]):
                         run_manager.get_sync(),
                         **kwargs,
                     ):
-                        if output is None:
-                            output = chunk
-                        else:
-                            try:
-                                output = output + chunk  # type: ignore[operator]
-                            except TypeError:
-                                output = chunk
-                    return cast("Output", output)
+                        accumulated.add(chunk)
+                    return cast("Output", accumulated.value)
 
             else:
 
@@ -5242,7 +5266,7 @@ class RunnableLambda(Runnable[Input, Output]):
             afunc = f
 
         if is_async_generator(afunc):
-            output: Output | None = None
+            accumulated = _ChunkAccumulator(stop_after_unaddable=False)
             async with aclosing(
                 cast(
                     "AsyncGenerator[Any, Any]",
@@ -5259,13 +5283,8 @@ class RunnableLambda(Runnable[Input, Output]):
                     "AsyncIterator[Output]",
                     stream,
                 ):
-                    if output is None:
-                        output = chunk
-                    else:
-                        try:
-                            output = output + chunk  # type: ignore[operator]
-                        except TypeError:
-                            output = chunk
+                    accumulated.add(chunk)
+            output: Output | None = accumulated.value
         else:
             output = await acall_func_with_variable_args(
                 cast("Callable[..., Any]", afunc), value, config, run_manager, **kwargs
@@ -5352,34 +5371,26 @@ class RunnableLambda(Runnable[Input, Output]):
         **kwargs: Any,
     ) -> Iterator[Output]:
         final: Input
+        accumulated_input = _ChunkAccumulator(stop_after_unaddable=False)
         got_first_val = False
         for ichunk in chunks:
             # By definitions, RunnableLambdas consume all input before emitting output.
             # If the input is not addable, then we'll assume that we can
             # only operate on the last chunk.
             # So we'll iterate until we get to the last chunk!
-            if not got_first_val:
-                final = ichunk
-                got_first_val = True
-            else:
-                try:
-                    final = final + ichunk  # type: ignore[operator]
-                except TypeError:
-                    final = ichunk
+            accumulated_input.add(ichunk)
+            got_first_val = True
+        if got_first_val:
+            final = accumulated_input.value
 
         if inspect.isgeneratorfunction(self.func):
-            output: Output | None = None
+            accumulated_output = _ChunkAccumulator(stop_after_unaddable=False)
             for chunk in call_func_with_variable_args(
                 self.func, final, config, run_manager, **kwargs
             ):
                 yield chunk
-                if output is None:
-                    output = chunk
-                else:
-                    try:
-                        output = output + chunk
-                    except TypeError:
-                        output = chunk
+                accumulated_output.add(chunk)
+            output: Output | None = accumulated_output.value
         else:
             output = call_func_with_variable_args(
                 self.func, final, config, run_manager, **kwargs
@@ -5444,20 +5455,17 @@ class RunnableLambda(Runnable[Input, Output]):
         **kwargs: Any,
     ) -> AsyncIterator[Output]:
         final: Input
+        accumulated_input = _ChunkAccumulator(stop_after_unaddable=False)
         got_first_val = False
         async for ichunk in chunks:
             # By definitions, RunnableLambdas consume all input before emitting output.
             # If the input is not addable, then we'll assume that we can
             # only operate on the last chunk.
             # So we'll iterate until we get to the last chunk!
-            if not got_first_val:
-                final = ichunk
-                got_first_val = True
-            else:
-                try:
-                    final = final + ichunk  # type: ignore[operator]
-                except TypeError:
-                    final = ichunk
+            accumulated_input.add(ichunk)
+            got_first_val = True
+        if got_first_val:
+            final = accumulated_input.value
 
         if hasattr(self, "afunc"):
             afunc = self.afunc
@@ -5486,7 +5494,7 @@ class RunnableLambda(Runnable[Input, Output]):
             afunc = f
 
         if is_async_generator(afunc):
-            output: Output | None = None
+            accumulated_output = _ChunkAccumulator(stop_after_unaddable=False)
             async for chunk in cast(
                 "AsyncIterator[Output]",
                 acall_func_with_variable_args(
@@ -5498,13 +5506,8 @@ class RunnableLambda(Runnable[Input, Output]):
                 ),
             ):
                 yield chunk
-                if output is None:
-                    output = chunk
-                else:
-                    try:
-                        output = output + chunk  # type: ignore[operator]
-                    except TypeError:
-                        output = chunk
+                accumulated_output.add(chunk)
+            output: Output | None = accumulated_output.value
         else:
             output = await acall_func_with_variable_args(
                 cast("Callable[..., Any]", afunc),
@@ -6540,7 +6543,7 @@ class RunnableBinding(RunnableBindingBase[Input, Output]):  # type: ignore[no-re
         attr = getattr(self.bound, name)
 
         if callable(attr) and (
-            config_param := inspect.signature(attr).parameters.get("config")
+            config_param := _signature_parameters(attr).get("config")
         ):
             if config_param.kind == inspect.Parameter.KEYWORD_ONLY:
 
@@ -6554,7 +6557,7 @@ class RunnableBinding(RunnableBindingBase[Input, Output]):  # type: ignore[no-re
 
                 return wrapper
             if config_param.kind == inspect.Parameter.POSITIONAL_OR_KEYWORD:
-                idx = list(inspect.signature(attr).parameters).index("config")
+                idx = list(_signature_parameters(attr)).index("config")
 
                 @wraps(attr)
                 def wrapper(*args: Any, **kwargs: Any) -> Any:

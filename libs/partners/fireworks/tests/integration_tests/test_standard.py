@@ -19,7 +19,7 @@ class TestFireworksStandard(ChatModelIntegrationTests):
     @property
     def chat_model_params(self) -> dict:
         return {
-            "model": "accounts/fireworks/models/kimi-k2p6",
+            "model": "accounts/fireworks/models/glm-5p3-flash",
             "temperature": 0,
             "rate_limiter": rate_limiter,
         }

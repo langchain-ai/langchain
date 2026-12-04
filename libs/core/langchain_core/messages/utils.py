@@ -47,7 +47,7 @@ from langchain_core.messages.human import HumanMessage, HumanMessageChunk
 from langchain_core.messages.modifier import RemoveMessage
 from langchain_core.messages.system import SystemMessage, SystemMessageChunk
 from langchain_core.messages.tool import ToolCall, ToolMessage, ToolMessageChunk
-from langchain_core.utils.function_calling import convert_to_openai_tool
+from langchain_core.utils.pydantic import model_json_schema as get_model_json_schema
 
 if TYPE_CHECKING:
     from langchain_core.language_models import BaseLanguageModel
@@ -284,6 +284,16 @@ def _get_message_type_str(
     raise ValueError(msg)
 
 
+_TOOL_CALL_ID_DISPLAY_LIMIT = 64
+
+
+def _display_tool_call_id(tool_call_id: str) -> str:
+    """Abbreviate long tool-call IDs in formatted message strings."""
+    if len(tool_call_id) > _TOOL_CALL_ID_DISPLAY_LIMIT:
+        return f"{tool_call_id[:_TOOL_CALL_ID_DISPLAY_LIMIT]}..."
+    return tool_call_id
+
+
 def get_buffer_string(
     messages: Sequence[BaseMessage],
     human_prefix: str = "Human",
@@ -327,6 +337,9 @@ def get_buffer_string(
         If a message is an `AIMessage` and contains both tool calls under `tool_calls`
         and a function call under `additional_kwargs["function_call"]`, only the tool
         calls will be appended to the string representation.
+        In XML format, tool-call IDs longer than 64 characters are displayed
+        as the first 64 characters followed by `...`; the original messages
+        are not changed.
 
     !!! note "XML format"
 
@@ -469,7 +482,7 @@ def get_buffer_string(
 
                 if has_tool_calls:
                     for tc in ai_msg.tool_calls:
-                        tc_id = quoteattr(str(tc.get("id") or ""))
+                        tc_id = quoteattr(_display_tool_call_id(tc.get("id") or ""))
                         tc_name = quoteattr(str(tc.get("name") or ""))
                         tc_args = escape(
                             json.dumps(tc.get("args", {}), ensure_ascii=False)
@@ -514,32 +527,34 @@ def get_buffer_string(
 
 def _message_from_dict(message: dict[str, Any]) -> BaseMessage:
     type_ = message["type"]
-    if type_ == "human":
-        return HumanMessage(**message["data"])
-    if type_ == "ai":
-        return AIMessage(**message["data"])
-    if type_ == "system":
-        return SystemMessage(**message["data"])
-    if type_ == "chat":
-        return ChatMessage(**message["data"])
-    if type_ == "function":
-        return FunctionMessage(**message["data"])
-    if type_ == "tool":
-        return ToolMessage(**message["data"])
     if type_ == "remove":
         return RemoveMessage(**message["data"])
+    # Keep a missing id unset rather than creating one on every load.
+    data = {"id": None, **message["data"]}
+    if type_ == "human":
+        return HumanMessage(**data)
+    if type_ == "ai":
+        return AIMessage(**data)
+    if type_ == "system":
+        return SystemMessage(**data)
+    if type_ == "chat":
+        return ChatMessage(**data)
+    if type_ == "function":
+        return FunctionMessage(**data)
+    if type_ == "tool":
+        return ToolMessage(**data)
     if type_ == "AIMessageChunk":
-        return AIMessageChunk(**message["data"])
+        return AIMessageChunk(**data)
     if type_ == "HumanMessageChunk":
-        return HumanMessageChunk(**message["data"])
+        return HumanMessageChunk(**data)
     if type_ == "FunctionMessageChunk":
-        return FunctionMessageChunk(**message["data"])
+        return FunctionMessageChunk(**data)
     if type_ == "ToolMessageChunk":
-        return ToolMessageChunk(**message["data"])
+        return ToolMessageChunk(**data)
     if type_ == "SystemMessageChunk":
-        return SystemMessageChunk(**message["data"])
+        return SystemMessageChunk(**data)
     if type_ == "ChatMessageChunk":
-        return ChatMessageChunk(**message["data"])
+        return ChatMessageChunk(**data)
     msg = f"Got unexpected message type: {type_}"
     raise ValueError(msg)
 
@@ -577,6 +592,48 @@ def message_chunk_to_message(chunk: BaseMessage) -> BaseMessage:
         chunk.__class__.__mro__[1](
             **{k: v for k, v in chunk.__dict__.items() if k not in ignore_keys}
         ),
+    )
+
+
+def messages_equal_ignoring_ids(
+    left: BaseMessage | Sequence[BaseMessage],
+    right: BaseMessage | Sequence[BaseMessage],
+) -> bool:
+    """Compare two messages, or two sequences of messages, ignoring `id`.
+
+    `==` on messages compares every field, including `id`. Use this in tests that
+    compare a result with freshly built messages, whose ids differ.
+
+    Args:
+        left: A message or a sequence of messages.
+        right: A message or a sequence of messages.
+
+    Returns:
+        `True` if both sides are equal once `id` is ignored, `False` otherwise.
+
+    Example:
+        ```python
+        from langchain_core.messages import HumanMessage, messages_equal_ignoring_ids
+
+        assert messages_equal_ignoring_ids(
+            HumanMessage("hi", id="a"), HumanMessage("hi", id="b")
+        )
+        ```
+    """
+    if isinstance(left, BaseMessage) or isinstance(right, BaseMessage):
+        return _message_equal_ignoring_id(left, right)
+    return len(left) == len(right) and all(
+        _message_equal_ignoring_id(left_message, right_message)
+        for left_message, right_message in zip(left, right, strict=True)
+    )
+
+
+def _message_equal_ignoring_id(left: object, right: object) -> bool:
+    return (
+        isinstance(left, BaseMessage)
+        and isinstance(right, BaseMessage)
+        and left.model_copy(update={"id": None})
+        == right.model_copy(update={"id": None})
     )
 
 
@@ -628,7 +685,8 @@ def _create_message_from_message_type(
             kwargs["response_metadata"] = response_metadata
         kwargs["additional_kwargs"] = additional_kwargs
         additional_kwargs.update(additional_kwargs.pop("additional_kwargs", {}))
-    if id is not None:
+    # `RemoveMessage` requires an id.
+    if id is not None or message_type != "remove":
         kwargs["id"] = id
     if tool_calls is not None:
         kwargs["tool_calls"] = []
@@ -1276,7 +1334,7 @@ def trim_messages(
             messages,
             max_tokens=45,
             strategy="last",
-            token_counter=ChatOpenAI(model="openai:gpt-5.5"),
+            token_counter=ChatOpenAI(model="gpt-5.5"),
             # Most chat models expect that chat history starts with either:
             # (1) a HumanMessage or
             # (2) a SystemMessage followed by a HumanMessage
@@ -1786,8 +1844,13 @@ def convert_to_openai_messages(
                 ):
                     if block.get("file", {}).get("filename") is None:
                         logger.info("Generating a fallback filename.")
-                        block["file"]["filename"] = "LC_AUTOGENERATED"
-                    content.append(block)
+                        formatted_block = {
+                            **block,
+                            "file": {**block["file"], "filename": "LC_AUTOGENERATED"},
+                        }
+                        content.append(formatted_block)
+                    else:
+                        content.append(block)
                 # OpenAI audio format
                 elif (
                     block.get("type") == "input_audio"
@@ -1934,6 +1997,11 @@ def convert_to_openai_messages(
                             },
                         }
                     )
+                elif block.get("type") == "refusal":
+                    # Refusals without text, e.g. from Anthropic, have nothing to
+                    # send.
+                    if block.get("refusal"):
+                        content.append({"type": "refusal", "refusal": block["refusal"]})
                 elif (
                     block.get("type") in {"thinking", "reasoning"}
                     or pass_through_unknown_blocks
@@ -2274,9 +2342,10 @@ def count_tokens_approximately(
             using the **most recent** AI message that has
             `usage_metadata['total_tokens']`. The scaling factor is:
             `AI_total_tokens / approx_tokens_up_to_that_AI_message`
-        tools: List of tools to include in the token count. Each tool can be either
-            a `BaseTool` instance or a dict representing a tool schema. `BaseTool`
-            instances are converted to OpenAI tool format before counting.
+        tools: List of tools to include in the token count. Each tool can be a
+            `BaseTool` instance, a dict representing a tool schema, or a plain
+            callable. `BaseTool` instances and callables are converted to
+            OpenAI tool format before counting.
 
     Returns:
         Approximate number of tokens in the messages (and tools, if provided).
@@ -2304,7 +2373,24 @@ def count_tokens_approximately(
     if tools:
         tools_chars = 0
         for tool in tools:
-            tool_dict = tool if isinstance(tool, dict) else convert_to_openai_tool(tool)
+            if isinstance(tool, dict):
+                tool_dict = tool
+            else:
+                # tool_call_schema is memoized per instance
+                schema = tool.tool_call_schema
+                if isinstance(schema, dict):
+                    parameters = dict(schema)
+                else:
+                    parameters = dict(get_model_json_schema(schema))
+                # Drop the schema's own `title`/`description` to avoid double-counting:
+                # they're duplicated at the top level.
+                parameters.pop("title", None)
+                parameters.pop("description", None)
+                tool_dict = {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "parameters": parameters,
+                }
             tools_chars += len(json.dumps(tool_dict))
         token_count += math.ceil(tools_chars / chars_per_token)
 

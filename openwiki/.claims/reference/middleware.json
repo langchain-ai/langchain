@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:7b9dc93f2bba5d1aa23c103664ae58a744dc99c86d1ce0aedac0a952ba196b8a",
+  "claims": [
+    {
+      "id": "claim_37a46b11c73844ac8d4d5ee6f2f737c6",
+      "statement": "Agent middleware provides a composable, layered approach to intercepting and modifying agent behavior at well-defined execution points without changing core agent logic, with handlers registered for lifecycle hooks spanning initialization (before_agent), per-iteration model invocation (before_model, wrap_model_call, after_model), tool execution (wrap_tool_call), and completion (after_agent), composing by wrapping handlers in registration order to enable cross-cutting concerns such as automatic retries, error handling, human-in-the-loop approval, and request/response transformation.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py",
+          "version": "repo-file-v1:sha256:0a287d547df87cdc772140e54afdadd0c5c36351d2ee953aa47259f159e595d5"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py",
+          "version": "repo-file-v1:sha256:a54d19d95dce38d27cc6920a5e05b6e1ebd4526d630d9bcf435a6a479d6edcca"
+        }
+      ]
+    },
+    {
+      "id": "claim_bcfc0de1aef44484ace80da7774732f2",
+      "statement": "LangChain provides convenience decorators (@before_agent, @after_agent, @before_model, @after_model, @wrap_model_call, @wrap_tool_call, @dynamic_prompt, @hook_config) that dynamically generate AgentMiddleware subclasses from plain functions at runtime, accepting parameters for state_schema, tools, can_jump_to (lifecycle hooks), and name, eliminating the need to manually subclass AgentMiddleware.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L1320-L1510",
+          "version": "repo-lines-v1:sha256:cd505344e06db4d51fdc8a038eae8da6f75f2af48cd9af9d97b18adfc29afb7a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTkxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwZjNhOThkN2FjZmJhZGZhOTU0NGE3NjE4NDZjMDk1NTI3MDkzOTg1NzA3MjVlNTJjOTk0MWJjMzI0NDg3NmZhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3NTAxYmM4OGZjZDI4MzU1ODYwYmViNzg2MzNiN2YwYzc0MmUxNTQ1ODA2YzJiMzNmODE4NjBmYmViZWI2NGI5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkNjBmZTg2NTMxMGRlMzMwZjE2YzQyZTY4ZjMwMWMzODNhZjg3MDk2NzVhYjYyN2E0OTcxNmY0YzQ2OWFiOGU0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3OTEzMDlkNzIyOWZhMmUzMzA3NjdhYTk5OGVlMTUwY2U5MjJjOTQzYTA0ZmZiY2FmMTRhY2FmMWRhOGViZDI3In0"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L1532-L1688",
+          "version": "repo-lines-v1:sha256:af444ff0070a898f128e4a46cdcd17f1b0992776511a51000732e8516ff1cdbd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkNzMxZDAxZjE1MzRlNTgzYmRhZDE4YjQ0ZjQ5OTMxYzJhNmI2YjJlM2MwZDZjMmIyYjhlMDZjYWYyMjFmYWQwIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3NTAxYmM4OGZjZDI4MzU1ODYwYmViNzg2MzNiN2YwYzc0MmUxNTQ1ODA2YzJiMzNmODE4NjBmYmViZWI2NGI5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkNjBmZTg2NTMxMGRlMzMwZjE2YzQyZTY4ZjMwMWMzODNhZjg3MDk2NzVhYjYyN2E0OTcxNmY0YzQ2OWFiOGU0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3OTEzMDlkNzIyOWZhMmUzMzA3NjdhYTk5OGVlMTUwY2U5MjJjOTQzYTA0ZmZiY2FmMTRhY2FmMWRhOGViZDI3In0"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L1706-L1840",
+          "version": "repo-lines-v1:sha256:a6731e691494c2bd492799fabe8945c94dac4d01a373354d64904987f127ac76:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxYmFiY2ZkYjBkNmEwMTliNDA5YTY5MDQ1ZTJkYzg1YWE5OTI4NjZiODBkNDhkYjRlMDQxZThhMzc4ZWYxZjMyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1OTA5YTUzYTYxOGQwMjhlMWQzMDAwYzBhN2FiY2VlY2JlNWZiMzdmNGU1MTFlZmU0NjY0M2ZhZDZlNjY4NzJmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkNjBmZTg2NTMxMGRlMzMwZjE2YzQyZTY4ZjMwMWMzODNhZjg3MDk2NzVhYjYyN2E0OTcxNmY0YzQ2OWFiOGU0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxMGFiZTZjMmE4MTY1Yzg0MjgwMmY2ZDNiNWU1Yjc5OGU0MGU5MTI1ZDA3MzRiMzcyNzg2MDk2NTYxMzY2Y2FhIn0"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L1866-L2017",
+          "version": "repo-lines-v1:sha256:0b99bff9cd169d58b15364e346bef3c757c1b39cd8ac67f9aa63e47a91d3491d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI1ODhkYzdlY2NkNjI3MWQ4NjM1MGY5Yjc3MDAyNjg4OGYyYzg5MzA3YzZmYjUwMWFhMmRlMDM2MGI3MjJjM2Q0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3NTAxYmM4OGZjZDI4MzU1ODYwYmViNzg2MzNiN2YwYzc0MmUxNTQ1ODA2YzJiMzNmODE4NjBmYmViZWI2NGI5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkNjBmZTg2NTMxMGRlMzMwZjE2YzQyZTY4ZjMwMWMzODNhZjg3MDk2NzVhYjYyN2E0OTcxNmY0YzQ2OWFiOGU0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3OTEzMDlkNzIyOWZhMmUzMzA3NjdhYTk5OGVlMTUwY2U5MjJjOTQzYTA0ZmZiY2FmMTRhY2FmMWRhOGViZDI3In0"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L2039-L2203",
+          "version": "repo-lines-v1:sha256:c7fba8ac30341647f6c029d6d94a4c261edbf2044bd3609e8649afb88a80aa94:eyJzZWxlY3RlZExpbmVDb3VudCI6MTY1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhNGZkZDc0OGIxZDVlZTc4ODIzZGM4NjhlZjUyYjgwOTZlODAxNGFlN2Q2NjEyMmEwZDAxYmI3OGFlN2U3ZGYzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3NTAxYmM4OGZjZDI4MzU1ODYwYmViNzg2MzNiN2YwYzc0MmUxNTQ1ODA2YzJiMzNmODE4NjBmYmViZWI2NGI5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkNjBmZTg2NTMxMGRlMzMwZjE2YzQyZTY4ZjMwMWMzODNhZjg3MDk2NzVhYjYyN2E0OTcxNmY0YzQ2OWFiOGU0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L881-L932",
+          "version": "repo-lines-v1:sha256:d72ab9e9837a845d6a47128eb308726b24cf6de7a6db06f8dfbdc66a543c10ce:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlNjMxNGFhMjQyMzIyOTE2NjU3NmE3MWI5N2FiYTQ3NTc4ZjI4MDBjMzYyZGIwMDZkNWE4ZmE4MTgwOGUzMjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1MDFiYzg4ZmNkMjgzNTU4NjBiZWI3ODYzM2I3ZjBjNzQyZTE1NDU4MDZjMmIzM2Y4MTg2MGZiZWJlYjY0YjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIzNWMxMzBmMjdlOTE5MGFjOTUxMzI5NDUxMDE4NWMwYjkzNWFiYTQ0NzI0YzhhYWU3ZmI3MThkYTM0MDNhZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc5MTMwOWQ3MjI5ZmEyZTMzMDc2N2FhOTk4ZWUxNTBjZTkyMmM5NDNhMDRmZmJjYWYxNGFjYWYxZGE4ZWJkMjcifQ"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L954-L1122",
+          "version": "repo-lines-v1:sha256:c6becab2cb0a3a2c0a1a1fde9f44ce16291d38f192a1c8543d7579f92aae235f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTY5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5M2EwMTBhZTY2NDEyZTgzNzc2YTY2YmI5ZWQyOTc5NTc2YTMwODlkN2RmNDAzZjRlYmQwZDU5MzI0ZjA4ZGRhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkNjBmZTg2NTMxMGRlMzMwZjE2YzQyZTY4ZjMwMWMzODNhZjg3MDk2NzVhYjYyN2E0OTcxNmY0YzQ2OWFiOGU0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjOGY0MjVkNTU4ZDY1NTE5ZTQ0NGY4ZGVlNTA1NzQxMTA1MjI5YjQ1ODdlYTVjYTg0MWNiNmY0YWM2OWIxNzhkIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_5d3735212f39419a90cc15dc439f0c39",
+      "statement": "Lifecycle hooks (before_model, after_model) support conditional control flow via jump_to field in returned state dictionaries, with valid destinations being 'model' (retry model invocation), 'tools' (execute tool node), and 'end' (exit agent loop). Jumping capability must be declared upfront via @hook_config decorator or can_jump_to parameter on lifecycle hook decorators; interception hooks cannot use jump_to directly and unsupported Command directives (goto, resume, graph) raise NotImplementedError.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L266-L277",
+          "version": "repo-lines-v1:sha256:237c16940bc40551fd36f5b5172473561a9cb695619541440b146f417cf486e0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYzc5ZDE5ODU5MjBiNjg0M2MzNGQ2MmI4OTkwZjQyMmU1ODU2MDdkNmMwZGFiM2QzNzY4NDUxMDY5YTg2M2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxNmNkYmRmY2NhNjNjMjdkZDY1MDA2MzU3ZjJkYjcyYjJjZjEyMTEyZmFmNTNjYjZkM2U4OTBmYTE4NDg4MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ4ZTAxMzMzMWUxNDU2ZGJjZDc1NjliOTY0ZTA1NWNlNGNkZWE4MGJjZWI4MmMwOWIwZjU2NTllNDkzYjI3ZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0ODI5NWVjYWZhMjcwMTk3ZWQyYzA0NGY1MmY5ZTBiZjgwZWNmY2U1NTBjNGE1YzY5NmY2YTg2NWRiNDliNTUifQ"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L70-L71",
+          "version": "repo-lines-v1:sha256:18fe1a5e5e27fd9f0e81853e7e42d878617c4c61e2352c57aa796ed58e087e33:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODJjMjVjNTYwNTUzZWJkMGY5MzkxMzRmMGE1ZjNhYzZmOTIxYjA3YTRhYTM3ZTY4MWU1NmFmYmJmYjU2ZWRjZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTNjNDVlY2FjZTRhMjNiNzRmNGI1NjM2N2ZkZWI2MDBhMmQzOTdkOGNjYWU2ODg5OTBlZGNjZDE5MzQ4MWQyOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGU1ZDcyNmNjYzAzMzNkMzI3MDE3Y2VjYjQwZGMyZGUzZDU3NGJkYWM2YTQ0NDg2ODgxOGJmOTk2N2ZhNDMyMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjY3MTI4ZjBjZTc4ZmYyNjk5OWZiMTgyYTRmYjc5Mjk4OGExY2U1ZTQzNTE2MTNkNDFkMmJjY2JmZGQxNDVlOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c960a9c6c6cc4529900a93d8406f13e4",
+      "statement": "@dynamic_prompt is a convenience decorator for dynamically generating system prompts at runtime by intercepting wrap_model_call. The decorated function receives ModelRequest containing state and runtime context, returns a string or SystemMessage, and the decorator automatically integrates this as a system message override to the model request before invocation.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L1706-L1840",
+          "version": "repo-lines-v1:sha256:a6731e691494c2bd492799fabe8945c94dac4d01a373354d64904987f127ac76:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxYmFiY2ZkYjBkNmEwMTliNDA5YTY5MDQ1ZTJkYzg1YWE5OTI4NjZiODBkNDhkYjRlMDQxZThhMzc4ZWYxZjMyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1OTA5YTUzYTYxOGQwMjhlMWQzMDAwYzBhN2FiY2VlY2JlNWZiMzdmNGU1MTFlZmU0NjY0M2ZhZDZlNjY4NzJmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkNjBmZTg2NTMxMGRlMzMwZjE2YzQyZTY4ZjMwMWMzODNhZjg3MDk2NzVhYjYyN2E0OTcxNmY0YzQ2OWFiOGU0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxMGFiZTZjMmE4MTY1Yzg0MjgwMmY2ZDNiNWU1Yjc5OGU0MGU5MTI1ZDA3MzRiMzcyNzg2MDk2NTYxMzY2Y2FhIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_ed9e1f428f454fb1ad9ffae3309740ab",
+      "statement": "ModelRequest enforces immutability with direct attribute assignment raising DeprecationWarning and directing users to override() method, which creates a new instance with specified field modifications. Supported overrides include model, system_message, messages, tool_choice, tools, response_format, model_settings, and state. Both system_prompt (deprecated) and system_message parameters are supported with mutual exclusivity validation.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L89-L271",
+          "version": "repo-lines-v1:sha256:600628d5f7060020785d3e286975332bd146042f2590fd05d04a7625c8ba48c2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmOWE0ZjBkOTIyOWRmY2E0YWM1MDllNDc0OWQyNGFiZGIxMzg2NGIwYWVmMmIxNWViYmQ5ODlkNTgyNjhjZDUzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1NzZhMTRjYWViNDY3MTJkNzBjNmJmOWEyYzhkNWNiZTY4NzdjOTJmMWM3YmFkNGQ2MjA3ZTNiZmUwYzNkN2FiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwYjE2MTg3MTIxNzdiOGJkY2RmZTZmMWFkNTEzNzM1ZmQzMjBiZDAzZWQ2MGJkZTQzZmNiY2FkMjYzYmViZTVmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2YzFmMDJmZDdlYzFkNDYyYzBjYjgxOGI5NDhmZmU0ZjcxNWIyYzJjNDMyNjMwYzIzMmRmZTM0ZDQyNzQzZmE5In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_bce72bd2703d4798bc83076327e81e31",
+      "statement": "Middleware decorators detect sync vs async functions via iscoroutinefunction and generate appropriate wrapper methods. For dynamic_prompt decorators wrapping sync functions, both sync (wrap_model_call) and async (awrap_model_call via async_wrapped_from_sync) are generated to support both execution modes; other decorators generate only the matching execution mode method.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L1763-L1840",
+          "version": "repo-lines-v1:sha256:7aa53c30b2c0d3e04510596ddf0d9a72ba6cff201f0c147864251f0a657ee637:eyJzZWxlY3RlZExpbmVDb3VudCI6NzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1MzI3ODUyNTUxN2E4MjA3YjAyZGM4MmVlZDk1MzFkYzgyNzY1NDA4ZGUyYzczNzhkMmIwYzBkZTQ5MDdjOTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3MmE4NTA2MzFiMjI5MGVlMmYzN2YwZGEyZDM0YjAyNjEwNWE0NGYzMDU4NmFkMGU1MTc4NWMyZjg0NTVmMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwYWJlNmMyYTgxNjVjODQyODAyZjZkM2I1ZTViNzk4ZTQwZTkxMjVkMDczNGIzNzI3ODYwOTY1NjEzNjZjYWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8102924c009340e0b348b7932739567e",
+      "statement": "Built-in middleware implementations in LangChain cover common agent patterns including ModelRetryMiddleware for retry logic with exponential backoff, ModelFallbackMiddleware for model fallback, ToolRetryMiddleware for tool retries, ToolErrorMiddleware for error conversion, HumanInTheLoopMiddleware for approval workflows, ModelRouterMiddleware for conditional model routing, ContextEditingMiddleware for message/state editing, SummarizationMiddleware for history summarization, PiiMiddleware for data redaction, FileSearchMiddleware for file search integration, ShellToolMiddleware for shell command execution, ToolCallLimitMiddleware and ModelCallLimitMiddleware for execution limits.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/human_in_the_loop.py",
+          "version": "repo-file-v1:sha256:b04fe5774538e0639780896e32ba2e3b00c65864ad79962376ca4960e583c18b"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_fallback.py",
+          "version": "repo-file-v1:sha256:7c38fcb90f7129b991eb5d3cc6efb0f63c3a982032ed2fee0dddc82c06500415"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_retry.py",
+          "version": "repo-file-v1:sha256:df8eb377fb71f6796b6ab39ce0667ba7f90eb9c2fb0be61485b43850d918f5b3"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/tool_retry.py",
+          "version": "repo-file-v1:sha256:c60658ccdc6be6728005cc5178b5448d5c994c3c9e9068243c96189e27cfd97d"
+        }
+      ]
+    },
+    {
+      "id": "claim_88f15b4b45bd41f4a8f28285f524b737",
+      "statement": "Middleware execution is traced through LangSmith with per-hook spans. Traces can be customized via the trace_policy attribute on middleware to filter sensitive data, reduce payload size, or focus on latency/errors. The TracePolicy configuration is applied at runtime, allowing process-wide defaults to be overridden per middleware.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L169-L182",
+          "version": "repo-lines-v1:sha256:24011886b7814edd7d836fac512917a9b1d20d1cd86b2069492a72fa2fc2982d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkN2ZlNTgxZjhiYTc5YjU3MmUyYmIxZjZiYjk1MTZkYzc0ZDAxM2NhYTUxOTI3NTk1ODRhMDM5MWRiNTExMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxYzlkYTk0MjI3MmRlYjljNDk0YzQ0MTA3ZTVhMDUxNWVmMzZjMTU0OGU2M2QwNjZlYTliMjZhM2FiZDc2MWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAzZTk3NTc4NTQ1YjRhYWUwYjNkNjQwZTEwMDMxMzRhMTZjNmM3ZWQ1ZDdjZGM2ZGE3NzNiZjFmNmY4MDk0OWYifQ"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L405-L413",
+          "version": "repo-lines-v1:sha256:c1763344c9294fe2d4b01d56225f97942d1faa5fd1d004fc088d1fc357aec39b:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjU3OTBlZjUyNjU2ZWVmYmE1ZGJhOGNjNzM4MWRmNzVjNDY0OGU3NWMyNDMwNGE5ZmExZDM4MTM2MGU5ZThjOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZhNzE1MjU3MmVlODRmMTA5MDZjNzRiOWYyYTkyNDM0ZGRhYjBlM2M0MjgxM2IwNGU1OTdlZmNlYzk1MWIyNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWY0NWFhNThlYmM3MmZjNDlkNDFkOTA5ZmM0NjAwNDY4MmMwN2Q4MzRhNWU1YjUxYjY5NmU2Y2M2ODc1N2I3NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGFlN2EwY2FiYzQ1MGNhNDk5ZTE4OWI3NjIzZjBjNGRkZGQ5OGQ0ODgzNmJmNzQ2N2FlY2ZkZmMwNWUzNWE4ZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c299e91853b24b9a89a4aa109f1910b4",
+      "statement": "Middleware can define custom state schemas by setting state_schema attribute, allowing them to read and write domain-specific state fields beyond the default AgentState. Custom state schemas are merged during agent creation, with later declarations overriding earlier ones when the same field is declared by multiple middleware or schemas.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L473-L490",
+          "version": "repo-lines-v1:sha256:4792fb175d419f4f8c6608a52b6002cdf722a9c60e8d37923d9aab82d26f77c8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjMzliNTU0NjBlOTk3Y2YxYzM0NTIzYjY2ZjgxYzhmODNmZjg2YzRiNDhlNWE4MmRjMTYwNjk5NzQzOTk2ZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjNWI4NzFjNWZhNDJkMDViMWZjMDc5ZjY3MDg1OWM4YzFjMTZhOWU3NjRiNWI0OTYwYTM1MWE4NzBlNmIzYTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3MWRiMWQ4MGE5NTdiNWJjN2YwZWMwMTM3ZDllYmM5ZDBhYjU0MGVkZGEyYTI2YTY5ZTBlZjM5MTg2NjgwYzgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_11d0e4c3d8ca455793080f71a9e42d8c",
+      "statement": "Handler callbacks in interception hooks (wrap_model_call, wrap_tool_call) have a contract where calling the handler multiple times enables retry logic, skipping the call short-circuits the operation, and middleware can wrap the callback to add retry backoff, caching, or error handling. The handler returns ModelResponse or ToolMessage/Command respectively.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L505-L587",
+          "version": "repo-lines-v1:sha256:e2e85f065ac582ee3ff2cb0d26be437d93267a1340f230c025f69dbd634d5ef3:eyJzZWxlY3RlZExpbmVDb3VudCI6ODMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyNzFhMGExMzM4YjZlODZjZGFiNjVjNjliODU0NzgxNzIxNWJkYjA0M2MxMDY3ZGM0MTU4MmUwMjE1ZWVmZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwZGUyNTg3MTk2MTQ5MjYwNzFjOGZiMTlmZDg2NjE1MDU1NWYxYjAxMzU0ZjhjZDE2MDNhMTA5YTdkZGFlNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmMTYyMTFiOGZmOTg3NDZjYjdjYjVkNmQ0NWU0NTEzODJjZmYxNDU2NzA2YzZiZGMzMGFjMzhkNTY2YjA5ZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmOGYxZGRlZDIwNzc0ZGRjMDA0ZTc1ZTVkOGYxNTJhYTUzYTE4N2YzZThjNTZmYjgwZTc5MmE0YjQxM2FkOWMifQ"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L676-L825",
+          "version": "repo-lines-v1:sha256:5bda70691bda8be2faf01651fdde539361d616198d0a372a92ef988328cbabe1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNDUyZGNkZTg4MTI2YzRjNTY4NTkzMDhhYzc2NzllNTgwZGJiYjFjYTgzZGI1ZGIwMWUyZDEyZjM1YTQ3Y2ZjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4MzNiMzY3OTY3ZTg3N2ViYTJkYTE2ZjQwZmI5YzA4MGMwMGYzNzJjZjgxNmZlNjdjMTY3MzFjZjMyZTdhYTRmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlYmQwMmI3MTUzMWI4MTMzYmE1NjRiNGM0ZjM3YzNkNzU0ODdlNzFjZjhkNjAwMGM5ODQxZWE4YmU4NmE5YjQyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3MDRlOTBlZWYzNGUwMTRmYjkzODdkYTAwNzg4ZjdlNjZlZjBjOTM0MTg0NjMwNzZhODc5YzBlMTVkNjRiMTZlIn0"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.0",
+    "at": "2026-12-02T08:22:09.653Z"
+  }
+}

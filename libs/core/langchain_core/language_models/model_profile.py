@@ -2,12 +2,46 @@
 
 import logging
 import warnings
-from typing import get_type_hints
+from typing import Literal, get_type_hints
 
 from pydantic import ConfigDict
 from typing_extensions import TypedDict
 
 logger = logging.getLogger(__name__)
+
+
+class ImplicitCachePolicy(TypedDict, total=False):
+    """Provider-advertised automatic prompt caching, matching models.dev v2."""
+
+    __pydantic_config__ = ConfigDict(extra="allow")  # type: ignore[misc]
+
+    ttl: list[str]
+    """Supported retention durations, e.g. `['5m', '1h']`; not an active TTL."""
+
+    min_tokens: int
+    """Minimum cacheable prefix length in tokens."""
+
+
+class ExplicitCachePolicy(ImplicitCachePolicy, total=False):
+    """Provider-advertised opt-in prompt caching, matching models.dev v2."""
+
+    max_breakpoints: int
+    """Maximum number of explicit cache breakpoints per request."""
+
+    targets: list[str]
+    """Cacheable sections, e.g. `tools`, `system`, or `messages`; open-ended."""
+
+
+class CachePolicy(TypedDict, total=False):
+    """Supported prompt-cache mechanisms; omitted details are unknown."""
+
+    __pydantic_config__ = ConfigDict(extra="allow")  # type: ignore[misc]
+
+    implicit: bool | ImplicitCachePolicy
+    """Automatic caching support flag or retention and token limits."""
+
+    explicit: bool | ExplicitCachePolicy
+    """Opt-in caching support flag or retention and breakpoint limits."""
 
 
 class ModelProfile(TypedDict, total=False):
@@ -91,6 +125,22 @@ class ModelProfile(TypedDict, total=False):
     reasoning_output: bool
     """Whether the model supports [reasoning / chain-of-thought](https://docs.langchain.com/oss/python/langchain/models#reasoning)."""
 
+    reasoning_effort_levels: list[str]
+    """Supported reasoning-effort levels (e.g. `['low', 'medium', 'high']`).
+
+    Absent or empty if the model does not support a configurable reasoning
+    effort. Only meaningful when `reasoning_output` is `True`.
+    """
+
+    reasoning_effort_default: str
+    """The provider's documented default reasoning-effort level, if known.
+
+    Absent when no default is documented. Only meaningful when
+    `reasoning_effort_levels` is non-empty; not necessarily a member of
+    `reasoning_effort_levels` itself (a model may default to unconfigurable
+    behavior distinct from any explicit level).
+    """
+
     text_outputs: bool
     """Whether text outputs are supported."""
 
@@ -119,6 +169,26 @@ class ModelProfile(TypedDict, total=False):
     Only meaningful when `tool_calling` is `True`.
     """
 
+    # --- Mid-conversation changes ---
+    mid_conversation_system_messages: bool
+    """Whether a `SystemMessage` after the first turn is sent where it sits.
+
+    Absent or `False` means the chat model may move it into the leading system
+    prompt instead.
+    """
+
+    mid_conversation_tools: bool
+    """Whether tools can be added mid-conversation.
+
+    The tool is added through a message rather than the request's tool list, so
+    the prompt prefix before it stays unchanged. Implies
+    `mid_conversation_system_messages`.
+
+    The message format is provider-specific. Every provider that sets this
+    accepts a tool's full definition; some also accept a reference to a tool
+    already in the request, or can remove a tool.
+    """
+
     # --- Structured output ---
     structured_output: bool
     """Whether the model supports native [structured output](https://docs.langchain.com/oss/python/langchain/models#structured-outputs)."""
@@ -130,6 +200,21 @@ class ModelProfile(TypedDict, total=False):
 
     temperature: bool
     """Whether the model supports a temperature parameter."""
+
+    cache: Literal[False] | CachePolicy
+    """Provider-advertised prompt-cache policy from models.dev v2.
+
+    Absent means unknown; `False` means unsupported. An object describes
+    implicit and/or explicit caching, with `True` meaning supported without
+    further details and `False` meaning that mechanism is unsupported. Nested
+    keys and target names are open-ended to tolerate upstream additions.
+    Duration strings use `ms`, `s`, `m`, `h`, or `d` units.
+
+    These are supported options, not the effective request configuration or
+    live cache state. They do not guarantee a cache hit or specify whether
+    retention is a minimum or maximum; account for provider semantics and the
+    actual request settings before estimating expiry.
+    """
 
 
 ModelProfileRegistry = dict[str, ModelProfile]

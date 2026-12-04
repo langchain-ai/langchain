@@ -3,6 +3,7 @@ from typing import Any, get_args
 
 import pytest
 
+from langchain_core._api import LangChainDeprecationWarning
 from langchain_core.documents import Document
 from langchain_core.load import dumpd, load
 from langchain_core.messages import (
@@ -223,6 +224,14 @@ def test_message_chunks() -> None:
 
     # Provider assigned IDs have highest precedence
     assert (default_id_chunk + provider_chunk).id == meaningful_id
+
+
+def test_message_chunks_bool_additional_kwargs_raises() -> None:
+    """Differing booleans (e.g. `refusal`) must not silently coerce to `int`."""
+    a = AIMessageChunk(content="", additional_kwargs={"refusal": True})
+    b = AIMessageChunk(content="", additional_kwargs={"refusal": False})
+    with pytest.raises(TypeError, match="unsupported type"):
+        a + b
 
 
 def test_chat_message_chunks() -> None:
@@ -987,7 +996,11 @@ def test_merge_tool_calls_parallel_same_index() -> None:
 
 def test_tool_message_serdes() -> None:
     message = ToolMessage(
-        "foo", artifact={"bar": {"baz": 123}}, tool_call_id="1", status="error"
+        "foo",
+        artifact={"bar": {"baz": 123}},
+        tool_call_id="1",
+        status="error",
+        id="msg-1",
     )
     ser_message = {
         "lc": 1,
@@ -996,6 +1009,7 @@ def test_tool_message_serdes() -> None:
         "kwargs": {
             "content": "foo",
             "type": "tool",
+            "id": "msg-1",
             "tool_call_id": "1",
             "artifact": {"bar": {"baz": 123}},
             "status": "error",
@@ -1011,7 +1025,7 @@ class BadObject:
 
 def test_tool_message_ser_non_serializable() -> None:
     bad_obj = BadObject()
-    message = ToolMessage("foo", artifact=bad_obj, tool_call_id="1")
+    message = ToolMessage("foo", artifact=bad_obj, tool_call_id="1", id="msg-1")
     ser_message = {
         "lc": 1,
         "type": "constructor",
@@ -1019,6 +1033,7 @@ def test_tool_message_ser_non_serializable() -> None:
         "kwargs": {
             "content": "foo",
             "type": "tool",
+            "id": "msg-1",
             "tool_call_id": "1",
             "artifact": {
                 "lc": 1,
@@ -1035,7 +1050,9 @@ def test_tool_message_ser_non_serializable() -> None:
 
 
 def test_tool_message_to_dict() -> None:
-    message = ToolMessage("foo", artifact={"bar": {"baz": 123}}, tool_call_id="1")
+    message = ToolMessage(
+        "foo", artifact={"bar": {"baz": 123}}, tool_call_id="1", id="msg-1"
+    )
     expected = {
         "type": "tool",
         "data": {
@@ -1045,7 +1062,7 @@ def test_tool_message_to_dict() -> None:
             "artifact": {"bar": {"baz": 123}},
             "type": "tool",
             "name": None,
-            "id": None,
+            "id": "msg-1",
             "tool_call_id": "1",
             "status": "success",
         },
@@ -1055,17 +1072,24 @@ def test_tool_message_to_dict() -> None:
 
 
 def test_tool_message_repr() -> None:
-    message = ToolMessage("foo", artifact={"bar": {"baz": 123}}, tool_call_id="1")
+    message = ToolMessage(
+        "foo", artifact={"bar": {"baz": 123}}, tool_call_id="1", id="msg-1"
+    )
     expected = (
-        "ToolMessage(content='foo', tool_call_id='1', artifact={'bar': {'baz': 123}})"
+        "ToolMessage(content='foo', id='msg-1', tool_call_id='1', "
+        "artifact={'bar': {'baz': 123}})"
     )
     actual = repr(message)
     assert expected == actual
 
 
 def test_tool_message_str() -> None:
-    message = ToolMessage("foo", artifact={"bar": {"baz": 123}}, tool_call_id="1")
-    expected = "content='foo' tool_call_id='1' artifact={'bar': {'baz': 123}}"
+    message = ToolMessage(
+        "foo", artifact={"bar": {"baz": 123}}, tool_call_id="1", id="msg-1"
+    )
+    expected = (
+        "content='foo' id='msg-1' tool_call_id='1' artifact={'bar': {'baz': 123}}"
+    )
     actual = str(message)
     assert expected == actual
 
@@ -1099,6 +1123,21 @@ def test_merge_content(
 ) -> None:
     actual = merge_content(first, *others)
     assert actual == expected
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        [{"type": "text", "text": "a"}],
+        ["x"],
+    ],
+)
+def test_merge_content_leaves_the_first_list_unchanged(
+    first: list[str | dict[str, Any]],
+) -> None:
+    original = list(first)
+    merge_content(first, "b")
+    assert first == original
 
 
 def test_tool_message_content() -> None:
@@ -1387,34 +1426,40 @@ def test_typed_init() -> None:
     )
 
 
+# Calling `.text()` as a method is the deprecated path under test here, so the
+# warning it emits is expected rather than something to fix.
+@pytest.mark.filterwarnings(
+    r"ignore:Calling \.text\(\) as a method is deprecated:"
+    r"langchain_core._api.deprecation.LangChainDeprecationWarning"
+)
 def test_text_accessor() -> None:
     """Test that `message.text` property and `.text()` method return the same value."""
     human_msg = HumanMessage(content="Hello world")
     assert human_msg.text == "Hello world"
-    assert human_msg.text == "Hello world"
-    assert str(human_msg.text) == str(human_msg.text)
+    assert human_msg.text() == "Hello world"
+    assert str(human_msg.text) == str(human_msg.text())
 
     system_msg = SystemMessage(content="You are a helpful assistant")
     assert system_msg.text == "You are a helpful assistant"
-    assert system_msg.text == "You are a helpful assistant"
-    assert str(system_msg.text) == str(system_msg.text)
+    assert system_msg.text() == "You are a helpful assistant"
+    assert str(system_msg.text) == str(system_msg.text())
 
     ai_msg = AIMessage(content="I can help you with that")
     assert ai_msg.text == "I can help you with that"
-    assert ai_msg.text == "I can help you with that"
-    assert str(ai_msg.text) == str(ai_msg.text)
+    assert ai_msg.text() == "I can help you with that"
+    assert str(ai_msg.text) == str(ai_msg.text())
 
     tool_msg = ToolMessage(content="Task completed", tool_call_id="tool_1")
     assert tool_msg.text == "Task completed"
-    assert tool_msg.text == "Task completed"
-    assert str(tool_msg.text) == str(tool_msg.text)
+    assert tool_msg.text() == "Task completed"
+    assert str(tool_msg.text) == str(tool_msg.text())
 
     complex_msg = HumanMessage(
         content=[{"type": "text", "text": "Hello "}, {"type": "text", "text": "world"}]
     )
     assert complex_msg.text == "Hello world"
-    assert complex_msg.text == "Hello world"
-    assert str(complex_msg.text) == str(complex_msg.text)
+    assert complex_msg.text() == "Hello world"
+    assert str(complex_msg.text) == str(complex_msg.text())
 
     mixed_msg = AIMessage(
         content=[
@@ -1424,10 +1469,19 @@ def test_text_accessor() -> None:
         ]
     )
     assert mixed_msg.text == "The answer is 42"
-    assert mixed_msg.text == "The answer is 42"
-    assert str(mixed_msg.text) == str(mixed_msg.text)
+    assert mixed_msg.text() == "The answer is 42"
+    assert str(mixed_msg.text) == str(mixed_msg.text())
 
     empty_msg = HumanMessage(content=[])
     assert empty_msg.text == ""
-    assert empty_msg.text == ""
-    assert str(empty_msg.text) == str(empty_msg.text)
+    assert empty_msg.text() == ""
+    assert str(empty_msg.text) == str(empty_msg.text())
+
+
+def test_text_accessor_deprecation_warning() -> None:
+    """Test that calling `.text()` as a method emits a deprecation warning."""
+    with pytest.warns(
+        LangChainDeprecationWarning,
+        match=r"Calling \.text\(\) as a method is deprecated",
+    ):
+        HumanMessage(content="Hello world").text()

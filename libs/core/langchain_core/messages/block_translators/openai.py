@@ -175,13 +175,15 @@ def _convert_to_v1_from_chat_completions(
             }
         )
 
+    if refusal := message.additional_kwargs.get("refusal"):
+        content_blocks.append({"type": "refusal", "refusal": refusal})
     return content_blocks
 
 
 def _convert_to_v1_from_chat_completions_input(
     content: list[types.ContentBlock],
 ) -> list[types.ContentBlock]:
-    """Convert OpenAI Chat Completions format blocks to v1 format.
+    """Convert OpenAI Chat Completions and Responses input blocks to v1 format.
 
     During the `content_blocks` parsing process, we wrap blocks not recognized as a v1
     block as a `'non_standard'` block with the original block stored in the `value`
@@ -196,20 +198,27 @@ def _convert_to_v1_from_chat_completions_input(
     Returns:
         Updated list with OpenAI blocks converted to v1 format.
     """
-    converted_blocks = []
+    converted_blocks: list[types.ContentBlock] = []
     unpacked_blocks: list[dict[str, Any]] = [
         cast("dict[str, Any]", block)
         if block.get("type") != "non_standard"
         else block["value"]  # type: ignore[typeddict-item]  # this is only non-standard blocks
         for block in content
     ]
-    for block in unpacked_blocks:
-        if block.get("type") in {
+    for original, block in zip(content, unpacked_blocks, strict=True):
+        # LangChain JS accepts `image_url` as a bare string
+        candidate = (
+            {**block, "image_url": {"url": block["image_url"]}}
+            if block.get("type") == "image_url"
+            and isinstance(block.get("image_url"), str)
+            else block
+        )
+        if candidate.get("type") in {
             "image_url",
             "input_audio",
             "file",
-        } and is_openai_data_block(block):
-            converted_block = _convert_openai_format_to_data_block(block)
+        } and is_openai_data_block(candidate):
+            converted_block = _convert_openai_format_to_data_block(candidate)
             # If conversion succeeded, use it; otherwise keep as non_standard
             if (
                 isinstance(converted_block, dict)
@@ -217,13 +226,55 @@ def _convert_to_v1_from_chat_completions_input(
             ):
                 converted_blocks.append(cast("types.ContentBlock", converted_block))
             else:
-                converted_blocks.append({"type": "non_standard", "value": block})
-        elif block.get("type") in types.KNOWN_BLOCK_TYPES:
-            converted_blocks.append(cast("types.ContentBlock", block))
+                converted_blocks.append(original)
+        elif block.get("type") in {"input_image", "input_file"} and (
+            responses_block := _convert_responses_input_to_data_block(block)
+        ):
+            converted_blocks.append(responses_block)
+        elif (
+            block.get("type") == "reasoning"
+            and "reasoning" not in block
+            and isinstance(block.get("summary"), list)
+            and all(isinstance(part, dict) for part in block["summary"])
+        ):
+            converted_blocks.extend(_explode_reasoning(dict(block)))
         else:
-            converted_blocks.append({"type": "non_standard", "value": block})
+            converted_blocks.append(original)
 
     return converted_blocks
+
+
+def _convert_responses_input_to_data_block(
+    block: dict[str, Any],
+) -> types.ImageContentBlock | types.FileContentBlock | None:
+    """Convert an OpenAI Responses `input_image` or `input_file` block to v1.
+
+    Keys other than the source used go to `extras`. Returns `None` if the block has
+    no usable source.
+    """
+    kind = "image" if block["type"] == "input_image" else "file"
+    source_keys = (
+        ("image_url", "file_id")
+        if kind == "image"
+        else ("file_data", "file_id", "file_url")
+    )
+    for key in source_keys:
+        value = block.get(key)
+        if not isinstance(value, str) or not value:
+            continue
+        if key in {"image_url", "file_data"} and (parsed := _parse_data_uri(value)):
+            source = {"base64": parsed["data"], "mime_type": parsed["mime_type"]}
+        elif key == "file_data":
+            continue
+        elif key == "file_id":
+            source = {"file_id": value}
+        else:
+            source = {"url": value}
+        converted: dict[str, Any] = {"type": kind, **source}
+        if extras := {k: v for k, v in block.items() if k not in {"type", key}}:
+            converted["extras"] = extras
+        return cast("types.ImageContentBlock | types.FileContentBlock", converted)
+    return None
 
 
 def _convert_to_v1_from_chat_completions_chunk(
@@ -260,6 +311,8 @@ def _convert_to_v1_from_chat_completions_chunk(
                 tc["index"] = idx
             content_blocks.append(tc)
 
+    if refusal := chunk.additional_kwargs.get("refusal"):
+        content_blocks.append({"type": "refusal", "refusal": refusal})
     return content_blocks
 
 
@@ -548,7 +601,7 @@ def _convert_openai_format_to_data_block(
         filename = block["file"].get("filename")
         return types.create_file_block(
             base64=parsed["data"],
-            mime_type="application/pdf",
+            mime_type=parsed["mime_type"],
             filename=filename,
             **all_extras,
         )
@@ -674,6 +727,25 @@ def _convert_to_v1_from_responses(message: AIMessage) -> list[types.ContentBlock
                     block["index"] = f"lc_txt_{block['index']}"
                 yield cast("types.TextContentBlock", block)
 
+            elif block_type == "refusal":
+                refusal_block: types.RefusalContentBlock = {
+                    "type": "refusal",
+                    "refusal": block.get("refusal", ""),
+                }
+                for key in ("id", "index"):
+                    if key in block:
+                        refusal_block[key] = block[key]
+                refusal_extras = {
+                    k: v
+                    for k, v in block.items()
+                    if k not in {"type", "refusal", "id", "index", "extras"}
+                }
+                if block.get("extras"):
+                    refusal_extras = {**block["extras"], **refusal_extras}
+                if refusal_extras:
+                    refusal_block["extras"] = refusal_extras
+                yield refusal_block
+
             elif block_type == "reasoning":
                 yield from _explode_reasoning(block)
 
@@ -735,7 +807,7 @@ def _convert_to_v1_from_responses(message: AIMessage) -> list[types.ContentBlock
                         tool_call_block["extras"]["item_id"] = block["id"]
                     if "index" in block:
                         tool_call_block["index"] = f"lc_tc_{block['index']}"
-                    for extra_key in ("status", "namespace"):
+                    for extra_key in ("status", "namespace", "async"):
                         if extra_key in block:
                             if "extras" not in tool_call_block:
                                 tool_call_block["extras"] = {}

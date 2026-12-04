@@ -67,6 +67,7 @@ class PydanticOutputParser(JsonOutputParser, Generic[TBaseModel]):
                 have been returned so far.
 
         Raises:
+            ModelRefusalError: If the model refused to answer.
             OutputParserException: If the result is not valid JSON or does not conform
                 to the Pydantic model.
 
@@ -74,7 +75,7 @@ class PydanticOutputParser(JsonOutputParser, Generic[TBaseModel]):
             The parsed Pydantic object.
         """
         try:
-            json_object = super().parse_result(result)
+            json_object = super().parse_result(result, partial=partial)
             return self._parse_obj(json_object)
         except OutputParserException:
             if partial:

@@ -2,32 +2,55 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import os
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
 from fireworks import (
+    APIConnectionError,
+    APITimeoutError,
+    AsyncFireworks,
     AuthenticationError,
     BadRequestError,
+    Fireworks,
     FireworksError,
     InternalServerError,
+    NotFoundError,
+    PermissionDeniedError,
     RateLimitError,
 )
-from langchain_core.exceptions import ContextOverflowError
+from langchain_core.exceptions import (
+    ContextOverflowError,
+    ModelAPIError,
+    ModelAuthenticationError,
+    ModelConnectionError,
+    ModelError,
+    ModelInvalidRequestError,
+    ModelNotFoundError,
+    ModelPermissionDeniedError,
+    ModelRateLimitError,
+    ModelTimeoutError,
+)
 from langchain_core.messages import (
     AIMessage,
     AIMessageChunk,
+    BaseMessage,
     ChatMessage,
     HumanMessage,
     SystemMessage,
     ToolMessage,
 )
+from langchain_core.outputs import ChatGeneration
 
 from langchain_fireworks import ChatFireworks
 from langchain_fireworks.chat_models import (
     _ALLOWED_CONTENT_PART_KEYS,
+    _DROPPED_CONTENT_BLOCK_TYPES,
     FireworksContextOverflowError,
     _acompletion_with_retry,
     _completion_with_retry,
@@ -36,8 +59,10 @@ from langchain_fireworks.chat_models import (
     _convert_message_to_dict,
     _format_message_content,
     _sanitize_chat_completions_content,
+    _update_token_usage,
     _usage_to_metadata,
 )
+from langchain_fireworks.data._profiles import _PROFILES
 
 MODEL_NAME = "accounts/fireworks/models/test-model"
 
@@ -84,6 +109,92 @@ def test_fireworks_model_param() -> None:
     llm = ChatFireworks(model_name="foo", api_key="fake-key")  # type: ignore[call-arg, arg-type]
     assert llm.model_name == "foo"
     assert llm.model == "foo"
+
+
+@pytest.mark.parametrize("model_name", _PROFILES)
+def test_model_profile_rejects_native_pdf_input(model_name: str) -> None:
+    profile = _make_model(model=model_name).profile
+
+    assert profile is not None
+    assert profile["pdf_inputs"] is False
+    assert profile["pdf_tool_message"] is False
+
+
+@pytest.mark.parametrize("model_name", [*_PROFILES, MODEL_NAME])
+def test_max_tokens_from_model_profile(model_name: str) -> None:
+    model = _make_model(model=model_name)
+    expected = _PROFILES.get(model_name, {}).get("max_output_tokens")
+
+    assert model.max_tokens == expected
+    if expected is None:
+        assert "max_tokens" not in model._default_params
+    else:
+        assert model._default_params["max_tokens"] == expected
+
+
+@pytest.mark.parametrize("max_tokens", [None, 0, 100])
+@pytest.mark.parametrize("model_field", ["model", "model_name"])
+def test_max_tokens_with_custom_profile(
+    max_tokens: int | None, model_field: str
+) -> None:
+    model = _make_model(
+        **{model_field: MODEL_NAME},
+        profile={"max_output_tokens": 8192},
+        max_tokens=max_tokens,
+    )
+    expected = 8192 if max_tokens is None else max_tokens
+
+    assert model.max_tokens == expected
+    assert model._default_params["max_tokens"] == expected
+
+
+def test_max_tokens_with_empty_profile() -> None:
+    model_name = next(name for name, p in _PROFILES.items() if "max_output_tokens" in p)
+    model = _make_model(model=model_name, profile={})
+
+    assert model.max_tokens is None
+    assert "max_tokens" not in model._default_params
+
+
+def test_max_tokens_runtime_override() -> None:
+    model = _make_model(profile={"max_output_tokens": 8192})
+    model.client = MagicMock()
+    model.client.create.return_value = {
+        "choices": [{"message": {"role": "assistant", "content": "Hello"}}],
+    }
+
+    model.invoke("Hello", max_tokens=100)
+
+    assert model.client.create.call_args.kwargs["max_tokens"] == 100
+    assert model.max_tokens == 8192
+
+
+@pytest.mark.parametrize("at_invocation", [False, True])
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_max_completion_tokens_overrides_profile_default(
+    *, at_invocation: bool, asynchronous: bool
+) -> None:
+    token_kwargs: dict[str, Any] = {"max_completion_tokens": 100}
+    response = {
+        "choices": [{"message": {"role": "assistant", "content": "Hello"}}],
+    }
+    client = AsyncMock() if asynchronous else MagicMock()
+    client.create.return_value = response
+    model = _make_model(
+        profile={"max_output_tokens": 8192},
+        model_kwargs={} if at_invocation else token_kwargs,
+        client=client,
+        async_client=client,
+    )
+    invocation_kwargs = token_kwargs if at_invocation else {}
+
+    if asynchronous:
+        await model.ainvoke("Hello", **invocation_kwargs)
+    else:
+        model.invoke("Hello", **invocation_kwargs)
+
+    assert client.create.call_args.kwargs["max_completion_tokens"] == 100
+    assert "max_tokens" not in client.create.call_args.kwargs
 
 
 def test_convert_dict_to_message_with_reasoning_content() -> None:
@@ -153,6 +264,103 @@ def test_sanitize_chat_completions_text_blocks_strips_id() -> None:
 
 def test_sanitize_chat_completions_content_passthrough_string() -> None:
     assert _sanitize_chat_completions_content("hello") == "hello"
+
+
+def test_convert_v1_message_filters_invalid_tool_call_content() -> None:
+    """Invalid tool calls remain diagnostic metadata, not content blocks."""
+    message = AIMessage(
+        content=[
+            {"type": "text", "text": "Let me check."},
+            {
+                "type": "invalid_tool_call",
+                "id": "call_invalid",
+                "name": "get_weather",
+                "args": '{"city":',
+                "error": "Invalid JSON",
+            },
+        ],
+        invalid_tool_calls=[
+            {
+                "type": "invalid_tool_call",
+                "id": "call_invalid",
+                "name": "get_weather",
+                "args": '{"city":',
+                "error": "Invalid JSON",
+            }
+        ],
+        response_metadata={"output_version": "v1"},
+    )
+
+    assert _convert_message_to_dict(message) == {
+        "role": "assistant",
+        "content": "Let me check.",
+        "tool_calls": [
+            {
+                "type": "function",
+                "id": "call_invalid",
+                "function": {
+                    "name": "get_weather",
+                    "arguments": json.dumps(
+                        {"__invalid_tool_call_arguments": '{"city":'}
+                    ),
+                },
+            }
+        ],
+    }
+
+
+@pytest.mark.parametrize("raw_history", [False, True])
+@pytest.mark.parametrize(
+    ("arguments", "wrapped"),
+    [
+        ('{"city":', True),
+        ("[]", True),
+        ("null", True),
+        (None, True),
+        ('{"x": NaN}', True),
+        ('{"city": "Paris"}', False),
+    ],
+)
+def test_replay_invalid_tool_call_arguments(
+    arguments: str | None, *, wrapped: bool, raw_history: bool
+) -> None:
+    message = AIMessage(
+        content="",
+        tool_calls=[{"name": "get_weather", "args": {"city": "Paris"}, "id": "valid"}],
+        invalid_tool_calls=[
+            {"name": "get_weather", "args": arguments, "id": "invalid", "error": "bad"}
+        ],
+    )
+    if raw_history:
+        message.additional_kwargs["tool_calls"] = [
+            {
+                "type": "function",
+                "id": "invalid",
+                "function": {"name": "get_weather", "arguments": arguments},
+            }
+        ]
+        message.tool_calls = []
+        message.invalid_tool_calls = []
+    original = message.model_dump()
+
+    result = _convert_message_to_dict(message)
+
+    assert message.model_dump() == original
+    invalid = result["tool_calls"][-1]
+    assert invalid["id"] == "invalid"
+    assert invalid["function"]["name"] == "get_weather"
+    if wrapped:
+        assert json.loads(invalid["function"]["arguments"]) == {
+            "__invalid_tool_call_arguments": arguments
+        }
+    else:
+        assert invalid["function"]["arguments"] == arguments
+    if not raw_history:
+        assert json.loads(result["tool_calls"][0]["function"]["arguments"]) == {
+            "city": "Paris"
+        }
+    tool_result = ToolMessage(content="Invalid JSON", tool_call_id="invalid")
+    assert _convert_message_to_dict(tool_result)["tool_call_id"] == invalid["id"]
 
 
 def test_sanitize_chat_completions_content_passthrough_non_text_block() -> None:
@@ -347,16 +555,23 @@ def test_format_message_content_passes_through_existing_image_url() -> None:
     assert formatted == blocks
 
 
-@pytest.mark.parametrize(
-    "btype",
-    [
+def test_dropped_content_block_types_membership() -> None:
+    """Pin the drop-list so a removal is a deliberate, visible change.
+
+    The parametrized test below derives its cases from the constant, so it
+    tracks additions for free but cannot catch a deletion.
+    """
+    assert {
         "tool_use",
         "thinking",
+        "reasoning",
         "reasoning_content",
         "function_call",
         "code_interpreter_call",
-    ],
-)
+    } == _DROPPED_CONTENT_BLOCK_TYPES
+
+
+@pytest.mark.parametrize("btype", sorted(_DROPPED_CONTENT_BLOCK_TYPES))
 def test_format_message_content_drops_unsupported_block_types(btype: str) -> None:
     """Block types not part of the OpenAI chat completions wire format are stripped."""
     blocks = [
@@ -708,7 +923,11 @@ def test_completion_with_retry_exhausts_and_raises() -> None:
     assert mock_client.create.call_count == 3
 
 
-def test_completion_with_retry_streaming_retries_on_setup() -> None:
+@pytest.mark.parametrize(
+    "error",
+    [_api_error(RateLimitError, "rate limited", 429), httpx.ReadTimeout("slow")],
+)
+def test_completion_with_retry_streaming_retries_on_setup(error: Exception) -> None:
     """Streaming errors raised during the first-chunk pull are retried."""
     llm = _make_llm(max_retries=1)
 
@@ -719,8 +938,7 @@ def test_completion_with_retry_streaming_retries_on_setup() -> None:
         if calls["n"] == 1:
 
             def _failing_gen() -> Any:
-                msg = "rate limited"
-                raise _api_error(RateLimitError, msg, 429)
+                raise error
                 yield  # pragma: no cover
 
             return _failing_gen()
@@ -861,7 +1079,13 @@ def test_chat_fireworks_invoke_routes_through_retry() -> None:
     assert mock_client.create.call_count == 2
 
 
-async def test_acompletion_with_retry_streaming_retries_on_setup() -> None:
+@pytest.mark.parametrize(
+    "error",
+    [_api_error(RateLimitError, "rate limited", 429), httpx.ReadTimeout("slow")],
+)
+async def test_acompletion_with_retry_streaming_retries_on_setup(
+    error: Exception,
+) -> None:
     """Async streaming errors during the first-chunk pull are retried."""
     llm = _make_llm(max_retries=1)
     calls = {"n": 0}
@@ -871,8 +1095,7 @@ async def test_acompletion_with_retry_streaming_retries_on_setup() -> None:
         if calls["n"] == 1:
 
             async def _failing_agen() -> Any:
-                msg = "rate limited"
-                raise _api_error(RateLimitError, msg, 429)
+                raise error
                 yield  # pragma: no cover
 
             return _failing_agen()
@@ -1066,6 +1289,212 @@ class TestUsageToMetadata:
         result = _usage_to_metadata({})
         assert result == {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
 
+    def test_explicit_none_fields_coerced_to_zero(self) -> None:
+        """Provider may send explicit `None` values; coerce them to `0`.
+
+        Guards the `or`-based fallbacks against a `.get(key, default)` regression,
+        which would preserve `None` for a present-but-null key.
+        """
+        result = _usage_to_metadata(
+            {
+                "prompt_tokens": None,
+                "completion_tokens": None,
+                "total_tokens": None,
+            }
+        )
+        assert result == {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+
+    def test_total_tokens_falls_back_to_sum_when_none(self) -> None:
+        """A null `total_tokens` falls back to `input + output`."""
+        result = _usage_to_metadata(
+            {"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": None}
+        )
+        assert result == {"input_tokens": 7, "output_tokens": 3, "total_tokens": 10}
+
+    def test_cached_prompt_tokens_mapped_to_cache_read(self) -> None:
+        result = _usage_to_metadata(
+            {
+                "prompt_tokens": 10,
+                "completion_tokens": 5,
+                "total_tokens": 15,
+                "prompt_tokens_details": {"cached_tokens": 7},
+            }
+        )
+        assert result == {
+            "input_tokens": 10,
+            "output_tokens": 5,
+            "total_tokens": 15,
+            "input_token_details": {"cache_read": 7},
+        }
+
+    def test_cached_tokens_zero_preserved(self) -> None:
+        """A genuine `0` cache hit is reported, not dropped.
+
+        Guards the `is not None` check against a truthiness (`if cached_tokens:`)
+        regression that would silently omit `cache_read` for a real zero.
+        """
+        result = _usage_to_metadata(
+            {
+                "prompt_tokens": 10,
+                "completion_tokens": 5,
+                "total_tokens": 15,
+                "prompt_tokens_details": {"cached_tokens": 0},
+            }
+        )
+        assert result["input_token_details"] == {"cache_read": 0}
+
+    def test_prompt_tokens_details_without_cached_tokens_omits_detail(self) -> None:
+        """A details dict lacking (or nulling) `cached_tokens` adds no detail."""
+        assert "input_token_details" not in _usage_to_metadata(
+            {"prompt_tokens": 5, "prompt_tokens_details": {}}
+        )
+        assert "input_token_details" not in _usage_to_metadata(
+            {"prompt_tokens": 5, "prompt_tokens_details": {"cached_tokens": None}}
+        )
+
+
+class TestCombineLLMOutputs:
+    """Tests for combining raw provider token usage across generations."""
+
+    def test_combines_nested_token_usage(self) -> None:
+        model = _make_model()
+        result = model._combine_llm_outputs(
+            [
+                {
+                    "token_usage": {
+                        "prompt_tokens": 32,
+                        "completion_tokens": 51,
+                        "total_tokens": 83,
+                        "prompt_tokens_details": {"cached_tokens": 0},
+                    },
+                    "system_fingerprint": "fp-1",
+                },
+                {
+                    "token_usage": {
+                        "prompt_tokens": 44341,
+                        "completion_tokens": 10,
+                        "total_tokens": 44351,
+                        "prompt_tokens_details": {"cached_tokens": 41518},
+                    },
+                },
+            ]
+        )
+        assert result == {
+            "token_usage": {
+                "prompt_tokens": 44373,
+                "completion_tokens": 61,
+                "total_tokens": 44434,
+                "prompt_tokens_details": {"cached_tokens": 41518},
+            },
+            "model_name": MODEL_NAME,
+            "system_fingerprint": "fp-1",
+        }
+
+    def test_preserves_prior_nested_token_usage_keys(self) -> None:
+        model = _make_model()
+        result = model._combine_llm_outputs(
+            [
+                {
+                    "token_usage": {
+                        "prompt_tokens_details": {
+                            "audio_tokens": 4,
+                            "cached_tokens": 8,
+                        },
+                    },
+                },
+                {
+                    "token_usage": {
+                        "prompt_tokens_details": {
+                            "audio_tokens": 6,
+                        },
+                    },
+                },
+                {
+                    "token_usage": {
+                        "prompt_tokens_details": {
+                            "cached_tokens": None,
+                        },
+                    },
+                },
+            ]
+        )
+
+        assert result["token_usage"] == {
+            "prompt_tokens_details": {
+                "audio_tokens": 10,
+                "cached_tokens": 8,
+            },
+        }
+
+    def test_skips_none_token_usage_values(self) -> None:
+        model = _make_model()
+        result = model._combine_llm_outputs(
+            [
+                {"token_usage": {"prompt_tokens_details": None}},
+                {
+                    "token_usage": {
+                        "prompt_tokens_details": {"cached_tokens": 8},
+                    }
+                },
+            ]
+        )
+        assert result["token_usage"] == {"prompt_tokens_details": {"cached_tokens": 8}}
+
+    def test_uses_first_nonempty_response_model(self) -> None:
+        model = _make_model()
+        result = model._combine_llm_outputs(
+            [
+                None,
+                {"model_name": ""},
+                {"model_name": "returned-model"},
+                {"model_name": "another-model"},
+            ]
+        )
+        assert result["model_name"] == "returned-model"
+        assert result["token_usage"] == {}
+
+    def test_skips_none_streaming_outputs(self) -> None:
+        """`None` entries (produced during streaming) are skipped, not dereferenced."""
+        model = _make_model()
+        result = model._combine_llm_outputs(
+            [None, {"token_usage": {"prompt_tokens": 5, "total_tokens": 5}}, None]
+        )
+        assert result["token_usage"] == {"prompt_tokens": 5, "total_tokens": 5}
+
+
+class TestUpdateTokenUsage:
+    """Tests for the recursive `_update_token_usage` merge helper.
+
+    The type-mismatch and unexpected-type branches are unreachable with today's
+    stable Fireworks payloads, so they are exercised directly here to lock in the
+    behavior: mismatches raise, while a wholly unexpected leaf type is logged and
+    passed through rather than failing the response.
+    """
+
+    def test_int_accumulator_with_dict_value_raises(self) -> None:
+        with pytest.raises(ValueError, match="Got different types for token usage"):
+            _update_token_usage(5, {"cached_tokens": 1})
+
+    def test_dict_accumulator_with_int_value_raises(self) -> None:
+        with pytest.raises(ValueError, match="Got different types for token usage"):
+            _update_token_usage({"cached_tokens": 1}, 5)
+
+    def test_unexpected_value_type_warns_and_passes_through(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with caplog.at_level(logging.WARNING):
+            result = _update_token_usage(0, 1.5)  # type: ignore[arg-type]
+        assert result == 1.5
+        assert "Unexpected type for token usage" in caplog.text
+
+    def test_first_seen_nested_dict_value_merges(self) -> None:
+        """A first-seen nested `dict` node seeds as a dict instead of raising."""
+        result = _update_token_usage(
+            {"details": {"a": 1}},
+            {"details": {"a": 2, "nested": {"b": 3}}},
+        )
+        assert result == {"details": {"a": 3, "nested": {"b": 3}}}
+
 
 class TestConvertChunkToMessageChunk:
     """Tests for `_convert_chunk_to_message_chunk` empty-choices handling."""
@@ -1108,18 +1537,91 @@ class TestConvertChunkToMessageChunk:
             "total_tokens": 3,
         }
 
+    def test_usage_chunk_maps_cached_prompt_tokens(self) -> None:
+        chunk = {
+            "choices": [],
+            "usage": {
+                "prompt_tokens": 10,
+                "completion_tokens": 2,
+                "total_tokens": 12,
+                "prompt_tokens_details": {"cached_tokens": 6},
+            },
+        }
+        result = _convert_chunk_to_message_chunk(chunk, AIMessageChunk)
+        assert isinstance(result, AIMessageChunk)
+        assert result.usage_metadata == {
+            "input_tokens": 10,
+            "output_tokens": 2,
+            "total_tokens": 12,
+            "input_token_details": {"cache_read": 6},
+        }
+
+
+class TestCreateChatResult:
+    """Tests for converting Fireworks responses into chat generations."""
+
+    def test_maps_cached_prompt_tokens_to_message_usage_metadata(self) -> None:
+        model = _make_model()
+        chat_result = model._create_chat_result(
+            {
+                "choices": [
+                    {
+                        "message": {"role": "assistant", "content": "ok"},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": 20,
+                    "completion_tokens": 3,
+                    "total_tokens": 23,
+                    "prompt_tokens_details": {"cached_tokens": 11},
+                },
+            }
+        )
+        message = chat_result.generations[0].message
+        assert isinstance(message, AIMessage)
+        assert message.usage_metadata == {
+            "input_tokens": 20,
+            "output_tokens": 3,
+            "total_tokens": 23,
+            "input_token_details": {"cache_read": 11},
+        }
+
 
 class TestExtraHeaders:
     """Tests for request-specific HTTP header plumbing."""
 
+    def test_mixed_case_headers_are_not_duplicated_on_the_wire(self) -> None:
+        requests: list[httpx.Request] = []
+
+        def respond(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            return httpx.Response(200, json=_success_response())
+
+        with Fireworks(
+            api_key="fake-key",
+            http_client=httpx.Client(transport=httpx.MockTransport(respond)),
+        ) as sdk:
+            model = _make_model(
+                client=sdk.chat.completions,
+                async_client=MagicMock(),
+                model_kwargs={"extra_headers": {"X-Session-Affinity": "model"}},
+            )
+            model.invoke("Hello", extra_headers={"x-session-affinity": "request"})
+
+        assert len(requests) == 1
+        assert requests[0].headers.get_list("x-session-affinity") == ["request"]
+
     def test_extra_headers_forwarded_to_sync_create(self) -> None:
-        model = _make_model()
+        model_headers = {"X-Model": "model", "x-shared": "model"}
+        model = _make_model(model_kwargs={"extra_headers": model_headers})
         model.client = MagicMock()
         model.client.create.return_value = {
             "choices": [{"message": {"role": "assistant", "content": "ok"}}],
             "usage": {},
         }
         headers = {
+            "X-Shared": "request",
             "x-session-affinity": "thread-123",
             "x-multi-turn-session-id": "thread-123",
         }
@@ -1127,15 +1629,19 @@ class TestExtraHeaders:
         model.invoke("Hello", extra_headers=headers)
 
         call_kwargs = model.client.create.call_args[1]
-        assert call_kwargs["extra_headers"] == headers
+        assert call_kwargs["extra_headers"] == {"X-Model": "model", **headers}
+        assert model.model_kwargs["extra_headers"] == model_headers
+        assert "X-Model" not in headers
         # `extra_headers` must reach the SDK at the top level, not be folded
         # into `extra_body` by `_prepare_sdk_kwargs`.
         assert "extra_headers" not in call_kwargs.get("extra_body", {})
 
     async def test_extra_headers_forwarded_to_async_create(self) -> None:
-        model = _make_model()
+        model_headers = {"X-Model": "model", "x-shared": "model"}
+        model = _make_model(model_kwargs={"extra_headers": model_headers})
         model.async_client = MagicMock()
         headers = {
+            "X-Shared": "request",
             "x-session-affinity": "thread-123",
             "x-multi-turn-session-id": "thread-123",
         }
@@ -1151,14 +1657,18 @@ class TestExtraHeaders:
         await model.ainvoke("Hello", extra_headers=headers)
 
         call_kwargs = model.async_client.create.call_args[1]
-        assert call_kwargs["extra_headers"] == headers
+        assert call_kwargs["extra_headers"] == {"X-Model": "model", **headers}
+        assert model.model_kwargs["extra_headers"] == model_headers
+        assert "X-Model" not in headers
 
     def test_extra_headers_forwarded_when_streaming(self) -> None:
         """`extra_headers` must also survive the separate streaming param path."""
-        model = _make_model()
+        model_headers = {"X-Model": "model", "x-shared": "model"}
+        model = _make_model(model_kwargs={"extra_headers": model_headers})
         model.client = MagicMock()
         model.client.create.return_value = iter(list(_STREAM_CHUNKS))
         headers = {
+            "X-Shared": "request",
             "x-session-affinity": "thread-123",
             "x-multi-turn-session-id": "thread-123",
         }
@@ -1166,8 +1676,100 @@ class TestExtraHeaders:
         list(model.stream("Hello", extra_headers=headers))
 
         call_kwargs = model.client.create.call_args[1]
-        assert call_kwargs["extra_headers"] == headers
+        assert call_kwargs["extra_headers"] == {"X-Model": "model", **headers}
+        assert model.model_kwargs["extra_headers"] == model_headers
+        assert "X-Model" not in headers
         assert "extra_headers" not in call_kwargs.get("extra_body", {})
+
+
+@pytest.mark.parametrize("with_request", [False, True])
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("tool_call", [False, True])
+async def test_midstream_read_timeout_is_classified_without_replay(
+    *, with_request: bool, async_mode: bool, tool_call: bool
+) -> None:
+    request = httpx.Request("POST", "https://api.fireworks.ai/inference/v1")
+    error = httpx.ReadTimeout(
+        "Timeout on reading data from socket",
+        request=request if with_request else None,
+    )
+    delta: dict[str, object] = (
+        {
+            "tool_calls": [
+                {
+                    "index": 0,
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {"name": "lookup", "arguments": '{"query":'},
+                }
+            ]
+        }
+        if tool_call
+        else {"content": "Hello"}
+    )
+    chunk: dict[str, object] = {"choices": [{"delta": delta, "index": 0}]}
+
+    def _stream() -> Iterator[dict[str, object]]:
+        yield chunk
+        raise error
+
+    async def _astream() -> AsyncIterator[dict[str, object]]:
+        yield chunk
+        raise error
+
+    model = _make_llm(max_retries=2)
+    received: list[AIMessageChunk] = []
+    with pytest.raises(httpx.ReadTimeout) as exc_info:
+        if async_mode:
+            model.async_client = MagicMock(create=AsyncMock(return_value=_astream()))
+            async for message in model.astream("Hello"):
+                received.append(message)  # noqa: PERF401
+        else:
+            model.client = MagicMock(create=MagicMock(return_value=_stream()))
+            received.extend(model.stream("Hello"))
+
+    classified = exc_info.value
+    assert isinstance(classified, ModelTimeoutError)
+    assert classified.is_retryable
+    assert classified.__cause__ is error
+    assert str(classified) == str(error)
+    if with_request:
+        assert classified.request is request
+    else:
+        with pytest.raises(RuntimeError, match="request"):
+            _ = classified.request
+    assert len(received) == 1
+    if tool_call:
+        assert received[0].tool_call_chunks[0]["args"] == '{"query":'
+    else:
+        assert received[0].content == "Hello"
+    client = model.async_client if async_mode else model.client
+    client.create.assert_called_once()
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+async def test_midstream_non_timeout_propagates_unchanged(*, async_mode: bool) -> None:
+    error = ValueError("invalid stream")
+
+    def _stream() -> Iterator[dict[str, object]]:
+        yield {"choices": [{"delta": {"content": "Hello"}}]}
+        raise error
+
+    async def _astream() -> AsyncIterator[dict[str, object]]:
+        for chunk in _stream():
+            yield chunk
+
+    model = _make_llm(max_retries=2)
+    with pytest.raises(ValueError) as exc_info:
+        if async_mode:
+            model.async_client = MagicMock(create=AsyncMock(return_value=_astream()))
+            _ = [chunk async for chunk in model.astream("Hello")]
+        else:
+            model.client = MagicMock(create=MagicMock(return_value=_stream()))
+            list(model.stream("Hello"))
+    assert exc_info.value is error
+    client = model.async_client if async_mode else model.client
+    client.create.assert_called_once()
 
 
 class TestStreamUsage:
@@ -1279,6 +1881,90 @@ class TestStreamUsage:
         }
 
 
+class TestReasoningEffort:
+    """Tests for the `reasoning_effort` field plumbing."""
+
+    def test_reasoning_effort_omitted_by_default(self) -> None:
+        model = _make_model()
+        assert "reasoning_effort" not in model._default_params
+
+    def test_reasoning_effort_in_default_params_when_set(self) -> None:
+        model = _make_model(reasoning_effort="high")
+        assert model._default_params["reasoning_effort"] == "high"
+
+    def test_reasoning_effort_passed_to_client_when_set(self) -> None:
+        model = _make_model(reasoning_effort="high")
+        model.client = MagicMock()
+        model.client.create.return_value = {
+            "choices": [
+                {
+                    "message": {"role": "assistant", "content": "hi"},
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        }
+        model.invoke("Hello")
+        call_kwargs = model.client.create.call_args[1]
+        assert call_kwargs["reasoning_effort"] == "high"
+
+    def test_reasoning_effort_not_passed_when_unset(self) -> None:
+        model = _make_model()
+        model.client = MagicMock()
+        model.client.create.return_value = {
+            "choices": [
+                {
+                    "message": {"role": "assistant", "content": "hi"},
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        }
+        model.invoke("Hello")
+        call_kwargs = model.client.create.call_args[1]
+        assert "reasoning_effort" not in call_kwargs
+
+    def test_reasoning_effort_as_call_time_kwarg(self) -> None:
+        """`reasoning_effort` also works as a call-time keyword argument.
+
+        This is the standard `reasoning_effort` param shared across chat model
+        integrations, so it must work via `model.invoke(..., reasoning_effort=...)`
+        without requiring it to be set on the model instance.
+        """
+        model = _make_model()
+        model.client = MagicMock()
+        model.client.create.return_value = {
+            "choices": [
+                {
+                    "message": {"role": "assistant", "content": "hi"},
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        }
+        model.invoke("Hello", reasoning_effort="low")
+        call_kwargs = model.client.create.call_args[1]
+        assert call_kwargs["reasoning_effort"] == "low"
+
+    def test_reasoning_effort_call_time_kwarg_overrides_construction_time(
+        self,
+    ) -> None:
+        model = _make_model(reasoning_effort="low")
+        model.client = MagicMock()
+        model.client.create.return_value = {
+            "choices": [
+                {
+                    "message": {"role": "assistant", "content": "hi"},
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        }
+        model.invoke("Hello", reasoning_effort="high")
+        call_kwargs = model.client.create.call_args[1]
+        assert call_kwargs["reasoning_effort"] == "high"
+
+
 class TestServiceTier:
     """Tests for the `service_tier` field plumbing."""
 
@@ -1339,12 +2025,16 @@ class TestServiceTier:
         assert isinstance(result, AIMessage)
         assert result.response_metadata["service_tier"] == "priority"
 
-    def test_service_tier_echoed_in_stream_chunks(self) -> None:
+    def test_service_tier_echoed_once_in_stream_chunks(self) -> None:
         model = _make_model(service_tier="priority")
         model.client = MagicMock()
         chunks: list[dict[str, Any]] = [
             {
                 "choices": [{"delta": {"role": "assistant", "content": "hi"}}],
+                "service_tier": "priority",
+            },
+            {
+                "choices": [{"delta": {}, "finish_reason": "stop"}],
                 "service_tier": "priority",
             },
             {
@@ -1358,10 +2048,42 @@ class TestServiceTier:
             },
         ]
         model.client.create.return_value = iter(chunks)
-        out = list(model.stream("Hello"))
-        tagged = [c for c in out if c.response_metadata.get("service_tier")]
-        assert tagged
-        assert all(c.response_metadata["service_tier"] == "priority" for c in tagged)
+        output = list(model.stream("Hello"))
+        tagged = [c for c in output if c.response_metadata.get("service_tier")]
+        assert len(tagged) == 1
+        assert tagged[0].response_metadata["service_tier"] == "priority"
+
+        combined = output[0]
+        for chunk in output[1:]:
+            combined += chunk
+        assert combined.response_metadata["service_tier"] == "priority"
+
+    async def test_service_tier_echoed_once_in_async_stream_chunks(self) -> None:
+        model = _make_model(service_tier="priority")
+        model.async_client = MagicMock()
+        chunks: list[dict[str, Any]] = [
+            {
+                "choices": [{"delta": {"role": "assistant", "content": "hi"}}],
+                "service_tier": "priority",
+            },
+            {
+                "choices": [{"delta": {}, "finish_reason": "stop"}],
+                "service_tier": "priority",
+            },
+        ]
+
+        async def _aiter() -> Any:
+            for chunk in chunks:
+                yield chunk
+
+        async def _create(**_kwargs: Any) -> Any:
+            return _aiter()
+
+        model.async_client.create = MagicMock(side_effect=_create)
+        output = [chunk async for chunk in model.astream("Hello")]
+        tagged = [c for c in output if c.response_metadata.get("service_tier")]
+        assert len(tagged) == 1
+        assert tagged[0].response_metadata["service_tier"] == "priority"
 
     def test_service_tier_absent_when_not_in_response(self) -> None:
         model = _make_model()
@@ -1423,6 +2145,59 @@ _CONTEXT_OVERFLOW_MESSAGE = (
     '"code": "invalid_request_error", "message": "The prompt is too long: '
     '500208, model maximum context length: 262143"}}'
 )
+
+
+@pytest.mark.parametrize(
+    ("status_code", "sdk_error_type", "model_error_type", "is_retryable"),
+    [
+        (400, BadRequestError, ModelInvalidRequestError, False),
+        (401, AuthenticationError, ModelAuthenticationError, False),
+        (403, PermissionDeniedError, ModelPermissionDeniedError, False),
+        (404, NotFoundError, ModelNotFoundError, False),
+        (429, RateLimitError, ModelRateLimitError, True),
+        (500, InternalServerError, ModelAPIError, True),
+    ],
+)
+def test_fireworks_error_classification(
+    status_code: int,
+    sdk_error_type: type[Exception],
+    model_error_type: type[ModelError],
+    *,
+    is_retryable: bool,
+) -> None:
+    """Provider errors are raised as both the SDK type and the LangChain type."""
+    llm = _make_llm(max_retries=0)
+    mock_client = MagicMock()
+    mock_client.create.side_effect = _api_error(
+        sdk_error_type, "model request failed", status_code
+    )
+    llm.client = mock_client
+
+    with pytest.raises(sdk_error_type) as exc_info:
+        llm.invoke([HumanMessage(content="test")])
+
+    assert isinstance(exc_info.value, model_error_type)
+    assert exc_info.value.is_retryable is is_retryable
+
+
+def test_fireworks_transport_error_classification() -> None:
+    """Timeout and connection failures are classified without a status code."""
+    request = httpx.Request("POST", "https://api.fireworks.ai/inference/v1")
+
+    for sdk_error, model_error_type in (
+        (APITimeoutError(request), ModelTimeoutError),
+        (APIConnectionError(request=request), ModelConnectionError),
+    ):
+        llm = _make_llm(max_retries=0)
+        mock_client = MagicMock()
+        mock_client.create.side_effect = sdk_error
+        llm.client = mock_client
+
+        with pytest.raises(type(sdk_error)) as exc_info:
+            llm.invoke([HumanMessage(content="test")])
+
+        assert isinstance(exc_info.value, model_error_type)
+        assert exc_info.value.is_retryable is True
 
 
 def test_context_overflow_error_invoke_sync() -> None:
@@ -1591,3 +2366,287 @@ def test_request_timeout_tuple_normalized_to_httpx_timeout(
     assert forwarded.connect == 5.0
     assert forwarded.read == 30.0
     assert async_mock.call_args.kwargs["timeout"] == forwarded
+
+
+def test_langsmith_gateway_true(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LANGSMITH_GATEWAY", "true")
+    llm = _make_model()
+    assert llm.fireworks_api_base == "https://gateway.smith.langchain.com/fireworks"
+
+
+def test_langsmith_gateway_false(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LANGSMITH_GATEWAY", "false")
+    monkeypatch.delenv("FIREWORKS_API_BASE", raising=False)
+    llm = _make_model()
+    assert llm.fireworks_api_base is None
+
+
+def test_langsmith_gateway_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LANGSMITH_GATEWAY", raising=False)
+    monkeypatch.delenv("FIREWORKS_API_BASE", raising=False)
+    llm = _make_model()
+    assert llm.fireworks_api_base is None
+
+
+def test_langsmith_gateway_custom_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LANGSMITH_GATEWAY", "https://my-gateway.example.com/")
+    monkeypatch.delenv("FIREWORKS_API_BASE", raising=False)
+    llm = _make_model()
+    assert llm.fireworks_api_base == "https://my-gateway.example.com/fireworks"
+
+
+def test_langsmith_gateway_provider_env_overrides_gateway(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LANGSMITH_GATEWAY", "true")
+    monkeypatch.setenv("FIREWORKS_API_BASE", "https://api.fireworks.ai/inference/v1")
+    llm = _make_model()
+    assert llm.fireworks_api_base == "https://api.fireworks.ai/inference/v1"
+
+
+def test_langsmith_gateway_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LANGSMITH_GATEWAY", "true")
+    monkeypatch.setenv("LANGSMITH_GATEWAY_API_KEY", "gateway-key")
+    monkeypatch.delenv("FIREWORKS_API_KEY", raising=False)
+    llm = ChatFireworks(model=MODEL_NAME)  # type: ignore[call-arg]
+    assert llm.fireworks_api_key.get_secret_value() == "gateway-key"
+
+
+def test_langsmith_gateway_api_key_not_used_without_gateway(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("LANGSMITH_GATEWAY", raising=False)
+    monkeypatch.setenv("LANGSMITH_GATEWAY_API_KEY", "gateway-key")
+    monkeypatch.setenv("FIREWORKS_API_KEY", "provider-key")
+    llm = ChatFireworks(model=MODEL_NAME)  # type: ignore[call-arg]
+    assert llm.fireworks_api_key.get_secret_value() == "provider-key"
+
+
+def test_langsmith_gateway_api_key_overrides_provider_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LANGSMITH_GATEWAY", "true")
+    monkeypatch.setenv("LANGSMITH_GATEWAY_API_KEY", "gateway-key")
+    monkeypatch.setenv("FIREWORKS_API_KEY", "provider-key")
+    llm = ChatFireworks(model=MODEL_NAME)  # type: ignore[call-arg]
+    assert llm.fireworks_api_key.get_secret_value() == "gateway-key"
+
+
+@pytest.mark.parametrize(
+    ("method", "streaming", "candidate_count"),
+    [
+        ("invoke", False, 1),
+        ("ainvoke", False, 1),
+        ("invoke", True, 1),
+        ("ainvoke", True, 1),
+        ("stream", True, 1),
+        ("astream", True, 1),
+        ("generate", False, 1),
+        ("agenerate", False, 1),
+        ("generate", False, 2),
+        ("agenerate", False, 2),
+    ],
+)
+@pytest.mark.parametrize("response_model", ["returned-model", None, ""])
+@pytest.mark.parametrize("include_usage", [False, True])
+async def test_response_model_metadata_through_sdk_http_transport(
+    method: str,
+    response_model: str | None,
+    candidate_count: int,
+    *,
+    streaming: bool,
+    include_usage: bool,
+) -> None:
+    """Report the served model, not the requested deployment, even without usage."""
+    requests: list[dict[str, Any]] = []
+    usage = {"prompt_tokens": 5, "completion_tokens": 2, "total_tokens": 7}
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        requests.append(body)
+        common = {"id": "completion_test", "created": 0}
+        # Omit the field entirely for the fallback case, as older APIs may do.
+        model_fields = {"model": response_model} if response_model is not None else {}
+        if body.get("stream"):
+            chunks: list[dict[str, Any]] = [
+                {
+                    **model_fields,
+                    "choices": [
+                        {"index": 0, "delta": {"role": "assistant", "content": "Hel"}}
+                    ],
+                },
+                {
+                    **model_fields,
+                    "choices": [{"index": 0, "delta": {"content": "lo"}}],
+                },
+                {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+            ]
+            if include_usage:
+                chunks.append({"choices": [], "usage": usage})
+            events = [
+                "data: "
+                + json.dumps({**common, "object": "chat.completion.chunk", **chunk})
+                + "\n\n"
+                for chunk in chunks
+            ]
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                content="".join([*events, "data: [DONE]\n\n"]),
+            )
+        return httpx.Response(
+            200,
+            json={
+                **common,
+                **model_fields,
+                "object": "chat.completion",
+                "choices": [
+                    {
+                        "index": index,
+                        "finish_reason": "stop",
+                        "message": {"role": "assistant", "content": "Hello"},
+                    }
+                    for index in range(candidate_count)
+                ],
+                **({"usage": usage} if include_usage else {}),
+            },
+        )
+
+    transport = httpx.MockTransport(respond)
+    with Fireworks(
+        api_key="fake-key", http_client=httpx.Client(transport=transport), max_retries=0
+    ) as sdk:
+        async with AsyncFireworks(
+            api_key="fake-key",
+            http_client=httpx.AsyncClient(transport=transport),
+            max_retries=0,
+        ) as async_sdk:
+            model = _make_model(
+                client=sdk.chat.completions,
+                async_client=async_sdk.chat.completions,
+                streaming=streaming,
+            )
+            expected_model = response_model or MODEL_NAME
+            response: BaseMessage
+            if method == "stream":
+                chunks = list(model.stream("Hello"))
+                response = sum(chunks[1:], chunks[0])
+            elif method == "astream":
+                chunks = [chunk async for chunk in model.astream("Hello")]
+                response = sum(chunks[1:], chunks[0])
+            elif method in ("generate", "agenerate"):
+                messages: list[list[BaseMessage]] = [
+                    [HumanMessage(content="Hello")]
+                ] * 2
+                result = (
+                    await model.agenerate(messages)
+                    if method == "agenerate"
+                    else model.generate(messages)
+                )
+                assert result.llm_output is not None
+                assert result.llm_output["model_name"] == expected_model
+                assert result.llm_output["token_usage"] == (
+                    {key: value * 2 for key, value in usage.items()}
+                    if include_usage
+                    else {}
+                )
+                for generations in result.generations:
+                    assert len(generations) == candidate_count
+                    for candidate in generations:
+                        assert isinstance(candidate, ChatGeneration)
+                        assert (
+                            candidate.message.response_metadata["model_name"]
+                            == expected_model
+                        )
+                generation = result.generations[0][0]
+                assert isinstance(generation, ChatGeneration)
+                response = generation.message
+            elif method == "ainvoke":
+                response = await model.ainvoke("Hello")
+            else:
+                response = model.invoke("Hello")
+            assert response.content == "Hello"
+            assert response.response_metadata["model_name"] == expected_model
+            assert isinstance(response, (AIMessage, AIMessageChunk))
+            assert response.usage_metadata == (
+                {"input_tokens": 5, "output_tokens": 2, "total_tokens": 7}
+                if include_usage
+                else None
+            )
+    assert all(request["model"] == MODEL_NAME for request in requests)
+
+
+_DUPLICATE_USAGE = {"prompt_tokens": 5, "completion_tokens": 2, "total_tokens": 7}
+_DUPLICATE_USAGE_STREAM: list[dict[str, Any]] = [
+    {
+        "model": "m",
+        "choices": [{"index": 0, "delta": {"role": "assistant", "content": "hi"}}],
+    },
+    {
+        "model": "m",
+        "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+        "usage": _DUPLICATE_USAGE,
+    },
+    {"model": "m", "choices": [], "usage": _DUPLICATE_USAGE},
+]
+
+
+def _assert_usage_reported_once(chunks: list[AIMessageChunk]) -> None:
+    assert sum(1 for c in chunks if c.usage_metadata) == 1
+    full = chunks[0]
+    for c in chunks[1:]:
+        full = full + c
+    assert full.usage_metadata == {
+        "input_tokens": 5,
+        "output_tokens": 2,
+        "total_tokens": 7,
+    }
+
+
+def test_stream_reports_usage_once_when_sent_twice() -> None:
+    """Usage on both the finish chunk and a trailing chunk is not double counted."""
+    llm = _make_llm(max_retries=0)
+    llm.client = MagicMock(create=MagicMock(return_value=iter(_DUPLICATE_USAGE_STREAM)))
+
+    chunks = [c for c in llm.stream("hi") if isinstance(c, AIMessageChunk)]
+
+    _assert_usage_reported_once(chunks)
+
+
+async def test_astream_reports_usage_once_when_sent_twice() -> None:
+    """Async variant of `test_stream_reports_usage_once_when_sent_twice`."""
+
+    async def _astream() -> Any:
+        for chunk in _DUPLICATE_USAGE_STREAM:
+            yield chunk
+
+    llm = _make_llm(max_retries=0)
+    llm.async_client = MagicMock(create=AsyncMock(return_value=_astream()))
+
+    chunks = [c async for c in llm.astream("hi") if isinstance(c, AIMessageChunk)]
+
+    _assert_usage_reported_once(chunks)
+
+
+def test_stream_keeps_last_usage_when_reports_differ() -> None:
+    """A partial early report never wins over the final one."""
+    stream = [
+        {
+            "model": "m",
+            "choices": [{"index": 0, "delta": {"role": "assistant", "content": "a"}}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 1, "total_tokens": 6},
+        },
+        {
+            "model": "m",
+            "choices": [
+                {"index": 0, "delta": {"content": "b"}, "finish_reason": "stop"}
+            ],
+        },
+        {"model": "m", "choices": [], "usage": _DUPLICATE_USAGE},
+    ]
+    llm = _make_llm(max_retries=0)
+    llm.client = MagicMock(create=MagicMock(return_value=iter(stream)))
+
+    chunks = [c for c in llm.stream("hi") if isinstance(c, AIMessageChunk)]
+
+    _assert_usage_reported_once(chunks)

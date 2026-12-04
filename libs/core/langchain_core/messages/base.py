@@ -12,11 +12,11 @@ from langchain_core.messages import content as types
 from langchain_core.utils import get_bolded_text
 from langchain_core.utils._merge import merge_dicts, merge_lists
 from langchain_core.utils.interactive_env import is_interactive_env
+from langchain_core.utils.utils import _is_auto_id, ensure_id
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-
-    from typing_extensions import Self
+    from typing import Self
 
     from langchain_core.prompts.chat import ChatPromptTemplate
 
@@ -132,11 +132,14 @@ class BaseMessage(Serializable):
 
     """
 
-    id: str | None = Field(default=None, coerce_numbers_to_str=True)
-    """An optional unique identifier for the message.
+    id: str | None = Field(
+        default_factory=lambda: ensure_id(None), coerce_numbers_to_str=True
+    )
+    """A unique identifier for the message.
 
-    This should ideally be provided by the provider/model which created the message.
-
+    Defaults to an auto-generated `lc_<uuid4>` id. Chat models replace it with the
+    provider's id or `lc_run--<run id>`. Messages loaded or converted from data
+    without an id keep `id=None`.
     """
 
     model_config = ConfigDict(
@@ -178,6 +181,27 @@ class BaseMessage(Serializable):
         else:
             super().__init__(content=content, **kwargs)
 
+    def __eq__(self, other: object) -> bool:
+        """Compare messages field by field, treating auto-generated ids as `None`.
+
+        Two messages built separately with the same fields stay equal even though
+        each gets its own `lc_<uuid>` id. Given ids, including provider ids and
+        `lc_run-` ids, still have to match.
+
+        Args:
+            other: The object to compare with.
+
+        Returns:
+            Whether the messages are equal.
+        """
+        if isinstance(other, BaseMessage) and (
+            _is_auto_id(self.id) or _is_auto_id(other.id)
+        ):
+            return _without_auto_id(self) == _without_auto_id(other)
+        return super().__eq__(other)
+
+    __hash__ = None  # type: ignore[assignment]
+
     @classmethod
     def is_lc_serializable(cls) -> bool:
         """`BaseMessage` is serializable.
@@ -195,6 +219,11 @@ class BaseMessage(Serializable):
             `["langchain", "schema", "messages"]`
         """
         return ["langchain", "schema", "messages"]
+
+    @classmethod
+    def _lc_load_kwargs(cls, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """Keep a missing id as `None` when loading a serialized message."""
+        return {"id": None, **kwargs}
 
     @property
     def content_blocks(self) -> list[types.ContentBlock]:
@@ -379,6 +408,9 @@ def merge_content(
     """
     merged: str | list[str | dict[Any, Any]]
     merged = "" if first_content is None else first_content
+    if isinstance(merged, list):
+        # The branches below append to it, which would change the first message.
+        merged = merged.copy()
 
     for content in contents:
         # If current is a string
@@ -404,6 +436,12 @@ def merge_content(
         elif merged:
             merged.append(content)
     return merged
+
+
+def _without_auto_id(message: BaseMessage) -> BaseMessage:
+    if _is_auto_id(message.id):
+        return message.model_copy(update={"id": None})
+    return message
 
 
 class BaseMessageChunk(BaseMessage):

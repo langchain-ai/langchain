@@ -23,6 +23,7 @@ def test_serdes_message() -> None:
         invalid_tool_calls=[
             create_invalid_tool_call(name="foobad", args="blah", id="booz", error="bad")
         ],
+        id="msg-1",
     )
     expected = {
         "lc": 1,
@@ -30,6 +31,7 @@ def test_serdes_message() -> None:
         "id": ["langchain", "schema", "messages", "AIMessage"],
         "kwargs": {
             "type": "ai",
+            "id": "msg-1",
             "content": [{"text": "blah", "type": "text"}],
             "tool_calls": [
                 {"name": "foo", "args": {"bar": 1}, "id": "baz", "type": "tool_call"}
@@ -62,6 +64,7 @@ def test_serdes_message_chunk() -> None:
                 index=1,
             ),
         ],
+        id="msg-1",
     )
     expected = {
         "lc": 1,
@@ -69,6 +72,7 @@ def test_serdes_message_chunk() -> None:
         "id": ["langchain", "schema", "messages", "AIMessageChunk"],
         "kwargs": {
             "type": "AIMessageChunk",
+            "id": "msg-1",
             "content": [{"text": "blah", "type": "text"}],
             "tool_calls": [
                 {"name": "foo", "args": {"bar": 1}, "id": "baz", "type": "tool_call"}
@@ -421,6 +425,18 @@ def test_content_blocks() -> None:
     )
     assert full_chunk.content == [
         {"type": "server_tool_call", "name": "foo", "index": 0, "args": {"a": 1}}
+    ]
+
+    # Server tool calls with no input stream no args
+    empty_args_chunk = AIMessageChunk(
+        content=[
+            {"type": "server_tool_call_chunk", "index": 0, "name": "foo", "args": ""}
+        ]
+    ) + AIMessageChunk(
+        content=[], chunk_position="last", response_metadata={"output_version": "v1"}
+    )
+    assert empty_args_chunk.content == [
+        {"type": "server_tool_call", "name": "foo", "index": 0, "args": {}}
     ]
 
     # Test non-standard + non-standard

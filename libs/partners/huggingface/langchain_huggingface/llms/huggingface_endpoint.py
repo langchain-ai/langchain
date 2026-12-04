@@ -4,7 +4,7 @@ import inspect
 import logging
 import os
 from collections.abc import AsyncIterator, Iterator, Mapping
-from typing import Any
+from typing import Any, Self
 from urllib.parse import urlparse
 
 from langchain_core.callbacks import (
@@ -15,7 +15,6 @@ from langchain_core.language_models.llms import LLM
 from langchain_core.outputs import GenerationChunk
 from langchain_core.utils import from_env, get_pydantic_field_names
 from pydantic import ConfigDict, Field, model_validator
-from typing_extensions import Self
 
 from langchain_huggingface._version import __version__
 
@@ -108,7 +107,8 @@ class HuggingFaceEndpoint(LLM):
         available providers can be found in the [huggingface_hub documentation](https://huggingface.co/docs/huggingface_hub/guides/inference#supported-providers-and-tasks)."""
 
     huggingfacehub_api_token: str | None = Field(
-        default_factory=from_env("HUGGINGFACEHUB_API_TOKEN", default=None)
+        default_factory=from_env("HUGGINGFACEHUB_API_TOKEN", default=None),
+        repr=False,
     )
 
     max_new_tokens: int = 512

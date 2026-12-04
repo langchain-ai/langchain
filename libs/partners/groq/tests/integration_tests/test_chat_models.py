@@ -25,11 +25,11 @@ from tests.unit_tests.fake.callbacks import (
 )
 
 DEFAULT_MODEL_NAME = "openai/gpt-oss-20b"
-TOOL_CALLING_MODEL_NAME = "qwen/qwen3.6-27b"
+TOOL_CALLING_MODEL_NAME = "qwen/qwen3.8-27b"
 TOOL_CALLING_MODEL_KWARGS: dict[str, Any] = {"reasoning_effort": "none"}
 
-# gpt-oss doesn't support `reasoning_effort`
-REASONING_MODEL_NAME = "qwen/qwen3-32b"
+# Qwen only reasons when `reasoning_effort` is low, medium, or high
+REASONING_MODEL_NAME = "qwen/qwen3.8-27b"
 
 
 #
@@ -231,6 +231,7 @@ def test_reasoning_output_invoke() -> None:
     chat = ChatGroq(
         model=REASONING_MODEL_NAME,
         reasoning_format="parsed",
+        reasoning_effort="low",
     )
     message = [
         SystemMessage(
@@ -250,6 +251,7 @@ def test_reasoning_output_stream() -> None:
     chat = ChatGroq(
         model=REASONING_MODEL_NAME,
         reasoning_format="parsed",
+        reasoning_effort="low",
     )
     message = [
         SystemMessage(
@@ -278,7 +280,7 @@ def test_reasoning_output_stream() -> None:
 def test_reasoning_effort_none() -> None:
     """Test that no reasoning output is returned if effort is set to none."""
     chat = ChatGroq(
-        model="qwen/qwen3-32b",  # Only qwen3 currently supports reasoning_effort = none
+        model=REASONING_MODEL_NAME,
         reasoning_effort="none",
     )
     message = HumanMessage(content="What is the capital of France?")
@@ -382,7 +384,7 @@ def test_streaming_generation_info() -> None:
     callback = _FakeCallback()
     chat = ChatGroq(
         # Non-reasoning model so the first tokens are plain content
-        model="qwen/qwen3.6-27b",
+        model="qwen/qwen3.8-27b",
         reasoning_effort="none",
         max_tokens=2,
         temperature=0,

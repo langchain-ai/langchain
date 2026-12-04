@@ -5,6 +5,8 @@ from typing import Any
 
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic.fields import FieldInfo
+from pydantic_core import PydanticUndefined
 
 from langchain_core._api import LangChainDeprecationWarning
 from langchain_core._api.deprecation import LangChainPendingDeprecationWarning
@@ -13,16 +15,18 @@ from langchain_core.load import InitValidator, Serializable, dumpd, dumps, load,
 from langchain_core.load.load import (
     _get_default_allowed_class_paths,
 )
-from langchain_core.load.serializable import _is_field_useful
-from langchain_core.messages import AIMessage
+from langchain_core.load.serializable import _is_field_useful, _try_neq_default
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage
 from langchain_core.outputs import ChatGeneration, Generation
 from langchain_core.prompts import (
     ChatPromptTemplate,
     HumanMessagePromptTemplate,
     PromptTemplate,
 )
+from langchain_core.runnables import RunnablePassthrough, RunnablePick
 from langchain_core.runnables.history import RunnableWithMessageHistory
 from langchain_core.tracers import log_stream
+from langchain_core.utils import from_env
 
 OPENAI_TEST_MODEL = "gpt-5.5"
 
@@ -142,6 +146,62 @@ def test__is_field_useful() -> None:
     foo = Foo(x=default_x, y=default_y, z=ArrayObj())
     assert not _is_field_useful(foo, "x", foo.x)
     assert not _is_field_useful(foo, "y", foo.y)
+
+
+def test_try_neq_default_none_factory(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An env-backed `default_factory` at its `None` default is not flagged as changed.
+
+    Mirrors the real `output_version` field on chat models
+    (`Field(default_factory=from_env(..., default=None))`). Regression test for issue
+    #39157.
+    """
+    monkeypatch.delenv("LC_TEST_OUTPUT_VERSION", raising=False)
+
+    class Model(BaseModel):
+        none_factory: str | None = Field(
+            default_factory=from_env("LC_TEST_OUTPUT_VERSION", default=None)
+        )
+
+    field = Model.model_fields["none_factory"]
+    assert not _try_neq_default(None, field)
+    assert _try_neq_default("set", field)
+
+
+def test_try_neq_default_simulating_pydantic_2_14(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A `None`-factory default is still recognized when `get_default()` is undefined.
+
+    Pydantic 2.14+ returns `PydanticUndefined` (instead of `None`) for an un-called
+    `default_factory`; this forces that behavior on the current pydantic. The factory
+    must not be invoked, so the sentinel is mapped back to `None` for comparison.
+    """
+    monkeypatch.delenv("LC_TEST_OUTPUT_VERSION", raising=False)
+
+    called = False
+
+    def _factory() -> None:
+        nonlocal called
+        called = True
+
+    class Model(BaseModel):
+        none_factory: str | None = Field(default_factory=_factory)
+
+    real_get_default = FieldInfo.get_default
+
+    def fake_get_default(self: FieldInfo, **kwargs: Any) -> Any:
+        if self.default_factory is not None and not kwargs.get("call_default_factory"):
+            return PydanticUndefined
+        return real_get_default(self, **kwargs)
+
+    monkeypatch.setattr(FieldInfo, "get_default", fake_get_default)
+
+    field = Model.model_fields["none_factory"]
+    assert field.get_default() is PydanticUndefined
+    assert not _try_neq_default(None, field)
+    assert _try_neq_default("set", field)
+    # The factory must never be re-executed during comparison (possible side effects).
+    assert called is False
 
 
 class Foo(Serializable):
@@ -962,6 +1022,16 @@ class TestInitValidatorInLoad:
         assert len(init_validator_called) == 1
 
 
+def test_load_js_remove_message() -> None:
+    serialized = {
+        "lc": 1,
+        "type": "constructor",
+        "id": ["langchain_core", "messages", "RemoveMessage"],
+        "kwargs": {"id": "msg-1"},
+    }
+    assert load(serialized, allowed_objects="messages") == RemoveMessage(id="msg-1")
+
+
 class TestMessagesAllowlistTier:
     """Tests for the 'messages' allowlist tier."""
 
@@ -1174,3 +1244,70 @@ class TestInternalCallSitesUseMessages:
             'allowed_objects="messages"' in source
             or "allowed_objects='messages'" in source
         )
+
+
+def test_runnable_pick_roundtrips() -> None:
+    """Test `RunnablePick` can be loaded back after being dumped.
+
+    Regression test: `RunnablePick` reports `is_lc_serializable()` and dumps fine,
+    but was missing from the deserialization mapping, so `load` rejected it while
+    its siblings in the same module round-tripped.
+    """
+    original = RunnablePick(keys=["a"])
+
+    revived = load(dumpd(original))
+
+    assert isinstance(revived, RunnablePick)
+    assert revived.keys == ["a"]
+
+
+def test_chain_using_pick_roundtrips() -> None:
+    """Test a chain built with the public `.pick()` helper survives a round trip."""
+    chain = RunnablePassthrough().pick(["a"])
+
+    revived = load(dumpd(chain))
+
+    assert revived.invoke({"a": 1, "b": 2}) == {"a": 1}
+
+
+def _nest(depth: int, *, as_dict: bool) -> str:
+    open_, close = ('{"a": ', "}") if as_dict else ("[", "]")
+    return open_ * depth + '"leaf"' + close * depth
+
+
+@pytest.mark.parametrize("as_dict", [True, False])
+def test_load_rejects_deeply_nested_input(*, as_dict: bool) -> None:
+    text = _nest(500, as_dict=as_dict)
+
+    with pytest.raises(ValueError, match="nested more than 200 levels"):
+        load(json.loads(text), allowed_objects="messages")
+    with pytest.raises(ValueError, match="nested more than 200 levels"):
+        loads(text, allowed_objects="messages")
+
+
+@pytest.mark.parametrize("as_dict", [True, False])
+def test_load_accepts_nesting_up_to_limit(*, as_dict: bool) -> None:
+    text = _nest(200, as_dict=as_dict)
+
+    assert load(json.loads(text), allowed_objects="messages") == json.loads(text)
+    assert loads(text, allowed_objects="messages") == json.loads(text)
+
+
+def test_load_message_without_id_sets_id_explicitly() -> None:
+    kwargs = {"content": "hi"}
+    serialized = {
+        "lc": 1,
+        "type": "constructor",
+        "id": ["langchain", "schema", "messages", "HumanMessage"],
+        "kwargs": kwargs,
+    }
+    loaded = load(serialized, allowed_objects="messages")
+    assert isinstance(loaded, HumanMessage)
+    assert loaded.id is None
+    assert "id" in loaded.model_fields_set
+    assert "id" not in kwargs
+
+
+def test_load_message_with_id_keeps_id() -> None:
+    loaded = load(dumpd(HumanMessage("hi", id="msg-1")), allowed_objects="messages")
+    assert loaded == HumanMessage("hi", id="msg-1")

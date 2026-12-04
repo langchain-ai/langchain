@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   label-by-package:
+    if: github.repository_owner == 'langchain-ai'
     permissions:
       issues: write
     runs-on: ubuntu-latest
@@ -54,6 +55,7 @@ jobs:
               "langchain-openrouter": "openrouter",
               "langchain-perplexity": "perplexity",
               "langchain-qdrant": "qdrant",
+              "langchain-typesafe": "typesafe",
               "langchain-xai": "xai",
             };
 

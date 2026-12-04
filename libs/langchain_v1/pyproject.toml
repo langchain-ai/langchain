@@ -12,7 +12,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -21,12 +20,12 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 
-version = "1.3.11"
-requires-python = ">=3.10.0,<4.0.0"
+version = "1.5.2"
+requires-python = ">=3.11.0,<4.0.0"
 dependencies = [
-    "langchain-core>=1.4.7,<2.0.0",
-    "langgraph>=1.2.5,<1.3.0",
-    "pydantic>=2.7.4,<3.0.0",
+    "langchain-core>=1.8.0,<2.0.0",
+    "langgraph>=1.2.16,<1.3.0",
+    "pydantic>=2.7.4",
 ]
 
 [project.optional-dependencies]
@@ -34,7 +33,6 @@ community = ["langchain-community"]
 anthropic = ["langchain-anthropic"]
 openai = ["langchain-openai"]
 azure-ai = ["langchain-azure-ai"]
-#cohere = ["langchain-cohere"]
 google-vertexai = ["langchain-google-vertexai"]
 google-genai = ["langchain-google-genai"]
 fireworks = ["langchain-fireworks"]
@@ -44,10 +42,15 @@ mistralai = ["langchain-mistralai"]
 huggingface = ["langchain-huggingface"]
 groq = ["langchain-groq"]
 aws = ["langchain-aws"]
+# Require the ChatBaseten rewrite based on langchain-openai's BaseChatOpenAI,
+# rather than the legacy hand-rolled tool-calling and streaming implementation.
+# https://github.com/basetenlabs/langchain-baseten/pull/1
 baseten = ["langchain-baseten>=0.2.0"]
 deepseek = ["langchain-deepseek"]
 xai = ["langchain-xai"]
 perplexity = ["langchain-perplexity"]
+meta = ["langchain-meta"]
+mcp = ["fastmcp>=4.0.11"]
 
 [project.urls]
 Homepage = "https://docs.langchain.com/"
@@ -74,17 +77,19 @@ test = [
     "blockbuster>=1.5.26,<1.6.0",
     "langchain-tests>=1.1.9,<2.0.0",
     "langchain-openai",
+    "fastmcp>=4.0.11,<5.0.0",
 ]
 lint = [
-    "ruff>=0.15.0,<0.16.0",
+    "ruff>=0.15.0,<0.18.0",
 ]
 typing = [
-    "mypy>=2.1.0,<2.2.0",
+    "mypy>=2.1.0,<2.5.0",
     "types-toml>=0.10.8.20240310,<1.0.0.0",
+    "fastmcp>=4.0.11,<5.0.0",
 ]
 
 test_integration = [
-    "vcrpy>=8.0.0,<9.0.0",
+    "vcrpy>=8.2.0,<9.0.0",
     "wrapt>=1.15.0,<3.0.0",
     "python-dotenv>=1.0.0,<2.0.0",
     "langchainhub>=0.1.16,<1.0.0",
@@ -92,7 +97,14 @@ test_integration = [
 ]
 
 [tool.uv]
-constraint-dependencies = ["urllib3>=2.6.3", "pygments>=2.20.0"]
+constraint-dependencies = [
+    "urllib3>=2.6.3",
+    "pygments>=2.20.0",
+    # Patched releases require Python 3.11; Python 3.10 retains affected fallbacks.
+    "dnspython>=2.9.0; python_version >= '3.11'",
+    "filelock==3.20.3; python_version < '3.11'",
+    "filelock>=4.2.1; python_version >= '3.11'",
+]
 
 [tool.uv.sources]
 langchain-core = { path = "../core", editable = true }
@@ -105,6 +117,7 @@ langchain-anthropic = { path = "../partners/anthropic", editable = true }
 line-length = 100
 
 [tool.mypy]
+exclude = ['^examples/mcp/run_graph_factory_demo\.py$']
 plugins = ["pydantic.mypy"]
 strict = true
 enable_error_code = "deprecated"
@@ -163,6 +176,11 @@ ignore-var-parameters = true  # ignore missing documentation for *args and **kwa
 "scripts/*" = [
     "INP",  # Scripts are not in a package
     "T201", # Scripts can print to the console
+]
+
+"examples/*" = [
+    "INP",  # Examples are not in a package
+    "T201", # Examples print their output, which is the point
 ]
 
 [tool.coverage.run]

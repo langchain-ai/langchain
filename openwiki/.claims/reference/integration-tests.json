@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:b9e1921513e7ff8e8274824f490ced74a43f735105a925f256edd8e4e12d1b65",
+  "claims": [
+    {
+      "id": "claim_c1d6f70cda0643ccb05317c0f9f2d663",
+      "statement": "LangChain uses pytest markers to classify integration tests into three categories: @pytest.mark.vcr for cassette-backed tests using recorded HTTP interactions, @pytest.mark.scheduled for live API tests run in scheduled daily workflows, and unmarked tests for offline unit-like tests without API calls.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/integration_tests.yml",
+          "version": "repo-file-v1:sha256:5c2d3b82292d3d9b1e1e22058be004c25f94be4aa9c21206c6200b15750f95c6"
+        },
+        {
+          "resource": "repo://libs/partners/openai/tests/integration_tests/chat_models/test_base_standard.py",
+          "version": "repo-file-v1:sha256:f6f971c5c6be3c9c40e635b5af66a08bd58aac8b6fcf353caf300441864bcace"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.0",
+    "at": "2026-12-02T08:22:09.653Z"
+  }
+}

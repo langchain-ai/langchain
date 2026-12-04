@@ -5,21 +5,14 @@ import json
 import re
 import sys
 import tempfile
+import tomllib
 import warnings
 from pathlib import Path
 from typing import Any, get_type_hints
 
 import httpx
 
-# Use a `sys.version_info` guard rather than try/except: under strict mypy,
-# `warn_unused_ignores` cannot be satisfied across versions with try/except
-# (3.10 needs an `import-not-found` ignore on `tomllib`; 3.11+ flags it unused).
-# mypy resolves this guard per target version and exempts it from
-# `warn_unreachable`, so it type-checks cleanly with no ignores.
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
+from langchain_model_profiles._cache import _normalize_cache
 
 
 def _validate_data_dir(data_dir: Path) -> Path:
@@ -96,7 +89,7 @@ def _load_augmentations(
     model_augs: dict[str, dict[str, Any]] = {}
 
     for key, value in overrides.items():
-        if isinstance(value, dict):
+        if isinstance(value, dict) and key != "cache":
             model_augs[key] = value
         else:
             provider_aug[key] = value
@@ -258,24 +251,8 @@ https://docs.langchain.com/oss/python/langchain/models#updating-or-overwriting-p
 """
 
 
-def refresh(provider: str, data_dir: Path) -> None:  # noqa: C901, PLR0915
-    """Download and merge model profile data for a specific provider.
-
-    Args:
-        provider: Provider ID from models.dev (e.g., `'anthropic'`, `'openai'`).
-        data_dir: Directory containing `profile_augmentations.toml` and where
-            `profiles.py` will be written.
-    """
-    # Validate and canonicalize data directory path
-    data_dir = _validate_data_dir(data_dir)
-
-    api_url = "https://models.dev/api.json"
-
-    print(f"Provider: {provider}")
-    print(f"Data directory: {data_dir}")
-    print()
-
-    # Download data from models.dev
+def _download_data(api_url: str) -> dict[str, Any]:
+    """Download a models.dev catalog or abort without replacing profile data."""
     print(f"Downloading data from {api_url}...")
     try:
         response = httpx.get(api_url, timeout=30)
@@ -300,11 +277,28 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: C901, PLR0915
         print(f"❌ {msg}", file=sys.stderr)
         sys.exit(1)
 
-    # Basic validation
     if not isinstance(all_data, dict):
         msg = "Expected API response to be a dictionary"
         print(f"❌ {msg}", file=sys.stderr)
         sys.exit(1)
+    return all_data
+
+
+def refresh(provider: str, data_dir: Path) -> None:  # noqa: PLR0915
+    """Download and merge model profile data for a specific provider.
+
+    Args:
+        provider: Provider ID from models.dev (e.g., `'anthropic'`, `'openai'`).
+        data_dir: Directory containing `profile_augmentations.toml` and where
+            `profiles.py` will be written.
+    """
+    # Validate and canonicalize data directory path
+    data_dir = _validate_data_dir(data_dir)
+
+    print(f"Provider: {provider}")
+    print(f"Data directory: {data_dir}")
+    print()
+    all_data = _download_data("https://models.dev/api.json")
 
     provider_count = len(all_data)
     model_count = sum(len(p.get("models", {})) for p in all_data.values())
@@ -320,6 +314,14 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: C901, PLR0915
     models = provider_data.get("models", {})
     print(f"Extracted {len(models)} models for {provider}")
 
+    v2_data = _download_data("https://models.dev/experimental/v2.0/api.json")
+    v2_models = v2_data.get(provider, {}).get("models", {})
+    cache_profiles = {
+        model_id: {"cache": model_data["capabilities"]["cache"]}
+        for model_id, model_data in v2_models.items()
+        if model_data.get("capabilities", {}).get("cache") is not None
+    }
+
     # Load augmentations
     print("Loading augmentations...")
     provider_aug, model_augs = _load_augmentations(data_dir)
@@ -329,7 +331,10 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: C901, PLR0915
     for model_id, model_data in models.items():
         base_profile = _model_data_to_profile(model_data)
         profiles[model_id] = _apply_overrides(
-            base_profile, provider_aug, model_augs.get(model_id)
+            base_profile,
+            cache_profiles.get(model_id),
+            provider_aug,
+            model_augs.get(model_id),
         )
 
     # Include new models defined purely via augmentations
@@ -337,7 +342,14 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: C901, PLR0915
     if extra_models:
         print(f"Adding {len(extra_models)} models from augmentations only...")
     for model_id in sorted(extra_models):
-        profiles[model_id] = _apply_overrides({}, provider_aug, model_augs[model_id])
+        profiles[model_id] = _apply_overrides(
+            cache_profiles.get(model_id, {}), provider_aug, model_augs[model_id]
+        )
+
+    for model_id, profile in profiles.items():
+        cache = _normalize_cache(profile.pop("cache", None), model_id=model_id)
+        if cache is not None:
+            profile["cache"] = cache
 
     _warn_undeclared_profile_keys(profiles)
 

@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import operator
 import os
 import re
 import subprocess
 from contextlib import suppress
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -195,13 +196,13 @@ class FilesystemFileSearchMiddleware(AgentMiddleware[AgentState[ResponseT], Cont
                     # Convert to virtual path
                     virtual_path = "/" + str(match.relative_to(self.root_path))
                     stat = match.stat()
-                    modified_at = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat()
+                    modified_at = datetime.fromtimestamp(stat.st_mtime, tz=UTC).isoformat()
                     matching.append((virtual_path, modified_at))
 
             if not matching:
                 return "No files found"
 
-            matching.sort(key=lambda item: item[1], reverse=True)
+            matching.sort(key=operator.itemgetter(1), reverse=True)
             file_paths = [p for p, _ in matching]
             return "\n".join(file_paths)
 

@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
-from typing import TYPE_CHECKING, Any, Literal, TypeAlias, TypeVar
+from importlib import import_module
+from typing import TYPE_CHECKING, Any, Literal, Self, TypeAlias, TypeVar
 
 import openai
 from langchain_core.language_models import LanguageModelInput
@@ -15,7 +16,6 @@ from langchain_core.runnables import Runnable
 from langchain_core.utils import from_env, secret_from_env
 from langchain_core.utils.pydantic import is_basemodel_subclass
 from pydantic import BaseModel, Field, SecretStr, model_validator
-from typing_extensions import Self
 
 from langchain_openai.chat_models.base import BaseChatOpenAI, _get_default_model_profile
 
@@ -28,6 +28,33 @@ logger = logging.getLogger(__name__)
 _BM = TypeVar("_BM", bound=BaseModel)
 _DictOrPydanticClass: TypeAlias = dict[str, Any] | type[_BM] | type
 _DictOrPydantic: TypeAlias = dict | _BM
+_AZURE_OPENAI_SCOPE = "https://cognitiveservices.azure.com/.default"
+_AZURE_WORKLOAD_IDENTITY_ENV_VARS = (
+    "AZURE_CLIENT_ID",
+    "AZURE_TENANT_ID",
+    "AZURE_FEDERATED_TOKEN_FILE",
+)
+
+
+def _get_azure_workload_identity_token_providers() -> tuple[
+    Callable[[], str] | None, Callable[[], Awaitable[str]] | None
+]:
+    if not all(os.getenv(key) for key in _AZURE_WORKLOAD_IDENTITY_ENV_VARS):
+        return None, None
+    try:
+        azure_identity = import_module("azure.identity")
+        azure_identity_aio = import_module("azure.identity.aio")
+    except ImportError:
+        return None, None
+    sync_provider = azure_identity.get_bearer_token_provider(
+        azure_identity.WorkloadIdentityCredential(),
+        _AZURE_OPENAI_SCOPE,
+    )
+    async_provider = azure_identity_aio.get_bearer_token_provider(
+        azure_identity_aio.WorkloadIdentityCredential(),
+        _AZURE_OPENAI_SCOPE,
+    )
+    return sync_provider, async_provider
 
 
 def _is_pydantic_class(obj: Any) -> bool:
@@ -663,6 +690,21 @@ class AzureChatOpenAI(BaseChatOpenAI):
                     'base_url="https://xxx.openai.azure.com/openai/deployments/my-deployment"'
                 )
                 raise ValueError(msg)
+
+        if not any(
+            (
+                self.openai_api_key,
+                self.azure_ad_token,
+                self.azure_ad_token_provider,
+                self.azure_ad_async_token_provider,
+            )
+        ):
+            sync_provider, async_provider = (
+                _get_azure_workload_identity_token_providers()
+            )
+            self.azure_ad_token_provider = sync_provider
+            self.azure_ad_async_token_provider = async_provider
+
         client_params: dict = {
             "api_version": self.openai_api_version,
             "azure_endpoint": self.azure_endpoint,
@@ -683,10 +725,20 @@ class AzureChatOpenAI(BaseChatOpenAI):
             },
             "default_query": self.default_query,
         }
+        if (
+            self.azure_ad_token
+            or self.azure_ad_token_provider
+            or self.azure_ad_async_token_provider
+        ):
+            client_params["api_key"] = None
         if self.max_retries is not None:
             client_params["max_retries"] = self.max_retries
 
-        if not self.client:
+        if not self.client and (
+            not self.azure_ad_async_token_provider
+            or self.azure_ad_token
+            or self.azure_ad_token_provider
+        ):
             sync_specific = {"http_client": self.http_client}
             self.root_client = openai.AzureOpenAI(**client_params, **sync_specific)  # type: ignore[arg-type]
             self.client = self.root_client.chat.completions
@@ -706,13 +758,16 @@ class AzureChatOpenAI(BaseChatOpenAI):
         return self
 
     def _resolve_model_profile(self) -> ModelProfile | None:
-        if (self.model_name is not None) and (
-            profile := _get_default_model_profile(self.model_name) or None
-        ):
-            return profile
-        if self.deployment_name is not None:
-            return _get_default_model_profile(self.deployment_name) or None
-        return None
+        profile: ModelProfile | None = None
+        if self.model_name is not None:
+            profile = _get_default_model_profile(self.model_name) or None
+        if profile is None and self.deployment_name is not None:
+            profile = _get_default_model_profile(self.deployment_name) or None
+        if profile is not None:
+            # The data describes OpenAI's API; `additional_tools` is unverified
+            # on Azure's, so make no claim either way.
+            profile.pop("mid_conversation_tools", None)
+        return profile
 
     @property
     def _identifying_params(self) -> dict[str, Any]:
@@ -771,7 +826,8 @@ class AzureChatOpenAI(BaseChatOpenAI):
         chat_result = super()._create_chat_result(response, generation_info)
 
         if not isinstance(response, dict):
-            response = response.model_dump()
+            # warnings=False due to https://github.com/openai/openai-python/issues/2872
+            response = response.model_dump(warnings=False)
         for res in response["choices"]:
             if res.get("finish_reason", None) == "content_filter":
                 msg = (
@@ -897,6 +953,9 @@ class AzureChatOpenAI(BaseChatOpenAI):
 
                 The final output is always a `dict` with keys `'raw'`, `'parsed'`, and
                 `'parsing_error'`.
+
+                If the model refuses, `ModelRefusalError` is raised, or returned as
+                `'parsing_error'` when `include_raw` is `True`.
             strict:
 
                 - True:

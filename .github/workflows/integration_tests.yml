@@ -5,7 +5,7 @@
 # Runs daily with the option to trigger manually.
 
 name: "⏰ Integration Tests"
-run-name: "Run Integration Tests - ${{ inputs.working-directory-override || (inputs.working-directory != 'all' && inputs.working-directory) || (inputs.exclude != '' && format('exclude:{0}', inputs.exclude)) || 'all libs' }} (Python ${{ inputs.python-version-override || '3.10, 3.13' }})"
+run-name: "Run Integration Tests - ${{ inputs.working-directory-override || (inputs.working-directory != 'all' && inputs.working-directory) || (inputs.exclude != '' && format('exclude:{0}', inputs.exclude)) || 'all libs' }} (Python ${{ inputs.python-version-override || '3.11, 3.14' }})"
 
 on:
   workflow_dispatch:
@@ -43,6 +43,7 @@ on:
           - "openrouter"
           - "perplexity"
           - "qdrant"
+          - "typesafe"
           - "xai"
       working-directory-override:
         type: string
@@ -52,7 +53,7 @@ on:
         description: "Comma-separated short names to drop from the 'all' run (e.g. openai,anthropic). Ignored unless dropdown is 'all' and no working-directory-override is set."
       python-version-override:
         type: string
-        description: "Python version override — defaults to 3.10 and 3.13 in matrix (e.g. 3.11)"
+        description: "Python version override — defaults to 3.11 and 3.14 in matrix (e.g. 3.12)"
   schedule:
     - cron: "0 13 * * *" # Runs daily at 1PM UTC (9AM EDT/6AM PDT)
 
@@ -83,7 +84,7 @@ jobs:
     name: "📋 Compute Test Matrix"
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
-      python-version-min-3-11: ${{ steps.set-matrix.outputs.python-version-min-3-11 }}
+      python-versions: ${{ steps.set-matrix.outputs.python-versions }}
     steps:
       - name: "🔢 Generate Python & Library Matrix"
         id: set-matrix
@@ -95,19 +96,12 @@ jobs:
           EXCLUDE: ${{ github.event.inputs.exclude || '' }}
         run: |
           # echo "matrix=..." where matrix is a json formatted str with keys python-version and working-directory
-          # python-version defaults to 3.10 and 3.13, overridden to [PYTHON_VERSION_OVERRIDE] if set
+          # python-version defaults to 3.11 and 3.14, overridden to [PYTHON_VERSION_OVERRIDE] if set
           # working-directory priority: override string > dropdown choice > DEFAULT_LIBS
-          python_version='["3.10", "3.13"]'
-          python_version_min_3_11='["3.11", "3.13"]'
+          python_version='["3.11", "3.14"]'
           working_directory="$DEFAULT_LIBS"
           if [ -n "$PYTHON_VERSION_OVERRIDE" ]; then
             python_version="[\"$PYTHON_VERSION_OVERRIDE\"]"
-            # Bound override version to >= 3.11 for packages requiring it
-            if [ "$(echo "$PYTHON_VERSION_OVERRIDE >= 3.11" | bc -l)" -eq 1 ]; then
-              python_version_min_3_11="[\"$PYTHON_VERSION_OVERRIDE\"]"
-            else
-              python_version_min_3_11='["3.11"]'
-            fi
           fi
           if [ -n "$WORKING_DIRECTORY_OVERRIDE" ]; then
             working_directory="[\"$WORKING_DIRECTORY_OVERRIDE\"]"
@@ -144,16 +138,24 @@ jobs:
             done
             working_directory="$(jq -nc --argjson libs "$working_directory" --argjson excl "$exclude_paths" '$libs - $excl')"
           fi
-          matrix="{\"python-version\": $python_version, \"working-directory\": $working_directory}"
+          matrix="$(jq -nc \
+            --argjson versions "$python_version" \
+            --argjson directories "$working_directory" \
+            '{include: [$directories[] as $dir | $versions[] |
+              {"working-directory": $dir, "python-version": .}]}')"
           echo "$matrix"
           echo "matrix=$matrix" >> $GITHUB_OUTPUT
-          echo "python-version-min-3-11=$python_version_min_3_11" >> $GITHUB_OUTPUT
+          echo "python-versions=$python_version" >> $GITHUB_OUTPUT
 
   # Run integration tests against partner libraries with live API credentials
   integration-tests:
     if: github.repository_owner == 'langchain-ai' || github.event_name != 'schedule'
     name: "🐍 Python ${{ matrix.python-version }}: ${{ matrix.working-directory }}"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Keyless Google sign-in (oss-integration-tests).
+      id-token: write
     # Scopes LangSmith tracing credentials (and any other env-scoped secrets)
     environment: "Scheduled testing"
     needs: [compute-matrix]
@@ -161,23 +163,22 @@ jobs:
     # Serialize same-package shards across workflow runs so a per-package
     # manual dispatch doesn't race the scheduled "all libs" run against the
     # same live API credentials. Keyed per (working-directory, python-version)
-    # so the 3.10/3.13 matrix legs within one run still execute in parallel.
+    # so the 3.11/3.14 matrix legs within one run still execute in parallel.
     concurrency:
       group: integration-tests-${{ matrix.working-directory }}-${{ matrix.python-version }}
       cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:
-        python-version: ${{ fromJSON(needs.compute-matrix.outputs.matrix).python-version }}
-        working-directory: ${{ fromJSON(needs.compute-matrix.outputs.matrix).working-directory }}
+        include: ${{ fromJSON(needs.compute-matrix.outputs.matrix).include }}
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           path: langchain
 
       # These libraries exist outside of the monorepo and need to be checked out separately
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           repository: langchain-ai/langchain-google
           path: langchain-google
@@ -185,13 +186,15 @@ jobs:
         id: "auth"
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
-          credentials_json: "${{ secrets.GOOGLE_CREDENTIALS }}"
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v6
+          workload_identity_provider: projects/1068204886355/locations/global/workloadIdentityPools/github-actions/providers/github-oidc
+          service_account: oss-integration-tests@langchain-test-387119.iam.gserviceaccount.com
+          project_id: langchain-test-387119
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           repository: langchain-ai/langchain-aws
           path: langchain-aws
       - name: "🔐 Configure AWS Credentials"
-        uses: aws-actions/configure-aws-credentials@254c19bd240aabef8777f48595e9d2d7b972184b # v6
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -288,8 +291,9 @@ jobs:
           LANGSMITH_PROJECT: ${{ vars.LANGSMITH_PROJECT || 'scheduled-testing-py' }}
           LANGSMITH_TAGS: "github-actions,${{ matrix.working-directory }},python-${{ matrix.python-version }},sha-${{ github.sha }}"
 
+          LANGSMITH_GATEWAY: ${{ secrets.LANGSMITH_GATEWAY }}
+          LANGSMITH_GATEWAY_API_KEY: ${{ secrets.LANGSMITH_GATEWAY_API_KEY }}
           AI21_API_KEY: ${{ secrets.AI21_API_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_FILES_API_IMAGE_ID: ${{ secrets.ANTHROPIC_FILES_API_IMAGE_ID }}
           ANTHROPIC_FILES_API_PDF_ID: ${{ secrets.ANTHROPIC_FILES_API_PDF_ID }}
           ASTRA_DB_API_ENDPOINT: ${{ secrets.ASTRA_DB_API_ENDPOINT }}
@@ -304,6 +308,7 @@ jobs:
           AZURE_OPENAI_EMBEDDINGS_DEPLOYMENT_NAME: ${{ secrets.AZURE_OPENAI_EMBEDDINGS_DEPLOYMENT_NAME }}
           COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_API_BASE: ${{ secrets.DEEPSEEK_API_BASE }}
           ES_URL: ${{ secrets.ES_URL }}
           ES_CLOUD_ID: ${{ secrets.ES_CLOUD_ID }}
           ES_API_KEY: ${{ secrets.ES_API_KEY }}
@@ -313,8 +318,10 @@ jobs:
           GOOGLE_SEARCH_API_KEY: ${{ secrets.GOOGLE_SEARCH_API_KEY }}
           GOOGLE_CSE_ID: ${{ secrets.GOOGLE_CSE_ID }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_API_BASE: ${{ secrets.GROQ_API_BASE }}
           HUGGINGFACEHUB_API_TOKEN: ${{ secrets.HUGGINGFACEHUB_API_TOKEN }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          MISTRAL_BASE_URL: ${{ secrets.MISTRAL_BASE_URL }}
           MONGODB_ATLAS_URI: ${{ secrets.MONGODB_ATLAS_URI }}
           NOMIC_API_KEY: ${{ secrets.NOMIC_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
@@ -323,10 +330,12 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           PPLX_API_KEY: ${{ secrets.PPLX_API_KEY }}
           TOGETHER_API_KEY: ${{ secrets.TOGETHER_API_KEY }}
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           UPSTAGE_API_KEY: ${{ secrets.UPSTAGE_API_KEY }}
           WATSONX_APIKEY: ${{ secrets.WATSONX_APIKEY }}
           WATSONX_PROJECT_ID: ${{ secrets.WATSONX_PROJECT_ID }}
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          XAI_API_BASE: ${{ secrets.XAI_API_BASE }}
         run: |
           cd langchain/${{ matrix.working-directory }}
           make integration_tests
@@ -363,19 +372,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # deepagents requires Python >= 3.11, use bounded version from compute-matrix
-        python-version: ${{ fromJSON(needs.compute-matrix.outputs.python-version-min-3-11) }}
+        python-version: ${{ fromJSON(needs.compute-matrix.outputs.python-versions) }}
         package:
           - name: deepagents
             repo: langchain-ai/deepagents
             path: libs/deepagents
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           path: langchain
 
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           repository: ${{ matrix.package.repo }}
           path: ${{ matrix.package.name }}
