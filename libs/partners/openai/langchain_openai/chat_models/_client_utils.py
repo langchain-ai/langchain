@@ -659,20 +659,7 @@ async def _await_stream_open(
     *,
     model_name: str | None = None,
 ) -> T:
-    """Await the call that opens a stream, bounded by `stream_chunk_timeout`.
-
-    The openai SDK's streaming `create(...)` (and stream manager
-    `__aenter__`) only returns once response headers arrive. Without a
-    bound here, a provider that accepts the request but never sends headers
-    holds the caller until the SDK's request timeout (10 minutes by
-    default), because `_astream_with_chunk_timeout` only starts timing once
-    the stream is open. SDK retries and backoff share the stream-open budget.
-
-    If `timeout` is None or <=0, awaits directly with no wall-clock bound.
-    Otherwise a timeout raises `StreamChunkTimeoutError` with
-    `chunks_received=0` and emits the same WARNING log as a mid-stream
-    stall.
-    """
+    """Bound stream opening, including SDK retries and backoff."""
     if not timeout or timeout <= 0:
         return await awaitable
     try:
@@ -689,13 +676,7 @@ def _aenter_stream_with_open_timeout(
     *,
     model_name: str | None = None,
 ) -> AbstractAsyncContextManager[T]:
-    """Bound `manager.__aenter__` with `_await_stream_open`.
-
-    For stream managers whose `__aenter__` sends the request (e.g.
-    `client.beta.chat.completions.stream(...)`). `__aexit__` only runs if
-    `__aenter__` completed, matching plain `async with` semantics. Returns
-    `manager` unchanged when the timeout is disabled.
-    """
+    """Bound context entry without changing cleanup semantics."""
     if not timeout or timeout <= 0:
         return manager
 
