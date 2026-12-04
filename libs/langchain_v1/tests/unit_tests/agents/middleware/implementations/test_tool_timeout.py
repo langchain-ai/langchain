@@ -3,6 +3,7 @@
 import asyncio
 import threading
 import time
+from typing import Any
 
 import pytest
 from langchain_core.messages import HumanMessage, ToolCall, ToolMessage
@@ -10,7 +11,6 @@ from langchain_core.tools import tool
 
 from langchain.agents.factory import create_agent
 from langchain.agents.middleware import ToolTimeoutError, ToolTimeoutMiddleware
-from langchain.agents.middleware import tool_timeout as tool_timeout_module
 from tests.unit_tests.agents.model import FakeToolCallingModel
 
 
@@ -144,34 +144,84 @@ def test_sync_tool_own_timeout_error_is_not_reported_as_limit() -> None:
         _sync_tool_message(ToolTimeoutMiddleware(default=5), "sync_flaky", {})
 
 
-def test_sync_calls_still_running_are_capped(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(tool_timeout_module, "MAX_RUNNING_SYNC_CALLS", 1)
-    started: list[str] = []
-    release = threading.Event()
+class _Hang:
+    """A sync tool that blocks until released, recording each start."""
 
-    @tool
-    def hang() -> str:
-        """Block until released."""
-        started.append("hang")
-        release.wait(5)
-        return "released"
+    def __init__(self) -> None:
+        self.starts = 0
+        self.release = threading.Event()
+        self.done = threading.Event()
 
-    middleware = ToolTimeoutMiddleware(default=0.05)
+        @tool
+        def hang() -> str:
+            """Block until released."""
+            self.starts += 1
+            self.release.wait(5)
+            self.done.set()
+            return "released"
 
-    def call() -> ToolMessage:
-        agent = create_agent(model=_model("hang", {}), tools=[hang], middleware=[middleware])
-        result = agent.invoke({"messages": [HumanMessage("go")]})
-        return next(m for m in result["messages"] if isinstance(m, ToolMessage))
+        self.tool = hang
 
+
+def _invoke_sync(
+    middleware: ToolTimeoutMiddleware, tools: list[Any], calls: list[ToolCall]
+) -> list[ToolMessage]:
+    model = FakeToolCallingModel(tool_calls=[calls, []])
+    agent = create_agent(model=model, tools=tools, middleware=[middleware])
+    result = agent.invoke({"messages": [HumanMessage("go")]})
+    return [m for m in result["messages"] if isinstance(m, ToolMessage)]
+
+
+def test_refuses_sync_calls_once_abandoned_cap_is_reached() -> None:
+    hang = _Hang()
+    middleware = ToolTimeoutMiddleware({"hang": 0.05}, default=5, max_abandoned_sync_calls=1)
+    tools = [hang.tool, nap]
     try:
-        first, second = call(), call()
+        (first,) = _invoke_sync(middleware, tools, [ToolCall(name="hang", args={}, id="1")])
+        started = time.monotonic()
+        (second,) = _invoke_sync(
+            middleware, tools, [ToolCall(name="nap", args={"seconds": 0}, id="2")]
+        )
+        elapsed = time.monotonic() - started
     finally:
-        release.set()
+        hang.release.set()
 
-    assert first.status == second.status == "error"
-    assert "'hang' timed out" in second.text
-    # The second call found the only slot held by the first, so it never started.
-    assert started == ["hang"]
+    assert "'hang' timed out" in first.text
+    assert second.status == "error"
+    assert "'nap' was not run: 1 earlier tool calls that timed out" in second.text
+    # Refused at once, not after waiting out the 5 second limit.
+    assert elapsed < 2
+
+
+def test_slot_frees_when_abandoned_call_returns() -> None:
+    hang = _Hang()
+    middleware = ToolTimeoutMiddleware({"hang": 0.05}, max_abandoned_sync_calls=1)
+    tools = [hang.tool]
+    _invoke_sync(middleware, tools, [ToolCall(name="hang", args={}, id="1")])
+    hang.release.set()
+    assert hang.done.wait(5)
+    deadline = time.monotonic() + 5
+    while middleware._abandoned and time.monotonic() < deadline:  # thread resolves its future
+        time.sleep(0.01)
+
+    (message,) = _invoke_sync(middleware, tools, [ToolCall(name="hang", args={}, id="2")])
+
+    assert message.text == "released"
+    assert hang.starts == 2
+
+
+def test_calls_within_limit_are_not_capped() -> None:
+    middleware = ToolTimeoutMiddleware(default=5, max_abandoned_sync_calls=1)
+    calls = [ToolCall(name="nap", args={"seconds": 0.1}, id=str(i)) for i in range(4)]
+
+    messages = _invoke_sync(middleware, [nap], calls)
+
+    assert [m.text for m in messages] == ["napped"] * 4
+
+
+def test_max_abandoned_sync_calls_must_be_positive() -> None:
+    with pytest.raises(ValueError, match="must be positive"):
+        ToolTimeoutMiddleware(max_abandoned_sync_calls=0)
 
 
 async def test_tool_object_works_as_key() -> None:

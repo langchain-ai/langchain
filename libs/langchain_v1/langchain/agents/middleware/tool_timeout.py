@@ -6,7 +6,6 @@ import asyncio
 import contextvars
 import logging
 import threading
-import time
 from collections.abc import Mapping
 from concurrent.futures import Future
 from typing import TYPE_CHECKING, Any, Literal
@@ -25,43 +24,47 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-MAX_RUNNING_SYNC_CALLS = 32
-"""Sync tool calls one middleware instance lets run at once, timed-out ones included.
-
-A timed-out sync call keeps its thread until the tool returns, so this caps how many
-threads tools that hang can hold.
-"""
+DEFAULT_MAX_ABANDONED_SYNC_CALLS = 32
+"""Default cap on timed-out sync calls still running, per middleware instance."""
 
 
 class ToolTimeoutError(TimeoutError):
     """A tool call ran past its time limit."""
 
-    def __init__(self, tool: str, timeout: float) -> None:
+    def __init__(self, tool: str, timeout: float, *, abandoned: int | None = None) -> None:
         """Record which tool timed out and after how long.
 
         Args:
             tool: Name of the tool that was called.
-            timeout: The limit the call ran past, in seconds.
+            timeout: The tool's limit, in seconds.
+            abandoned: Set when the call was never started because this many
+                earlier timed-out calls were still running.
         """
-        msg = (
-            f"Tool {tool!r} timed out after {timeout:g} seconds. It may still be running, "
-            "so retrying may repeat its work."
-        )
+        if abandoned is None:
+            msg = (
+                f"Tool {tool!r} timed out after {timeout:g} seconds. It may still be "
+                "running, so retrying may repeat its work."
+            )
+        else:
+            msg = (
+                f"Tool {tool!r} was not run: {abandoned} earlier tool calls that timed "
+                "out are still running. Try again later or continue without it."
+            )
         super().__init__(msg)
         self.tool = tool
         self.timeout = timeout
+        self.started = abandoned is None
 
 
 def _run_in_thread(
     handler: Callable[[ToolCallRequest], ToolMessage | Command[Any]],
     request: ToolCallRequest,
-    on_exit: Callable[[], object],
 ) -> Future[ToolMessage | Command[Any]]:
     """Start a sync tool call on a daemon thread and return its pending result.
 
     The thread is a daemon so a call that never returns cannot block interpreter
     exit. It runs in a copy of the caller's context, so the run config stays visible.
-    `on_exit` runs when the call returns, however long after its limit that is.
+    The future is always resolved when the call returns, even on `BaseException`.
     """
     future: Future[ToolMessage | Command[Any]] = Future()
     context = contextvars.copy_context()
@@ -71,14 +74,8 @@ def _run_in_thread(
             future.set_result(context.run(handler, request))
         except BaseException as exc:
             future.set_exception(exc)
-        finally:
-            on_exit()
 
-    try:
-        threading.Thread(target=run, daemon=True, name="tool-timeout").start()
-    except BaseException:
-        on_exit()
-        raise
+    threading.Thread(target=run, daemon=True, name="tool-timeout").start()
     return future
 
 
@@ -96,9 +93,10 @@ class ToolTimeoutMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, Res
 
     An async call is cancelled. A sync call runs on a separate thread, which Python
     cannot stop, so on timeout the agent stops waiting while the thread finishes
-    in the background and its result is discarded. To bound those threads, at most
-    `MAX_RUNNING_SYNC_CALLS` sync calls run at once; a call that finds every slot
-    held waits for one within its own limit, then times out without starting.
+    in the background and its result is discarded. To bound the threads hung tools
+    can hold, once `max_abandoned_sync_calls` timed-out sync calls are still running,
+    new sync calls are refused at once (the model is told the tool was not run)
+    until some of them return. Calls that finish within their limit never count.
     To stop a model from retrying a hung tool, add `ToolCallLimitMiddleware`.
 
     Example:
@@ -130,6 +128,7 @@ class ToolTimeoutMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, Res
         *,
         default: float | None = None,
         on_timeout: Literal["continue", "error"] = "continue",
+        max_abandoned_sync_calls: int = DEFAULT_MAX_ABANDONED_SYNC_CALLS,
     ) -> None:
         """Initialize `ToolTimeoutMiddleware`.
 
@@ -143,9 +142,14 @@ class ToolTimeoutMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, Res
             on_timeout: `'continue'` returns the timeout to the model as an error
                 `ToolMessage`. `'error'` raises `ToolTimeoutError`, for composing
                 with `ToolErrorMiddleware` or `ToolRetryMiddleware` placed outer.
+            max_abandoned_sync_calls: Timed-out sync calls that may still be running
+                before new sync calls are refused. Each holds one thread until its
+                tool returns, so this bounds the threads and memory hung tools can
+                take. Raise it if many slow sync tools legitimately overrun at once;
+                lower it on memory-constrained hosts.
 
         Raises:
-            ValueError: If any limit is not positive.
+            ValueError: If any limit or `max_abandoned_sync_calls` is not positive.
         """
         super().__init__()
         pairs = timeouts.items() if isinstance(timeouts, Mapping) else timeouts or ()
@@ -156,7 +160,12 @@ class ToolTimeoutMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, Res
             if limit is not None and limit <= 0:
                 msg = f"Tool timeout for {name!r} must be positive, got {limit!r}"
                 raise ValueError(msg)
-        self._sync_slots = threading.BoundedSemaphore(MAX_RUNNING_SYNC_CALLS)
+        if max_abandoned_sync_calls <= 0:
+            msg = f"max_abandoned_sync_calls must be positive, got {max_abandoned_sync_calls!r}"
+            raise ValueError(msg)
+        self.max_abandoned_sync_calls = max_abandoned_sync_calls
+        self._abandoned = 0
+        self._abandoned_lock = threading.Lock()
         self.tools = []
 
     def limit_for(self, tool_name: str) -> float | None:
@@ -167,9 +176,26 @@ class ToolTimeoutMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, Res
         """
         return self.timeouts.get(tool_name, self.default)
 
-    def _timed_out(self, request: ToolCallRequest, tool_name: str, limit: float) -> ToolMessage:
-        """Report a call that ran past its limit, as a message or by raising."""
-        error = ToolTimeoutError(tool_name, limit)
+    def _abandon(self, future: Future[Any]) -> None:
+        """Count a timed-out sync call until its thread returns."""
+        with self._abandoned_lock:
+            self._abandoned += 1
+        future.add_done_callback(self._release)
+
+    def _release(self, _: Future[Any]) -> None:
+        with self._abandoned_lock:
+            self._abandoned -= 1
+
+    def _timed_out(
+        self,
+        request: ToolCallRequest,
+        tool_name: str,
+        limit: float,
+        *,
+        abandoned: int | None = None,
+    ) -> ToolMessage:
+        """Report a call that timed out or was refused, as a message or by raising."""
+        error = ToolTimeoutError(tool_name, limit, abandoned=abandoned)
         logger.warning("%s", error)
         if self.on_timeout == "error":
             raise error from None
@@ -188,27 +214,24 @@ class ToolTimeoutMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, Res
         """Run the tool call on a thread and stop waiting at its limit.
 
         Raises:
-            ToolTimeoutError: If the call times out and `on_timeout` is `'error'`.
+            ToolTimeoutError: If the call times out, or is refused because too many
+                timed-out calls are still running, and `on_timeout` is `'error'`.
         """
         tool_name = _tool_name(request)
         limit = self.limit_for(tool_name)
         if limit is None:
             return handler(request)
-        deadline = time.monotonic() + limit
-        if not self._sync_slots.acquire(timeout=limit):
-            logger.warning(
-                "All %d sync tool slots are held by calls still running; %r was not started",
-                MAX_RUNNING_SYNC_CALLS,
-                tool_name,
-            )
-            return self._timed_out(request, tool_name, limit)
-        future = _run_in_thread(handler, request, self._sync_slots.release)
+        abandoned = self._abandoned
+        if abandoned >= self.max_abandoned_sync_calls:
+            return self._timed_out(request, tool_name, limit, abandoned=abandoned)
+        future = _run_in_thread(handler, request)
         try:
-            return future.result(timeout=max(deadline - time.monotonic(), 0))
+            return future.result(timeout=limit)
         except TimeoutError:
             if future.done():
                 # The call finished after all, or raised its own `TimeoutError`.
                 return future.result()
+            self._abandon(future)
             return self._timed_out(request, tool_name, limit)
 
     async def awrap_tool_call(
