@@ -374,7 +374,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-10-19",
         "open_weights": True,
         "max_input_tokens": 1048576,
-        "max_output_tokens": 512000,
+        "max_output_tokens": 524288,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
