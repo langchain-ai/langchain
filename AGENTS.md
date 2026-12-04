@@ -175,7 +175,11 @@ You should warn the developer for any function signature changes, regardless of 
 - Use keyword-only arguments for new parameters: `*, new_param: str = "default"`
 - Mark experimental features clearly with docstring warnings (using MkDocs Material admonitions, like `!!! warning`)
 
-Ask: "Would this change break someone's code if they used it last week?"
+Ask: "Would this change break someone's code if they used it last week?" A stable signature does not guarantee stable behavior. Check shipped defaults, equality, `repr`, serialization, and persisted state for changes that callers can observe.
+
+- Flag incompatible changes with `!` in the PR title (which applies the `breaking` label). Prefer adding the new behavior as opt-in and changing the default in a major release. Do not ship an incompatible default change in a minor release without explicit maintainer approval and a documented migration plan.
+- Test any compatibility shim at the public behavior it preserves, including subclasses with different semantics. For example, ordinary message equality can ignore generated IDs while two `RemoveMessage` objects targeting different IDs must remain distinct.
+- For an approved behavior change, include a concrete before/after example and migration steps in the release notes.
 
 ### Code quality standards
 
@@ -326,6 +330,10 @@ Each partner package is released independently. The full flow is:
    ```
 
    The full job chain is: build → release-notes → pre-release-checks → TestPyPI publish → PyPI publish → tag GitHub release.
+
+### Downstream compatibility checks
+
+Before publishing a `langchain-core` or `langchain` release that changes observable behavior, test affected consumers against the exact built wheel. The [release workflow](.github/workflows/_release.yml) already checks the Deep Agents SDK and, for core, selected published partner packages. Supplement it with focused checks for affected consumers outside that matrix (for example, LangGraph, Talon, or Robin for changes to message semantics). Record the wheel version, the checks and their results, and any gaps for the release owner before publishing. Use a release candidate when external validation is needed.
 
 ### PR labeling and linting
 
