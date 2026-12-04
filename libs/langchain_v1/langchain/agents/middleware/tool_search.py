@@ -407,13 +407,11 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
     List the middleware that runs them before this one, so it sees the hidden tools.
 
     With `loading="native"`, Anthropic or OpenAI searches the catalog on the server.
-    No client search tools are registered. With `loading="auto"`, each model call
-    uses native search if its provider supports it and dispatch otherwise. Native
-    calls hide the registered client search and dispatch tools.
+    No client search tools are registered.
 
-    Changing providers mid-thread does not convert tool search history: native
+    Changing providers mid-thread does not convert native tool search history:
     `server_tool_use`, `tool_search_tool_result`, and `tool_search_call` blocks
-    and earlier client `call_tool` history are not translated across modes.
+    are not translated between providers.
 
     Place this middleware after any middleware that swaps the model, and before
     prompt caching, so it shapes the final request.
@@ -439,7 +437,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         *,
         retriever: ToolRetriever | None = None,
         searchable_tools: Sequence[str | BaseTool] | SearchableToolsFn[ContextT] | None = None,
-        loading: Literal["bind", "dispatch", "native", "auto"] | None = "bind",
+        loading: Literal["bind", "dispatch", "native"] | None = "bind",
         format_results: Callable[
             [Sequence[SearchHit], Literal["bind", "dispatch"] | None],
             str | list[str | dict[str, Any]],
@@ -452,8 +450,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
 
         Args:
             retriever: Ranks searchable tools for client-side search. Defaults to
-                `BM25ToolRetriever` for client modes and the fallback in `"auto"`.
-                Do not set a retriever for `"native"`.
+                `BM25ToolRetriever`. Do not set a retriever for `"native"`.
             searchable_tools: Names of registered tools to make searchable, in
                 addition to tools whose `extras` set `defer_loading`. A tool object
                 counts as its name. Alternatively, a sync or async callable of
@@ -465,13 +462,11 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             loading: How the model reaches a found tool. `"bind"` makes it an
                 ordinary tool. `"dispatch"` keeps the tool list fixed and runs it
                 through `call_tool`. `None` keeps the tool list fixed and adds no
-                way to run it. `"native"` uses provider search, and `"auto"`
-                chooses between native and dispatch on each model call.
+                way to run it. `"native"` uses provider search.
             format_results: Customize model-visible search content from the ranked
                 hits and loading mode. Defaults to `format_tool_search_results`,
                 which can also be called by custom formatters. The message artifact
-                always contains tool names. In `"auto"`, it receives `"dispatch"`
-                on fallback; native search does not call the formatter.
+                always contains tool names. Native search does not call it.
             search_tool_name: Name the model calls to search.
             search_tool_description: Description shown to the model. `None` uses
                 the built-in description for the loading mode.
@@ -480,8 +475,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         if loading == "native" and retriever is not None:
             msg = 'A retriever cannot be specified with loading="native"; search is server-side.'
             raise ValueError(msg)
-        if loading in {"dispatch", "auto"} and search_tool_name == DISPATCH_TOOL_NAME:
-            msg = f"search_tool_name cannot be {DISPATCH_TOOL_NAME!r} in {loading} mode."
+        if loading == "dispatch" and search_tool_name == DISPATCH_TOOL_NAME:
+            msg = f"search_tool_name cannot be {DISPATCH_TOOL_NAME!r} in dispatch mode."
             raise ValueError(msg)
         self.loading = loading
         self.search_tool_name = search_tool_name
@@ -497,10 +492,9 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             self.retriever = None
             self.state_schema = cast("type[ToolSearchState[ResponseT]]", AgentState)
         else:
-            client_mode = "dispatch" if loading == "auto" else loading
             self.retriever = retriever if retriever is not None else BM25ToolRetriever()
-            self.tools.append(self._search_tool(self.retriever, client_mode))
-            if client_mode == "dispatch":
+            self.tools.append(self._search_tool(self.retriever, loading))
+            if loading == "dispatch":
                 self.tools.append(self._dispatch_tool())
 
     def _supplied(self, state: Mapping[str, Any], runtime: Runtime[ContextT]) -> Sequence[BaseTool]:
@@ -695,7 +689,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
                     type="tool_call",
                 )
 
-            if self.loading in {"dispatch", "auto"}:
+            if self.loading == "dispatch":
                 message = _with_calls(message, direct)
             if dispatched:
                 metadata[_DISPATCH_KEY] = dispatched
@@ -760,24 +754,22 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         return request.override(tools=kept, messages=self._model_messages(request.messages))
 
     def _model_messages(self, messages: list[AnyMessage]) -> list[AnyMessage]:
-        if self.loading in {"dispatch", "auto"}:
+        if self.loading == "dispatch":
             messages = self._to_dispatch_calls(messages)
         return [_without_search_metadata(m) for m in messages]
 
     def _native_provider(self, request: ModelRequest[ContextT]) -> str | None:
-        if self.loading not in {"native", "auto"}:
+        if self.loading != "native":
             return None
         provider = _get_model_provider(request.model, request.runtime)
-        if provider is not None and provider in _SERVER_TOOL_SEARCH_TOOLS:
-            return provider
-        if self.loading == "native":
+        if provider is None or provider not in _SERVER_TOOL_SEARCH_TOOLS:
             supported = ", ".join(sorted(_SERVER_TOOL_SEARCH_TOOLS))
             msg = (
                 "ToolSearchMiddleware requires a provider with server-side tool search "
                 f'for loading="native"; got {provider!r}. Supported providers: {supported}.'
             )
             raise ValueError(msg)
-        return None
+        return provider
 
     def _prepare_native(
         self, request: ModelRequest[ContextT], catalog: dict[str, BaseTool], provider: str

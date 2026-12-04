@@ -1181,12 +1181,9 @@ class RequestsSeen(AgentMiddleware):
         return await handler(request)
 
 
-@pytest.mark.parametrize("loading", ["native", "auto"])
-async def test_native_search_binds_deferred_and_unregistered_tools(
-    loading: Literal["native", "auto"],
-) -> None:
+async def test_native_search_binds_deferred_and_unregistered_tools() -> None:
     seen = RequestsSeen()
-    search = ToolSearchMiddleware(loading=loading, searchable_tools=async_user_tools)
+    search = ToolSearchMiddleware(loading="native", searchable_tools=async_user_tools)
     model = ProviderModel(
         provider="openai", tool_calls=[[_call("book_time_off", "c1", days=2)], []]
     )
@@ -1209,9 +1206,7 @@ async def test_native_search_binds_deferred_and_unregistered_tools(
             blocked=frozenset({"get_compensation"}),
         ),
     )
-    assert [t.name for t in search.tools] == (
-        ["tool_search", "call_tool"] if loading == "auto" else []
-    )
+    assert search.tools == []
     bound = seen.requests[0].tools
     by_name = {t.name: t for t in bound if isinstance(t, BaseTool)}
     assert set(by_name) == {"get_weather", "refund_order", "book_time_off"}
@@ -1219,59 +1214,9 @@ async def test_native_search_binds_deferred_and_unregistered_tools(
     assert "defer_loading" not in (by_name["refund_order"].extras or {})
     assert bound[-1] == {"type": "tool_search"}
     assert _replies(result)["book_time_off"].content == "Booked 2 days"
-    if loading == "native":
-        assert "tool_search_loaded" not in (await agent.aget_state(config)).values
+    assert "tool_search_loaded" not in (await agent.aget_state(config)).values
 
 
 def test_native_search_rejects_a_retriever() -> None:
     with pytest.raises(ValueError, match="search is server-side"):
         ToolSearchMiddleware(loading="native", retriever=BM25ToolRetriever())
-
-
-def test_auto_selects_per_model_call_and_uses_default_retriever_on_fallback() -> None:
-    native = ProviderModel(provider="openai", index=10)
-
-    class SwitchAfterDispatch(AgentMiddleware):
-        def wrap_model_call(
-            self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
-        ) -> ModelResponse:
-            if any(
-                isinstance(m, ToolMessage) and m.name == "refund_order" for m in request.messages
-            ):
-                return handler(request.override(model=native))
-            return handler(request)
-
-    def formatter(hits: Sequence[SearchHit], loading: Literal["bind", "dispatch"] | None) -> str:
-        assert loading == "dispatch"
-        return format_tool_search_results(hits, loading)
-
-    model = ProviderModel(
-        provider="unsupported",
-        tool_calls=[
-            [_call("tool_search", "s1", query="refund")],
-            [_dispatch("refund_order", "c1", order_id="42")],
-        ],
-    )
-    seen = RequestsSeen()
-    search = ToolSearchMiddleware(loading="auto", format_results=formatter)
-    agent = create_agent(
-        model,
-        tools=[refund_order],
-        middleware=_stack(SwitchAfterDispatch(), search, seen),
-    )
-    result = agent.invoke({"messages": [HumanMessage("refund 42")]})
-
-    client_tools = seen.requests[0].tools
-    assert [t.name for t in client_tools if isinstance(t, BaseTool)] == ["tool_search", "call_tool"]
-    assert seen.requests[1].tools == client_tools
-    assert _replies(result)["tool_search"].artifact == ["refund_order"]
-    assert _replies(result)["refund_order"].content == "Refunded 42"
-    assert seen.requests[2].model is native
-    assert seen.requests[2].tools[-1] == {"type": "tool_search"}
-    assert [t.name for t in seen.requests[2].tools if isinstance(t, BaseTool)] == ["refund_order"]
-    assert any(
-        c["name"] == "call_tool"
-        for m in seen.requests[2].messages
-        if isinstance(m, AIMessage)
-        for c in m.tool_calls
-    )

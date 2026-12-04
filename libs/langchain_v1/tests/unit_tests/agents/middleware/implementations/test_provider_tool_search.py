@@ -102,17 +102,12 @@ def _request(provider: str, tools: list[BaseTool | dict[str, Any]]) -> ModelRequ
     )
 
 
-Mode = Literal["provider", "native", "auto"]
-
-
-@pytest.fixture(params=["provider", "native", "auto"])
-def search_mode(request: pytest.FixtureRequest) -> Mode:
-    return cast("Mode", request.param)
+Mode = Literal["provider", "native"]
 
 
 @pytest.fixture(params=["provider", "native"])
-def explicit_mode(request: pytest.FixtureRequest) -> Literal["provider", "native"]:
-    return cast('Literal["provider", "native"]', request.param)
+def search_mode(request: pytest.FixtureRequest) -> Mode:
+    return cast("Mode", request.param)
 
 
 def _middleware(
@@ -249,12 +244,9 @@ def test_unbound_tool_error_is_sorted() -> None:
         _invoke(middleware, request)
 
 
-@pytest.mark.parametrize("loading", ["native", "auto"])
-def test_native_search_only_defers_static_names_present_in_the_request(
-    loading: Literal["native", "auto"],
-) -> None:
+def test_native_search_only_defers_static_names_present_in_the_request() -> None:
     request = _request("anthropic", [get_weather])
-    middleware = ToolSearchMiddleware(loading=loading, searchable_tools=["send_email"])
+    middleware = ToolSearchMiddleware(loading="native", searchable_tools=["send_email"])
 
     assert _invoke(middleware, request).tools == [get_weather]
 
@@ -289,18 +281,18 @@ def test_passes_through_unsupported_provider_with_empty_tools() -> None:
 
 
 def test_raises_for_unsupported_provider_when_tool_deferred(
-    explicit_mode: Literal["provider", "native"],
+    search_mode: Mode,
 ) -> None:
     """Deferring against a provider without tool search is a hard error, not a silent drop."""
     request = _request("mistralai", [send_email])
-    middleware = _middleware(explicit_mode, ["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
     with pytest.raises(ValueError, match="server-side tool search"):
         _invoke(middleware, request)
 
 
 def test_raises_when_provider_cannot_be_determined(
-    explicit_mode: Literal["provider", "native"],
+    search_mode: Mode,
 ) -> None:
     """Detection failure raises a distinct, actionable error rather than a misleading one."""
     request = ModelRequest(
@@ -308,11 +300,11 @@ def test_raises_when_provider_cannot_be_determined(
         messages=[HumanMessage("hi")],
         tools=[lookup_order],
     )
-    middleware = _middleware(explicit_mode)
+    middleware = _middleware(search_mode)
 
     match = (
         "could not determine the provider"
-        if explicit_mode == "provider"
+        if search_mode == "provider"
         else "server-side tool search.*got None"
     )
     with pytest.raises(ValueError, match=match):
@@ -402,7 +394,7 @@ def test_provider_inference_preserves_concurrent_warnings(
 
 
 def test_raises_for_unrecognized_bare_model_name(
-    explicit_mode: Literal["provider", "native"],
+    search_mode: Mode,
 ) -> None:
     """An unrecognized bare name yields detection failure, not a wrong-provider guess."""
     request = ModelRequest(
@@ -410,11 +402,11 @@ def test_raises_for_unrecognized_bare_model_name(
         messages=[HumanMessage("hi")],
         tools=[send_email],
     )
-    middleware = _middleware(explicit_mode, ["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
     match = (
         "could not determine the provider"
-        if explicit_mode == "provider"
+        if search_mode == "provider"
         else "server-side tool search.*got None"
     )
     with pytest.raises(ValueError, match=match):
