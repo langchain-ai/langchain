@@ -698,7 +698,7 @@ class HTMLSemanticPreservingSplitter(BaseDocumentTransformer):
         self._allowlist_tags = allowlist_tags
         self._preserve_parent_metadata = preserve_parent_metadata
         self._keep_separator = keep_separator
-        if allowlist_tags is not None:
+        if allowlist_tags is not None and allowlist_tags:
             self._allowlist_tags = list(
                 set(allowlist_tags + [header[0] for header in headers_to_split_on])
             )
@@ -743,7 +743,7 @@ class HTMLSemanticPreservingSplitter(BaseDocumentTransformer):
         if self._preserve_links:
             self._process_links(soup)
 
-        if self._allowlist_tags is not None or self._denylist_tags is not None:
+        if bool(self._allowlist_tags) or self._denylist_tags is not None:
             self._filter_tags(soup)
 
         return self._process_html(soup)
@@ -834,7 +834,7 @@ class HTMLSemanticPreservingSplitter(BaseDocumentTransformer):
         Args:
             soup: Parsed HTML content using BeautifulSoup.
         """
-        if self._allowlist_tags is not None:
+        if self._allowlist_tags is not None and self._allowlist_tags:
             for tag in _find_all_tags(soup, name=True):
                 if tag.name not in self._allowlist_tags:
                     tag.decompose()

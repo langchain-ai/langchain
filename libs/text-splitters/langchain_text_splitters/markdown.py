@@ -345,7 +345,7 @@ class ExperimentalMarkdownSyntaxTextSplitter:
             headers_to_split_on: A list of tuples, where each tuple contains a header
                 tag (e.g., "h1") and its corresponding metadata key.
 
-                If `None`, default headers are used.
+                If `None` or empty, default headers are used.
             return_each_line: Whether to return each line as an individual chunk.
 
                 Defaults to `False`, which aggregates lines into larger chunks.
@@ -355,7 +355,7 @@ class ExperimentalMarkdownSyntaxTextSplitter:
         self.current_chunk = Document(page_content="")
         self.current_header_stack: list[tuple[int, str]] = []
         self.strip_headers = strip_headers
-        if headers_to_split_on is not None:
+        if headers_to_split_on is not None and headers_to_split_on:
             self.splittable_headers = dict(headers_to_split_on)
         else:
             self.splittable_headers = {
