@@ -40,10 +40,12 @@ def print_sys_info(*, additional_pkgs: Sequence[str] = ()) -> None:
         additional_pkgs: Additional packages to include in the output.
     """
     # Packages that do not start with "langchain" prefix.
+    # Use importable module names (underscores) so find_spec succeeds.
     other_langchain_packages = [
         "langsmith",
+        "langgraph",
         "deepagents",
-        "deepagents-cli",
+        "deepagents_cli",
     ]
 
     langchain_pkgs = [
