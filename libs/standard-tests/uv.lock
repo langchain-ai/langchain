@@ -317,7 +317,7 @@ wheels = [
 
 [[package]]
 name = "langchain-core"
-version = "1.8.6"
+version = "1.9.0"
 source = { editable = "../core" }
 dependencies = [
     { name = "certifi" },
