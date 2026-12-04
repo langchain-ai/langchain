@@ -157,7 +157,9 @@ from typing_extensions import override
 
 from langchain_openai._version import __version__
 from langchain_openai.chat_models._client_utils import (
+    _aenter_stream_with_open_timeout,
     _astream_with_chunk_timeout,
+    _await_stream_open,
     _build_proxied_async_httpx_client,
     _build_proxied_sync_httpx_client,
     _float_env,
@@ -1154,6 +1156,13 @@ class BaseChatOpenAI(BaseChatModel):
     Applies to async invocations only (`astream`, `ainvoke` with streaming,
     etc.). Sync streaming (`stream`) is not affected.
 
+    Opening the stream (waiting for response headers) gets a single timeout
+    that includes all SDK retries and delays between attempts. If that budget
+    expires, even during a retry delay after a rate limit, the call raises
+    `StreamChunkTimeoutError` with `chunks_received=0` rather than an SDK error
+    such as `openai.RateLimitError`. The first chunk and each subsequent chunk
+    get their own timeout once the stream is open.
+
     Fires between content chunks yielded by the openai SDK's streaming iterator
     (i.e., each call to `__anext__` on the response). Crucially, this is
     **not** the same as httpx's `timeout.read`:
@@ -1834,18 +1843,22 @@ class BaseChatOpenAI(BaseChatModel):
         base_generation_info: dict = {}
         try:
             if self.include_response_headers or self._uses_gateway:
-                raw_context_manager = (
-                    await self.root_async_client.with_raw_response.responses.create(
+                raw_context_manager = await _await_stream_open(
+                    self.root_async_client.with_raw_response.responses.create(
                         **payload
-                    )
+                    ),
+                    self.stream_chunk_timeout,
+                    model_name=self.model_name,
                 )
                 context_manager = raw_context_manager.parse()
                 if self.include_response_headers:
                     headers = {"headers": dict(raw_context_manager.headers)}
                 _add_gateway_metadata(base_generation_info, raw_context_manager)
             else:
-                context_manager = await self.root_async_client.responses.create(
-                    **payload
+                context_manager = await _await_stream_open(
+                    self.root_async_client.responses.create(**payload),
+                    self.stream_chunk_timeout,
+                    model_name=self.model_name,
                 )
             original_schema_obj = kwargs.get("response_format")
 
@@ -2265,18 +2278,28 @@ class BaseChatOpenAI(BaseChatModel):
                 response_stream = self.root_async_client.beta.chat.completions.stream(
                     **payload
                 )
-                context_manager = response_stream
+                context_manager = _aenter_stream_with_open_timeout(
+                    response_stream,
+                    self.stream_chunk_timeout,
+                    model_name=self.model_name,
+                )
             else:
                 if self.include_response_headers or self._uses_gateway:
-                    raw_response = await self.async_client.with_raw_response.create(
-                        **payload
+                    raw_response = await _await_stream_open(
+                        self.async_client.with_raw_response.create(**payload),
+                        self.stream_chunk_timeout,
+                        model_name=self.model_name,
                     )
                     response = raw_response.parse()
                     if self.include_response_headers:
                         base_generation_info = {"headers": dict(raw_response.headers)}
                     _add_gateway_metadata(base_generation_info, raw_response)
                 else:
-                    response = await self.async_client.create(**payload)
+                    response = await _await_stream_open(
+                        self.async_client.create(**payload),
+                        self.stream_chunk_timeout,
+                        model_name=self.model_name,
+                    )
                 context_manager = response
             async with context_manager as response:
                 is_first_chunk = True
