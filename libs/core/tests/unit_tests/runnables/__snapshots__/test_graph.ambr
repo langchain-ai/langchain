@@ -24,9 +24,9 @@
   	child\3achild_1\3agrandchild_1 --> child\3achild_1\3agrandchild_2;
   	end
   	end
-  	classDef default fill:#f2f0ff,line-height:1.2
-  	classDef first fill-opacity:0
-  	classDef last fill:#bfb6fc
+  	classDef default fill:#f2f0ff,line-height:1.2,color:#333333
+  	classDef first fill:#ffffff,color:#333333
+  	classDef last fill:#bfb6fc,color:#333333
   
   '''
 # ---
@@ -59,9 +59,9 @@
   	__start__([<p>__start__</p>]):::first
   	my_node([my_node]):::last
   	__start__ --> my_node;
-  	classDef default fill:#f2f0ff,line-height:1.2
-  	classDef first fill-opacity:0
-  	classDef last fill:#bfb6fc
+  	classDef default fill:#f2f0ff,line-height:1.2,color:#333333
+  	classDef first fill:#ffffff,color:#333333
+  	classDef last fill:#bfb6fc,color:#333333
   
   '''
 # ---
@@ -80,9 +80,9 @@
   	__start__ --> \5f00\59cb;
   	\5f00\59cb --> \7ed3\675f;
   	\7ed3\675f --> __end__;
-  	classDef default fill:#f2f0ff,line-height:1.2
-  	classDef first fill-opacity:0
-  	classDef last fill:#bfb6fc
+  	classDef default fill:#f2f0ff,line-height:1.2,color:#333333
+  	classDef first fill:#ffffff,color:#333333
+  	classDef last fill:#bfb6fc,color:#333333
   
   '''
 # ---
@@ -134,9 +134,9 @@
   	PromptTemplate --> FakeListLLM;
   	CommaSeparatedListOutputParser --> CommaSeparatedListOutputParserOutput;
   	FakeListLLM --> CommaSeparatedListOutputParser;
-  	classDef default fill:#f2f0ff,line-height:1.2
-  	classDef first fill-opacity:0
-  	classDef last fill:#bfb6fc
+  	classDef default fill:#f2f0ff,line-height:1.2,color:#333333
+  	classDef first fill:#ffffff,color:#333333
+  	classDef last fill:#bfb6fc,color:#333333
   
   '''
 # ---
@@ -1946,9 +1946,9 @@
   	Parallel\3cas_list\2cas_str\3eInput --> conditional_str_parser_input;
   	conditional_str_parser_output --> Parallel\3cas_list\2cas_str\3eOutput;
   	FakeListLLM --> Parallel\3cas_list\2cas_str\3eInput;
-  	classDef default fill:#f2f0ff,line-height:1.2
-  	classDef first fill-opacity:0
-  	classDef last fill:#bfb6fc
+  	classDef default fill:#f2f0ff,line-height:1.2,color:#333333
+  	classDef first fill:#ffffff,color:#333333
+  	classDef last fill:#bfb6fc,color:#333333
   
   '''
 # ---
@@ -1984,9 +1984,9 @@
   	StrOutputParserOutput([StrOutputParserOutput]):::last
   	StrOutputParserInput --> StrOutputParser;
   	StrOutputParser --> StrOutputParserOutput;
-  	classDef default fill:#f2f0ff,line-height:1.2
-  	classDef first fill-opacity:0
-  	classDef last fill:#bfb6fc
+  	classDef default fill:#f2f0ff,line-height:1.2,color:#333333
+  	classDef first fill:#ffffff,color:#333333
+  	classDef last fill:#bfb6fc,color:#333333
   
   '''
 # ---
@@ -2018,9 +2018,9 @@
   	inner_2\3ainner_2(inner_2)
   	inner_2\3ainner_1 --> inner_2\3ainner_2;
   	end
-  	classDef default fill:#f2f0ff,line-height:1.2
-  	classDef first fill-opacity:0
-  	classDef last fill:#bfb6fc
+  	classDef default fill:#f2f0ff,line-height:1.2,color:#333333
+  	classDef first fill:#ffffff,color:#333333
+  	classDef last fill:#bfb6fc,color:#333333
   
   '''
 # ---
@@ -2039,9 +2039,9 @@
   	subgraph sub
   	sub\3ameow(meow)
   	end
-  	classDef default fill:#f2f0ff,line-height:1.2
-  	classDef first fill-opacity:0
-  	classDef last fill:#bfb6fc
+  	classDef default fill:#f2f0ff,line-height:1.2,color:#333333
+  	classDef first fill:#ffffff,color:#333333
+  	classDef last fill:#bfb6fc,color:#333333
   
   '''
 # ---
@@ -2136,9 +2136,9 @@
   	end
   	end
   	end
-  	classDef default fill:#f2f0ff,line-height:1.2
-  	classDef first fill-opacity:0
-  	classDef last fill:#bfb6fc
+  	classDef default fill:#f2f0ff,line-height:1.2,color:#333333
+  	classDef first fill:#ffffff,color:#333333
+  	classDef last fill:#bfb6fc,color:#333333
   
   '''
 # ---

@@ -158,17 +158,20 @@ class CurveStyle(Enum):
 
 @dataclass
 class NodeStyles:
-    """Schema for Hexadecimal color codes for different node types.
+    """Mermaid style strings for different node types.
+
+    Each value is a comma-separated list of Mermaid style properties, such as
+    `fill:#f2f0ff,color:#333333`.
 
     Args:
-        default: The default color code.
-        first: The color code for the first node.
-        last: The color code for the last node.
+        default: The style for nodes without a specific node type.
+        first: The style for the first node.
+        last: The style for the last node.
     """
 
-    default: str = "fill:#f2f0ff,line-height:1.2"
-    first: str = "fill-opacity:0"
-    last: str = "fill:#bfb6fc"
+    default: str = "fill:#f2f0ff,line-height:1.2,color:#333333"
+    first: str = "fill:#ffffff,color:#333333"
+    last: str = "fill:#bfb6fc,color:#333333"
 
 
 class MermaidDrawMethod(Enum):
@@ -591,7 +594,7 @@ class Graph:
         Args:
             with_styles: Whether to include styles in the syntax.
             curve_style: The style of the edges.
-            node_colors: The colors of the nodes.
+            node_colors: The Mermaid styles for the nodes.
             wrap_label_n_words: The number of words to wrap the node labels at.
             frontmatter_config: Mermaid frontmatter config.
                 Can be used to customize theme and styles. Will be converted to YAML and
@@ -652,7 +655,7 @@ class Graph:
 
         Args:
             curve_style: The style of the edges.
-            node_colors: The colors of the nodes.
+            node_colors: The Mermaid styles for the nodes.
             wrap_label_n_words: The number of words to wrap the node labels at.
             output_file_path: The path to save the image to. If `None`, the image
                 is not saved.

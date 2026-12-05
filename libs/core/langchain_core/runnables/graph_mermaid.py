@@ -104,7 +104,7 @@ def draw_mermaid(
         last_node: Id of the last node.
         with_styles: Whether to include styles in the graph.
         curve_style: Curve style for the edges.
-        node_styles: Node colors for different types.
+        node_styles: Mermaid styles for different node types.
         wrap_label_n_words: Words to wrap the edge labels.
         frontmatter_config: Mermaid frontmatter config.
             Can be used to customize theme and styles. Will be converted to YAML and

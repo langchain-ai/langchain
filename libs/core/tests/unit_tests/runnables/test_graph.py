@@ -571,6 +571,26 @@ def test_graph_mermaid_frontmatter_config(snapshot: SnapshotAssertion) -> None:
     ) == snapshot(name="mermaid")
 
 
+def test_graph_mermaid_default_node_styles() -> None:
+    graph = Graph(
+        nodes={
+            "start": Node(id="start", name="start", data=BaseModel, metadata=None),
+            "middle": Node(id="middle", name="middle", data=BaseModel, metadata=None),
+            "finish": Node(id="finish", name="finish", data=BaseModel, metadata=None),
+        },
+        edges=[
+            Edge(source="start", target="middle"),
+            Edge(source="middle", target="finish"),
+        ],
+    )
+
+    mermaid = graph.draw_mermaid()
+
+    assert "\tclassDef default fill:#f2f0ff,line-height:1.2,color:#333333\n" in mermaid
+    assert "\tclassDef first fill:#ffffff,color:#333333\n" in mermaid
+    assert "\tclassDef last fill:#bfb6fc,color:#333333\n" in mermaid
+
+
 def test_mermaid_base_url_default() -> None:
     """Test that _render_mermaid_using_api defaults to mermaid.ink when None."""
     mock_response = MagicMock()
