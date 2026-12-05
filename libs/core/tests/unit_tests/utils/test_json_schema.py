@@ -596,6 +596,33 @@ def test_dereference_refs_mixed_ref_with_properties() -> None:
     assert actual == expected
 
 
+@pytest.mark.parametrize(
+    ("sibling_keywords", "expected_all_of"),
+    [
+        ({}, [False]),
+        ({"allOf": [{"type": "string"}]}, [False, {"type": "string"}]),
+    ],
+)
+def test_dereference_refs_mixed_false_schema(
+    sibling_keywords: dict[str, object], expected_all_of: list[object]
+) -> None:
+    schema = {
+        "properties": {
+            "disabled": {
+                "$ref": "#/$defs/Disabled",
+                "description": "Reserved for older exports",
+                **sibling_keywords,
+            },
+        },
+        "$defs": {"Disabled": False},
+    }
+
+    assert dereference_refs(schema)["properties"]["disabled"] == {
+        "description": "Reserved for older exports",
+        "allOf": expected_all_of,
+    }
+
+
 def test_dereference_refs_complex_pattern() -> None:
     """Test pattern that caused infinite recursion in MCP server schemas."""
     schema = {

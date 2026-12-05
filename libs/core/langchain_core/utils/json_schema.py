@@ -174,6 +174,10 @@ def _dereference_refs_helper(
         )
         merged_result.update(processed_additional)
 
+        if resolved_reference is False:
+            # Keep the rejecting assertion alongside the sibling keywords.
+            merged_result["allOf"] = [False, *merged_result.get("allOf", [])]
+
         return merged_result
 
     # Case 2: Regular dictionary without $ref - process all properties
