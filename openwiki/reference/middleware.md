@@ -3,12 +3,11 @@ type: Reference
 title: "Agent Middleware System"
 description: "Reference guide to agent middleware hooks, composition semantics, request/response types, and handler lifecycle in LangChain agents."
 tags: [agent-middleware, lifecycle-hooks, request-interception, composition]
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
 sources:
   - id: openwiki-source-71e882e1ac9757ea8e959a7c
     resource: repo://libs/langchain_v1/langchain/agents/factory.py
+  - id: openwiki-source-07e634f5cd5f00c636010306
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/__init__.py
   - id: openwiki-source-bc95cc8fff4e07f74e50ce8b
     resource: repo://libs/langchain_v1/langchain/agents/middleware/human_in_the_loop.py
   - id: openwiki-source-ff20bfd119c5b0fb5dd72b6d
@@ -19,7 +18,10 @@ sources:
     resource: repo://libs/langchain_v1/langchain/agents/middleware/tool_retry.py
   - id: openwiki-source-03e8ca0eebe37feda8566793
     resource: repo://libs/langchain_v1/langchain/agents/middleware/types.py
-generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-05T08:14:59.796Z" }
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-05T08:14:59.796Z
 ---
 
 ## Overview
@@ -505,19 +507,34 @@ Alternative: Use the `can_jump_to` parameter in `@before_model`, `@after_model`,
 
 LangChain provides several out-of-the-box middleware implementations for common patterns. See individual middleware documentation for details:
 
+**Model and Execution Control:**
 - **ModelRetryMiddleware**: Retries model calls with exponential backoff on transient errors
 - **ModelFallbackMiddleware**: Falls back to alternative model on failure
-- **ToolRetryMiddleware**: Retries tool execution with configurable logic
-- **ToolErrorMiddleware**: Converts tool errors to messages or interrupts
-- **HumanInTheLoopMiddleware**: Pauses for human approval before tool execution
-- **ModelRouterMiddleware**: Routes between different models based on conditions
-- **ContextEditingMiddleware**: Edits conversation context (messages/state)
-- **SummarizationMiddleware**: Summarizes conversation history
-- **PiiMiddleware**: Redacts personally identifiable information
-- **FileSearchMiddleware**: Integrates file search capabilities
-- **ShellToolMiddleware**: Provides safe shell command execution
-- **ToolCallLimitMiddleware**: Enforces tool call count limits
-- **ModelCallLimitMiddleware**: Enforces model call count limits
+- **ModelRouterMiddleware**: Routes between different models based on runtime conditions
+- **ModelRefusalMiddleware**: Handles and processes model refusals
+- **ModelCallLimitMiddleware**: Enforces model call count limits per agent execution
+
+**Tool Execution:**
+- **ToolRetryMiddleware**: Retries tool execution with configurable logic and backoff
+- **ToolErrorMiddleware**: Converts tool errors to messages or interrupts user
+- **ToolCallLimitMiddleware**: Enforces tool call count limits per agent execution
+- **ShellToolMiddleware**: Provides safe shell command execution with sandboxing options
+
+**Human Workflow:**
+- **HumanInTheLoopMiddleware**: Pauses for human approval of tool calls with batched or per-call interrupts
+- **ContextEditingMiddleware**: Edits conversation context (messages/state) during execution
+- **AutoModeMiddleware**: Manages automatic vs. manual agent mode switching
+
+**Data and Integration:**
+- **SummarizationMiddleware**: Summarizes conversation history with configurable triggers
+- **PIIMiddleware**: Detects and redacts personally identifiable information
+- **FilesystemFileSearchMiddleware**: Integrates file search capabilities
+- **ProviderToolSearchMiddleware**: Searches for tools from external providers
+- **TodoListMiddleware**: Manages and tracks TODO items during execution
+
+**Tool Enhancement:**
+- **LLMToolSelectorMiddleware**: Uses LLM to select appropriate tools before execution
+- **LLMToolEmulator**: Emulates tool behavior using language model predictions
 
 ## Tracing and Observability
 

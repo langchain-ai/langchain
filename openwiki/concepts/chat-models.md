@@ -17,7 +17,7 @@ sources:
 generated: { by: "openwiki/0.5.0", at: "2026-11-16T08:30:18.041Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
+    at: 2026-12-05T08:14:59.796Z
 ---
 
 # Chat Models: Core Abstractions and Protocol

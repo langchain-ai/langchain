@@ -16,10 +16,10 @@ sources:
     resource: repo://libs/partners/openai/langchain_openai/decisions/base.py
   - id: openwiki-source-122b01e9aef52272c0a77739
     resource: repo://libs/partners/openai/langchain_openai/decisions/types.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-13T08:16:35.902Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-05T08:14:59.796Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-24T08:17:18.845Z
+    at: 2026-12-05T08:14:59.796Z
 ---
 
 ## Overview
@@ -465,7 +465,34 @@ while True:
 
 The `with_structured_output()` method constrains model outputs to a specific schema. Three methods are available:
 
-### Method: `'json_schema'` (Default)
+### Method: `'function_calling'` (Default)
+
+Uses OpenAI's [tool-calling API](https://platform.openai.com/docs/guides/function-calling). The model must call a specific tool with arguments matching the schema.
+
+**Pros**: Supported on most models (gpt-3.5-turbo, gpt-4, etc.). Default method for maximum compatibility.
+
+**Cons**: Requires tool calling support. Less strict than `json_schema`.
+
+**Usage:**
+
+```python
+from pydantic import BaseModel
+from langchain_openai import ChatOpenAI
+
+class Joke(BaseModel):
+    setup: str
+    punchline: str
+
+model = ChatOpenAI(model="gpt-4o")
+# function_calling is the default method
+structured = model.with_structured_output(Joke)
+
+result = structured.invoke("Tell me a joke")
+print(result)
+# Joke(setup='...', punchline='...')
+```
+
+### Method: `'json_schema'`
 
 Uses OpenAI's [Structured Output API](https://platform.openai.com/docs/guides/structured-outputs). The model generates JSON strictly matching the schema.
 
@@ -492,32 +519,6 @@ structured = model.with_structured_output(
 
 result = structured.invoke("Tell me a joke")
 print(result)  # Pydantic instance if schema is BaseModel, else dict
-```
-
-### Method: `'function_calling'`
-
-Uses OpenAI's [tool-calling API](https://platform.openai.com/docs/guides/function-calling). The model must call a specific tool with arguments matching the schema.
-
-**Pros**: Supported on most models (gpt-3.5-turbo, gpt-4, etc.).
-
-**Cons**: Requires tool calling support. Less strict than `json_schema`.
-
-**Usage:**
-
-```python
-from pydantic import BaseModel
-from langchain_openai import ChatOpenAI
-
-class Joke(BaseModel):
-    setup: str
-    punchline: str
-
-model = ChatOpenAI(model="gpt-4o")
-structured = model.with_structured_output(Joke, method="function_calling")
-
-result = structured.invoke("Tell me a joke")
-print(result)
-# Joke(setup='...', punchline='...')
 ```
 
 ### Method: `'json_mode'`
@@ -549,7 +550,7 @@ def with_structured_output(
     self,
     schema: dict | BaseModel | type | None = None,
     *,
-    method: Literal["function_calling", "json_mode", "json_schema"] = "json_schema",
+    method: Literal["function_calling", "json_mode", "json_schema"] = "function_calling",
     include_raw: bool = False,
     strict: bool | None = None,
     tools: list | None = None,
@@ -563,13 +564,14 @@ def with_structured_output(
   - `TypedDict`
   - OpenAI tool schema dict
 
-- **`method`**: Approach for constraining output. Defaults to `"json_schema"` for ChatOpenAI. Override incompatible methods:
+- **`method`**: Approach for constraining output. Defaults to `"function_calling"` for maximum compatibility. Override for different approaches:
   ```python
-  # For older models, auto-downgrade json_schema to function_calling
+  # For models supporting Structured Output API, use json_schema
   structured = model.with_structured_output(
       Joke,
-      method="json_schema"  # Auto-downgrades to function_calling if model doesn't support it
+      method="json_schema"  # Uses OpenAI Structured Output API
   )
+  # Automatically downgrades to function_calling if model doesn't support json_schema
   ```
 
 - **`include_raw`** (`bool`, default `False`): Return both raw model response and parsed output in a dict:
