@@ -117,3 +117,19 @@ async def test_aclear(cache: InMemoryCache) -> None:
     await cache.aupdate(prompt, llm_string, generations)
     await cache.aclear()
     assert await cache.alookup(prompt, llm_string) is None
+
+
+def test_update_existing_key_at_maxsize_does_not_evict() -> None:
+    """Updating an existing key when at maxsize should not evict another entry."""
+    cache = InMemoryCache(maxsize=2)
+    prompt1, llm_string1, generations1 = cache_item(1)
+    prompt2, llm_string2, generations2 = cache_item(2)
+    _, _, generations2_updated = cache_item(3)
+
+    cache.update(prompt1, llm_string1, generations1)
+    cache.update(prompt2, llm_string2, generations2)
+    cache.update(prompt2, llm_string2, generations2_updated)
+
+    assert cache.lookup(prompt1, llm_string1) == generations1
+    assert cache.lookup(prompt2, llm_string2) == generations2_updated
+    assert len(cache._cache) == 2
