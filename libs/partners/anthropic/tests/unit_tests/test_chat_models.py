@@ -4054,6 +4054,16 @@ _START_CACHE_DETAILS = {
             {"output_tokens": 50, "input_tokens": 100},
             (100 + 25 + 10, _START_CACHE_DETAILS),
         ),
+        # Delta repeating message_start's totals keeps its TTL breakdown.
+        (
+            {
+                "output_tokens": 50,
+                "input_tokens": 100,
+                "cache_read_input_tokens": 25,
+                "cache_creation_input_tokens": 10,
+            },
+            (100 + 25 + 10, _START_CACHE_DETAILS),
+        ),
         # Full cumulative delta (e.g. after server tools) wins, and drops the
         # now-stale message_start TTL breakdown.
         (

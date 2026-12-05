@@ -2516,8 +2516,10 @@ class ChatAnthropic(BaseChatModel):
                 # Some providers (e.g. Bedrock) omit input/cache fields from
                 # `message_delta`; fall back to `message_start` for those.
                 update = {k: v for k, v in event.usage if v is not None}
-                if "cache_creation_input_tokens" in update:
-                    # The delta's total supersedes message_start's TTL breakdown.
+                # Delta counts are cumulative: if more was written to the cache
+                # after message_start, its TTL breakdown is stale.
+                total = update.get("cache_creation_input_tokens")
+                if total not in (None, message_start_usage.cache_creation_input_tokens):
                     update.setdefault("cache_creation", None)
                 usage = message_start_usage.model_copy(update=update)
             usage_metadata = _create_usage_metadata(usage) if stream_usage else None
