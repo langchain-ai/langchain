@@ -197,6 +197,8 @@ def _tool_metadata(tool: Tool, client: Client[Any] | None) -> dict[str, Any] | N
         # `_meta` is the MCP wire field name; keep it so the key matches the
         # protocol and the server's payload stays in one nested place.
         tool_meta["_meta"] = tool.meta
+    if tool.output_schema is not None:
+        tool_meta["output_schema"] = tool.output_schema
 
     mcp: dict[str, Any] = {}
     if tool_meta:

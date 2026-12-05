@@ -181,6 +181,24 @@ async def test_annotations_and_meta_are_kept_under_the_mcp_namespace() -> None:
 
 
 @pytest.mark.asyncio
+async def test_output_schema_is_kept_under_the_mcp_tool_namespace() -> None:
+    input_schema = {"type": "object", "properties": {"id": {"type": "integer"}}}
+    output_schema = {
+        "type": "object",
+        "properties": {
+            "contact": {"type": "object", "properties": {"name": {"type": "string"}}}
+        },
+        "required": ["contact"],
+    }
+    mcp_tool = Tool(name="lookup", inputSchema=input_schema, outputSchema=output_schema)
+
+    converted = await as_langchain_tool(mcp_tool, Client("https://example.com/mcp"))
+
+    assert converted.args_schema == input_schema
+    assert converted.metadata == {"mcp": {"tool": {"output_schema": output_schema}}}
+
+
+@pytest.mark.asyncio
 async def test_tool_without_annotations_or_meta_has_no_metadata() -> None:
     mcp_tool = Tool(name="noop", inputSchema={"type": "object", "properties": {}})
 
