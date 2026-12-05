@@ -3,9 +3,6 @@ type: "Getting Started"
 title: "LangChain Repository Quick Start"
 description: "Entry point for engineers: orient to the monorepo structure, run first tests, understand what to edit for common tasks, and route to major development areas."
 tags: [quickstart, getting-started, monorepo, setup, development, first-steps, cli-reference]
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
 sources:
   - id: openwiki-source-4d1645cb6317345817452838
     resource: repo://.pre-commit-config.yaml
@@ -44,6 +41,9 @@ sources:
   - id: openwiki-source-48ce5ee900993294d349b4e8
     resource: repo://libs/standard-tests/langchain_tests/__init__.py
 generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-05T08:14:59.796Z
 ---
 
 ## Welcome to LangChain Development

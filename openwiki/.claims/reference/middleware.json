@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:7b9dc93f2bba5d1aa23c103664ae58a744dc99c86d1ce0aedac0a952ba196b8a",
+  "pageVersion": "sha256:542dedc68ea4ef36f1522e521a982195a7618419dd5e1fcbbeb4779aa7c447ff",
   "claims": [
     {
       "id": "claim_37a46b11c73844ac8d4d5ee6f2f737c6",
@@ -96,11 +96,15 @@
     },
     {
       "id": "claim_8102924c009340e0b348b7932739567e",
-      "statement": "Built-in middleware implementations in LangChain cover common agent patterns including ModelRetryMiddleware for retry logic with exponential backoff, ModelFallbackMiddleware for model fallback, ToolRetryMiddleware for tool retries, ToolErrorMiddleware for error conversion, HumanInTheLoopMiddleware for approval workflows, ModelRouterMiddleware for conditional model routing, ContextEditingMiddleware for message/state editing, SummarizationMiddleware for history summarization, PiiMiddleware for data redaction, FileSearchMiddleware for file search integration, ShellToolMiddleware for shell command execution, ToolCallLimitMiddleware and ModelCallLimitMiddleware for execution limits.",
+      "statement": "Built-in middleware implementations in LangChain provide out-of-the-box solutions for common agent patterns including: model execution control (ModelRetryMiddleware for exponential backoff, ModelFallbackMiddleware for model fallback, ModelRouterMiddleware for conditional routing, ModelRefusalMiddleware for refusal handling, ModelCallLimitMiddleware for call limits); tool execution (ToolRetryMiddleware for tool retries, ToolErrorMiddleware for error conversion, ToolCallLimitMiddleware for call limits, ShellToolMiddleware for safe shell execution); human workflows (HumanInTheLoopMiddleware for approval workflows, ContextEditingMiddleware for message/state editing, AutoModeMiddleware for mode switching); data and integration (SummarizationMiddleware for history summarization, PIIMiddleware for PII redaction, FilesystemFileSearchMiddleware for file search, ProviderToolSearchMiddleware for provider tool discovery, TodoListMiddleware for TODO management); and tool enhancement (LLMToolSelectorMiddleware for LLM-based tool selection, LLMToolEmulator for tool behavior emulation).",
       "evidence": [
         {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/__init__.py",
+          "version": "repo-file-v1:sha256:b442784cecad802b1e49de0766e8a4ed4d230b7e22abde800dc02d063b5231e6"
+        },
+        {
           "resource": "repo://libs/langchain_v1/langchain/agents/middleware/human_in_the_loop.py",
-          "version": "repo-file-v1:sha256:b04fe5774538e0639780896e32ba2e3b00c65864ad79962376ca4960e583c18b"
+          "version": "repo-file-v1:sha256:1485864f87adc5e2ab3a279a284d678abbe6a6921530f100c9d6a002f6d9ab82"
         },
         {
           "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_fallback.py",
@@ -157,6 +161,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-02T08:22:09.653Z"
+    "at": "2026-12-05T08:14:59.796Z"
   }
 }

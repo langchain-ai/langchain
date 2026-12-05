@@ -18,12 +18,14 @@ sources:
     resource: repo://libs/partners/anthropic/langchain_anthropic/middleware/bash.py
   - id: openwiki-source-c0cf139319b8143cbff81996
     resource: repo://libs/partners/anthropic/langchain_anthropic/middleware/file_search.py
+  - id: openwiki-source-ad44edf4e80546fdb276644b
+    resource: repo://libs/partners/anthropic/langchain_anthropic/middleware/pause_turn.py
   - id: openwiki-source-c62e502917422540257fa9b7
     resource: repo://libs/partners/anthropic/langchain_anthropic/middleware/prompt_caching.py
 generated: { by: "openwiki/0.5.0", at: "2026-11-06T08:17:28.425Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-18T08:17:15.497Z
+    at: 2026-12-05T08:14:59.796Z
 ---
 
 # Middleware: Intercepting and Modifying Execution

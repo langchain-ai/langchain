@@ -14,10 +14,10 @@ sources:
     resource: repo://libs/core/langchain_core/language_models/model_profile.py
   - id: openwiki-source-c479d4fffee5cf62576699e4
     resource: repo://libs/langchain_v1/langchain/chat_models/base.py
-generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-05T08:14:59.796Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
+    at: 2026-12-05T08:14:59.796Z
 ---
 
 ## Overview
@@ -70,7 +70,7 @@ def invoke(
 - Extracts and returns the first generation's message
 - Propagates `run_id`, callbacks, tags, and metadata from config
 
-**`stream`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L781-L914`) yields `AIMessageChunk` objects as they arrive:
+**`stream`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L795-L927`) yields `AIMessageChunk` objects as they arrive:
 
 ```python
 def stream(
@@ -109,7 +109,7 @@ async def ainvoke(
 - Awaits `agenerate_prompt`
 - Otherwise mirrors `invoke` behavior
 
-**`astream`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L916-L1053`) is the async streaming variant:
+**`astream`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L930-L1066`) is the async streaming variant:
 
 ```python
 async def astream(
@@ -253,7 +253,7 @@ async def _agenerate(
 
 ### Cached Generation
 
-**`_generate_with_cache()`** and **`_agenerate_with_cache()`** (located at `repo://libs/core/langchain_core/language_models/chat_models.py#L1956-L2277`) wrap the core methods with:
+**`_generate_with_cache()`** and **`_agenerate_with_cache()`** (located at `repo://libs/core/langchain_core/language_models/chat_models.py#L1970-L2131` and `#L2133-L2292`) wrap the core methods with:
 
 1. **Prompt caching**: Checks if `self.cache` or global `get_llm_cache()` has cached results for the input
 2. **Cache hits**: Returns cached generations and replays them as v2 events if a v2 handler is attached (via `_replay_v2_events_for_cache_hit`)
@@ -281,8 +281,8 @@ Returns an `LLMResult` with generations grouped by input prompt and combined llm
 Stream and generate methods normalize messages via `_normalize_messages()` before passing to `_stream()` or `_generate()`. Each streamed chunk and final message receive a unique ID (derived from run_id) via `message.id` assignment for tracing:
 
 - If the chunk message already has an `id` from the provider, that is preserved as the `provider_id`
-- Otherwise, the `id` is set to `{LC_ID_PREFIX}-{run_manager.run_id}` (formatted at `repo://libs/core/langchain_core/language_models/chat_models.py#L844-L852`)
-- A final empty chunk with `chunk_position="last"` is emitted when streaming completes (at `repo://libs/core/langchain_core/language_models/chat_models.py#L872-L890`)
+- Otherwise, the `id` is set to `{LC_ID_PREFIX}-{run_manager.run_id}` (formatted at `repo://libs/core/langchain_core/language_models/chat_models.py#L857-L867`)
+- A final empty chunk with `chunk_position="last"` is emitted when streaming completes (at `repo://libs/core/langchain_core/language_models/chat_models.py#L886-L904`)
 - Each chunk's `response_metadata` is populated via `_gen_info_and_msg_metadata()`, merging generation_info and message.response_metadata
 
 ## Callback Lifecycle

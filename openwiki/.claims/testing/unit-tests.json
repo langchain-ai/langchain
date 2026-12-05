@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:520c617dbd8be1fb2fb6c13f40ca027c4109204070dbaf3e443f5e47a085d49c",
+  "pageVersion": "sha256:70914e340db4c53a74295dbaedebf3f95758f2fa63cad9370bf56e367ee910e4",
   "claims": [
     {
       "id": "claim_31a05d6469ea495ebed1cdff1e3c3f8a",
@@ -232,11 +232,31 @@
     },
     {
       "id": "claim_3b3c0999f6634239902a32b8da470baf",
-      "statement": "Message testing patterns verify message construction with content blocks, tool_calls, and invalid_tool_calls; serialization via dumpd/load; and content block types (text, tool_call, tool_call_chunk, invalid_tool_call).",
+      "statement": "AIMessage and AIMessageChunk serialization via dumpd/load produce lc schema format with constructor type and langchain schema id; content blocks unify text, tool_calls, tool_call_chunks, invalid_tool_calls, and server_tool_call_chunks into a single list; tool_calls are auto-populated with 'type' key on AIMessage init; usage metadata accumulation functions (add_usage, subtract_usage, add_ai_message_chunks) handle None values and sum InputTokenDetails/OutputTokenDetails across chunks; v1 content format compatibility requires string content + tool_calls fall through to translator rather than short-circuiting.",
       "evidence": [
         {
-          "resource": "repo://libs/core/tests/unit_tests/messages/test_ai.py#L19-L100",
-          "version": "repo-lines-v1:sha256:3d1d6ce4cd4ebf7205c21cb00bdaff1c115ba66da7fc2ca37de5975528a5f02c:eyJzZWxlY3RlZExpbmVDb3VudCI6ODIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzZTQyMmZlYjVhY2Q2ZDBhOTJlOTc3NWE0NDQwOTlhMDM4MDliYTQwYjdmYWVkMDU3MDVhYWZmYTMxYzI3ZWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0ZWRlYzUwM2Q0NGYxM2RmNjA2Y2Y4YTY0N2JmZjA2Y2U4Y2MxZjQxNTFlMTdmN2Y1Mjc5ZDljZTEwY2I5MzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ3ZTY5MWU1MDFjMzg1Nzk5ZDIxMGY0NzFmNzNlMGFmM2Y5MTk4YjM0OGM2MDYyY2FkOGU4NTA2NWNlNDQ5MzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiNTg2MzMyYzQ1MTA3ZTJlMWYyOGVhNDQ3YjlmMTQ2ZDJkYjg0YTlmODQxZGMwMmYwZWRlYzU0NWYyYTg1MGMifQ"
+          "resource": "repo://libs/core/tests/unit_tests/messages/test_ai.py#L112-L205",
+          "version": "repo-lines-v1:sha256:1aea77ac06b952f9abc246c84f56703d05c1a01401db7d04e95117d4713b48a4:eyJzZWxlY3RlZExpbmVDb3VudCI6OTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2YjEyNmU0NDA1MDE1MTU3MzRjNGNmZjVjZDlmNmQwOTVjMGE4M2UwZjIzNjI1YWQxNmYxMjAyZTQ3YzhiMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZhNzlkYTg0ZjE4MjJmNDRiMDc0NTIzYzIyMmUyODBiNTQ3YWNmOGI0YWNkNTk0ZjJjYTY0ZjZkZGYzYjFlZDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA2MDdhMzk5ZmU1YTA2M2UxNmJlYjQ2OWE0MWQxOTExZjZjNWE4YWVlMWI3Zjg4NDlmOTA0NzNmMWMxMzhkOWEifQ"
+        },
+        {
+          "resource": "repo://libs/core/tests/unit_tests/messages/test_ai.py#L19-L52",
+          "version": "repo-lines-v1:sha256:e89405ce1981bda56c3e6fce7daea2afcb761bf11cc909b165c8177b4a03ed9e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzZTQyMmZlYjVhY2Q2ZDBhOTJlOTc3NWE0NDQwOTlhMDM4MDliYTQwYjdmYWVkMDU3MDVhYWZmYTMxYzI3ZWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5OTA3NWNjODgwYjQ2OTM0NDZkYjYzOTViM2I4N2QyYmE0YWQyOGY2OTZlMzZjZGIyMmQwNDhkNjFiZjJhZWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ3ZTY5MWU1MDFjMzg1Nzk5ZDIxMGY0NzFmNzNlMGFmM2Y5MTk4YjM0OGM2MDYyY2FkOGU4NTA2NWNlNDQ5MzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhNTkxZDlhMGZkY2FkYjMxODdlYWQ0YTFjY2U5N2JlMjUwNDYwODA4NTE3YTdhMGM4NDEwYTI1MjhhZDlhNDIifQ"
+        },
+        {
+          "resource": "repo://libs/core/tests/unit_tests/messages/test_ai.py#L208-L216",
+          "version": "repo-lines-v1:sha256:fd6c071b30fed0e3916cc6fe7279bc4df7c1f9a5ed248590d8f6c188ae9af540:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2FhNzJjMDZhN2Q5OTI3MmQ4ZTljZDE4OTAyOTgyNmRlY2RiN2FjZGU0NjUzNGYxNWU1NWUxMTAwYmIzM2VkMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGNjNGE3ZDFjYzc5NmFiYTNlNDY3MjMzMjdmNTE3ZTlmODExOTgyZDI1MGYwNzAyOTg2ZTRiNTc2NGFkOTU4OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDc1ZjhlMDY5NjAzNzBhYTIyMTM4N2I0ZGIwMjA3N2JiZTgzYjNiMWMzMzIwZTllMjI3OTg3NjQzNWJhN2IyOSJ9"
+        },
+        {
+          "resource": "repo://libs/core/tests/unit_tests/messages/test_ai.py#L218-L507",
+          "version": "repo-lines-v1:sha256:17a2b0070fdec20c1f5df75459b0acf4be326be02853c93893eeabfe12e63e91:eyJzZWxlY3RlZExpbmVDb3VudCI6MjkwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyODAwMzE1MzUxNmRiNzYzZmI5ODVjZDFhNWJkZjk3ZWNhNDg2ODVlNzM2MmJhZjI3M2JmZTE4YTkwYWNhZjBmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhYjk3NmQ0N2Q3MzAxMjQxY2FjNjFhY2NkMDQyMjE4M2Q3Y2QzMTkxNDcyODM2NmY0MGZkMWU0N2FlNTZmZDM0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI1MzFhNjU0ZDdkNTM1Mjc3MTE2MmIzMjViOGRhNTY3ZDViNjZkZDhiYjU1ZDY0ZTgxMGYwYWFlNGRhMjRmYmEzIn0"
+        },
+        {
+          "resource": "repo://libs/core/tests/unit_tests/messages/test_ai.py#L509-L550",
+          "version": "repo-lines-v1:sha256:8e28755a5343c7698c0071a0db17064e39c816ba6787caaf152a313bc716ba54:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlZTJjNDQ3YTFkMDJiOTlkZDQ3NWU4Njc5ZjBjM2IyNzAzZDc2Y2FhMDVlZTBmOGI2ZDU1OWQ2MDM0ZDU5YTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwZWQxMDI3YTkxMGVhNDllOWRlNjQ5MDhkNmUxNDdlMTc0MjkzODA3ZmJhNDYyOTQxMWJhYzljMGQ3MTM2ZTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhODJlYmU5ZWQ0MDdjM2E2YmE0YjAwMzQyOTJiYWE1MmMxMWNlNWFlMjg2MTA3NDAyZGU0NzkyZWVlY2FjZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlmZThjNWI2ZDhmNjI2YTdjNmQ0Nzc4ZGNjNWYxNDU1Mjk0NjgyMDU1NjcxMDdmZTI1OTllNTNkNmFjNTBmMzYifQ"
+        },
+        {
+          "resource": "repo://libs/core/tests/unit_tests/messages/test_ai.py#L55-L109",
+          "version": "repo-lines-v1:sha256:56c46916e223bb11667b1e19cd7204ad309509d26db91d541f30bd0ac70bdf49:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhN2Q3OGFiM2YzOGJlMTVmZTc0ODFmNjBkZTFlMTFjMWQ1MmQxNDJlN2RmOTBlYTNiMDNkNDY4ZmQ0MDFlZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwYjc2YWQwZDVkZDVmZmExNzBmYzAzMDI1NWQ4NmJkOGQ1MTc1YWVhYTJkNWFjYTdlYmM3NDA0OGZhYjE2ZGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmYmUyZDlhYTZmMTc4ZTU1NTdiY2U3NzQ2NTVhNWJhOWViZjkyYmRlZjRkMjdmOTA5OWJiNTAwYTgxNjU4ZWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNmZjFlNTg1YWE0NTUzZmI4ZTVkODM5ZDA1OGUzMjI0NjZjNmFlZWY3M2NhNzE2ZWNmOGIzMTMxOWZiYTk2YzcifQ"
         }
       ]
     },
@@ -327,6 +347,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-18T08:17:15.497Z"
+    "at": "2026-12-05T08:14:59.796Z"
   }
 }

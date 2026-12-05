@@ -3,9 +3,6 @@ type: "Reference"
 title: "Unit Testing: Test Organization & Patterns"
 description: "Guide to writing unit tests for LangChain: test structure, fixtures, mocking models/tools, test patterns, edge cases, and CI integration."
 tags: [unit-testing, pytest, fixtures, async-testing, mocking, fake-models, tools, callbacks, runnables, snapshot-testing, edge-cases, ci-integration, parametrization, environment-mocking]
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-11-18T08:17:15.497Z
 sources:
   - id: openwiki-source-8f1875229ad4a704c8e20a06
     resource: repo://libs/core/Makefile
@@ -33,7 +30,10 @@ sources:
     resource: repo://libs/core/tests/unit_tests/test_tools.py
   - id: openwiki-source-64d5c35af2d90b887d4e32eb
     resource: repo://libs/langchain_v1/tests/unit_tests/chat_models/test_chat_models.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-16T08:30:18.041Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-05T08:14:59.796Z" }
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-05T08:14:59.796Z
 ---
 
 ## Overview
@@ -558,21 +558,160 @@ class FakeTracer(BaseTracer):
 
 ## Message and Tool Testing Patterns
 
-### Message Type Testing
+### AIMessage Serialization and Content Blocks Testing
 
-Tests verify message construction, serialization, and content blocks:
+Tests verify AIMessage and AIMessageChunk serialization via `dumpd()`/`load()` with complex content:
 
 ```python
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-from langchain_core.messages.tool import tool_call
+from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.load import dumpd, load
+from langchain_core.messages.tool import tool_call, invalid_tool_call, tool_call_chunk
 
-def test_message_with_tool_calls() -> None:
+def test_serdes_message() -> None:
     msg = AIMessage(
-        content=[{"text": "I'll use a tool", "type": "text"}],
-        tool_calls=[tool_call(name="search", args={"query": "LLM"}, id="call_1")]
+        content=[{"text": "blah", "type": "text"}],
+        tool_calls=[tool_call(name="foo", args={"bar": 1}, id="baz")],
+        invalid_tool_calls=[
+            invalid_tool_call(name="foobad", args="blah", id="booz", error="bad")
+        ],
+        id="msg-1",
     )
-    assert msg.tool_calls[0].name == "search"
-    assert msg.tool_calls[0].args == {"query": "LLM"}
+    # Verify dumpd produces lc schema format with correct type field
+    actual = dumpd(msg)
+    assert actual["type"] == "constructor"
+    assert actual["id"] == ["langchain", "schema", "messages", "AIMessage"]
+    # Verify round-trip: dumpd -> load -> message equality
+    assert load(actual, allowed_objects=[AIMessage]) == msg
+```
+
+Content blocks represent composite message content (text, tool_calls, tool_call_chunks, invalid_tool_calls) as a unified list:
+
+```python
+def test_content_blocks() -> None:
+    # Tool calls populate content_blocks even without explicit content list
+    message = AIMessage(
+        "",
+        tool_calls=[
+            {"type": "tool_call", "name": "foo", "args": {"a": "b"}, "id": "abc_123"}
+        ],
+    )
+    assert message.content_blocks == [
+        {"type": "tool_call", "id": "abc_123", "name": "foo", "args": {"a": "b"}}
+    ]
+    
+    # Text content + tool_calls both appear in content_blocks
+    message = AIMessage(
+        "foo",
+        tool_calls=[
+            {"type": "tool_call", "name": "foo", "args": {"a": "b"}, "id": "abc_123"}
+        ],
+    )
+    assert message.content_blocks == [
+        {"type": "text", "text": "foo"},
+        {"type": "tool_call", "id": "abc_123", "name": "foo", "args": {"a": "b"}},
+    ]
+    
+    # Tool_call_chunks in AIMessageChunk content_blocks (streaming)
+    chunk = AIMessageChunk(
+        content="",
+        tool_call_chunks=[
+            {
+                "type": "tool_call_chunk",
+                "name": "foo",
+                "args": '{"bar": 1}',
+                "id": "baz",
+                "index": 0,
+            }
+        ],
+    )
+    assert chunk.content_blocks[0]["type"] == "tool_call_chunk"
+```
+
+Chunks merge tool_call_chunks incrementally during streaming:
+
+```python
+def test_add_ai_message_chunks_usage() -> None:
+    chunks = [
+        AIMessageChunk(content="", usage_metadata=None),
+        AIMessageChunk(
+            content="",
+            usage_metadata=UsageMetadata(
+                input_tokens=2, output_tokens=3, total_tokens=5,
+                input_token_details=InputTokenDetails(audio=1, cache_read=1),
+                output_token_details=OutputTokenDetails(audio=1, reasoning=2),
+            ),
+        ),
+    ]
+    combined = add_ai_message_chunks(*chunks)
+    # Verify usage metadata accumulated across chunks
+    assert combined.usage_metadata.input_tokens == 2
+    assert combined.usage_metadata.output_token_details["reasoning"] == 2
+```
+
+### Usage Metadata Accumulation
+
+Tests verify token usage aggregation functions handle None values and details:
+
+```python
+from langchain_core.messages.ai import add_usage, subtract_usage, UsageMetadata
+
+def test_add_usage_both_present() -> None:
+    usage1 = UsageMetadata(input_tokens=10, output_tokens=20, total_tokens=30)
+    usage2 = UsageMetadata(input_tokens=5, output_tokens=10, total_tokens=15)
+    result = add_usage(usage1, usage2)
+    assert result == UsageMetadata(input_tokens=15, output_tokens=30, total_tokens=45)
+
+def test_add_usage_with_details() -> None:
+    # Test that InputTokenDetails and OutputTokenDetails are summed
+    usage1 = UsageMetadata(
+        input_tokens=10, output_tokens=20, total_tokens=30,
+        input_token_details=InputTokenDetails(audio=5),
+        output_token_details=OutputTokenDetails(reasoning=10),
+    )
+    usage2 = UsageMetadata(
+        input_tokens=5, output_tokens=10, total_tokens=15,
+        input_token_details=InputTokenDetails(audio=3),
+        output_token_details=OutputTokenDetails(reasoning=5),
+    )
+    result = add_usage(usage1, usage2)
+    assert result["input_token_details"]["audio"] == 8
+    assert result["output_token_details"]["reasoning"] == 15
+```
+
+### Message Type Testing
+
+Tests verify AIMessage tool_calls initialization and content block composition:
+
+```python
+def test_init_tool_calls() -> None:
+    # Tool calls without explicit "type" field are auto-populated on init
+    msg = AIMessage("", tool_calls=[{"name": "foo", "args": {"a": "b"}, "id": "abc"}])
+    assert msg.tool_calls[0]["type"] == "tool_call"
+    
+    # Direct tool_calls assignment does not auto-populate type (use create helpers)
+    msg.tool_calls = [{"name": "bar", "args": {"c": "d"}, "id": "def"}]
+```
+
+v1 content format compatibility tests verify AIMessageChunk merging with output_version="v1":
+
+```python
+def test_content_blocks_v1_string_content_falls_through() -> None:
+    # When output_version="v1", string content + tool_calls must fall through to 
+    # translator so tool calls are included in content_blocks, not short-circuited
+    msg = AIMessage(
+        content="Hello",
+        tool_calls=[
+            tool_call(name="foo", args={"a": 1}, id="tc_1"),
+        ],
+        response_metadata={
+            "output_version": "v1",
+            "model_provider": "openai",
+        },
+    )
+    blocks = msg.content_blocks
+    types_found = {b["type"] for b in blocks}
+    assert "text" in types_found
+    assert "tool_call" in types_found
 ```
 
 ### Tool Creation and Testing

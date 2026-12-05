@@ -8,10 +8,20 @@ sources:
     resource: repo://libs/partners/anthropic/langchain_anthropic/__init__.py
   - id: openwiki-source-7de1ace618efbdfd8bacb5cb
     resource: repo://libs/partners/anthropic/langchain_anthropic/chat_models.py
+  - id: openwiki-source-f416dbc063b474398e38ff3c
+    resource: repo://libs/partners/anthropic/langchain_anthropic/data/_profiles.py
+  - id: openwiki-source-d14c2b8060843a8a89b74733
+    resource: repo://libs/partners/anthropic/langchain_anthropic/data/profile_augmentations.toml
+  - id: openwiki-source-42a276f7d2eff4c61d1ef89c
+    resource: repo://libs/partners/anthropic/tests/integration_tests/test_standard.py
+  - id: openwiki-source-b13bf8f377c823cb0c4cd6be
+    resource: repo://libs/partners/anthropic/tests/unit_tests/test_standard.py
   - id: openwiki-source-1e66a9da38565f8901e651f4
     resource: repo://libs/partners/openai/langchain_openai/__init__.py
   - id: openwiki-source-8641a971af4f11b852966d77
     resource: repo://libs/partners/openai/langchain_openai/chat_models/__init__.py
+  - id: openwiki-source-738512768ef81ae009b097ac
+    resource: repo://libs/partners/openai/langchain_openai/chat_models/base.py
   - id: openwiki-source-74e5bef080f1af7da12371cf
     resource: repo://libs/partners/openai/langchain_openai/data/_profiles.py
   - id: openwiki-source-82d936a0b444a10f97753ac8
@@ -23,7 +33,7 @@ sources:
 generated: { by: "openwiki/0.5.0", at: "2026-11-25T08:17:23.842Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
+    at: 2026-12-05T08:14:59.796Z
 ---
 
 # Partner Pattern Reference
