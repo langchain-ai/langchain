@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from collections.abc import Sequence
+from typing import Any
 
 from langchain_core.callbacks import (
     AsyncCallbackManagerForRetrieverRun,
@@ -97,6 +98,7 @@ class MultiQueryRetriever(BaseRetriever):
         query: str,
         *,
         run_manager: AsyncCallbackManagerForRetrieverRun,
+        **kwargs: Any,
     ) -> list[Document]:
         """Get relevant documents given a user query.
 
@@ -110,7 +112,7 @@ class MultiQueryRetriever(BaseRetriever):
         queries = await self.agenerate_queries(query, run_manager)
         if self.include_original:
             queries.append(query)
-        documents = await self.aretrieve_documents(queries, run_manager)
+        documents = await self.aretrieve_documents(queries, run_manager, **kwargs)
         return self.unique_union(documents)
 
     async def agenerate_queries(
@@ -140,6 +142,7 @@ class MultiQueryRetriever(BaseRetriever):
         self,
         queries: list[str],
         run_manager: AsyncCallbackManagerForRetrieverRun,
+        **kwargs: Any,
     ) -> list[Document]:
         """Run all LLM generated queries.
 
@@ -155,6 +158,7 @@ class MultiQueryRetriever(BaseRetriever):
                 self.retriever.ainvoke(
                     query,
                     config={"callbacks": run_manager.get_child()},
+                    **kwargs,
                 )
                 for query in queries
             ),
@@ -166,6 +170,7 @@ class MultiQueryRetriever(BaseRetriever):
         query: str,
         *,
         run_manager: CallbackManagerForRetrieverRun,
+        **kwargs: Any,
     ) -> list[Document]:
         """Get relevant documents given a user query.
 
@@ -179,7 +184,7 @@ class MultiQueryRetriever(BaseRetriever):
         queries = self.generate_queries(query, run_manager)
         if self.include_original:
             queries.append(query)
-        documents = self.retrieve_documents(queries, run_manager)
+        documents = self.retrieve_documents(queries, run_manager, **kwargs)
         return self.unique_union(documents)
 
     def generate_queries(
@@ -209,6 +214,7 @@ class MultiQueryRetriever(BaseRetriever):
         self,
         queries: list[str],
         run_manager: CallbackManagerForRetrieverRun,
+        **kwargs: Any,
     ) -> list[Document]:
         """Run all LLM generated queries.
 
@@ -224,6 +230,7 @@ class MultiQueryRetriever(BaseRetriever):
             docs = self.retriever.invoke(
                 query,
                 config={"callbacks": run_manager.get_child()},
+                **kwargs,
             )
             documents.extend(docs)
         return documents

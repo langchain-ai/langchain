@@ -126,8 +126,13 @@ class EnsembleRetriever(BaseRetriever):
             name=config.get("run_name") or self.get_name(),
             **kwargs,
         )
+        retriever_kwargs = kwargs.copy()
+        retriever_kwargs.pop("run_id", None)
+        retriever_kwargs.pop("verbose", None)
         try:
-            result = self.rank_fusion(input, run_manager=run_manager, config=config)
+            result = self.rank_fusion(
+                input, run_manager=run_manager, config=config, **retriever_kwargs
+            )
         except Exception as e:
             run_manager.on_retriever_error(e)
             raise
@@ -163,11 +168,15 @@ class EnsembleRetriever(BaseRetriever):
             name=config.get("run_name") or self.get_name(),
             **kwargs,
         )
+        retriever_kwargs = kwargs.copy()
+        retriever_kwargs.pop("run_id", None)
+        retriever_kwargs.pop("verbose", None)
         try:
             result = await self.arank_fusion(
                 input,
                 run_manager=run_manager,
                 config=config,
+                **retriever_kwargs,
             )
         except Exception as e:
             await run_manager.on_retriever_error(e)
@@ -184,6 +193,7 @@ class EnsembleRetriever(BaseRetriever):
         query: str,
         *,
         run_manager: CallbackManagerForRetrieverRun,
+        **kwargs: Any,
     ) -> list[Document]:
         """Get the relevant documents for a given query.
 
@@ -195,13 +205,14 @@ class EnsembleRetriever(BaseRetriever):
             A list of reranked documents.
         """
         # Get fused result of the retrievers.
-        return self.rank_fusion(query, run_manager)
+        return self.rank_fusion(query, run_manager, **kwargs)
 
     async def _aget_relevant_documents(
         self,
         query: str,
         *,
         run_manager: AsyncCallbackManagerForRetrieverRun,
+        **kwargs: Any,
     ) -> list[Document]:
         """Asynchronously get the relevant documents for a given query.
 
@@ -213,7 +224,7 @@ class EnsembleRetriever(BaseRetriever):
             A list of reranked documents.
         """
         # Get fused result of the retrievers.
-        return await self.arank_fusion(query, run_manager)
+        return await self.arank_fusion(query, run_manager, **kwargs)
 
     def rank_fusion(
         self,
@@ -221,6 +232,7 @@ class EnsembleRetriever(BaseRetriever):
         run_manager: CallbackManagerForRetrieverRun,
         *,
         config: RunnableConfig | None = None,
+        **kwargs: Any,
     ) -> list[Document]:
         """Rank fusion.
 
@@ -243,6 +255,7 @@ class EnsembleRetriever(BaseRetriever):
                     config,
                     callbacks=run_manager.get_child(tag=f"retriever_{i + 1}"),
                 ),
+                **kwargs,
             )
             for i, retriever in enumerate(self.retrievers)
         ]
@@ -263,6 +276,7 @@ class EnsembleRetriever(BaseRetriever):
         run_manager: AsyncCallbackManagerForRetrieverRun,
         *,
         config: RunnableConfig | None = None,
+        **kwargs: Any,
     ) -> list[Document]:
         """Rank fusion.
 
@@ -286,6 +300,7 @@ class EnsembleRetriever(BaseRetriever):
                         config,
                         callbacks=run_manager.get_child(tag=f"retriever_{i + 1}"),
                     ),
+                    **kwargs,
                 )
                 for i, retriever in enumerate(self.retrievers)
             ],

@@ -79,6 +79,7 @@ class MultiVectorRetriever(BaseRetriever):
         query: str,
         *,
         run_manager: CallbackManagerForRetrieverRun,
+        **kwargs: Any,
     ) -> list[Document]:
         """Get documents relevant to a query.
 
@@ -88,21 +89,22 @@ class MultiVectorRetriever(BaseRetriever):
         Returns:
             List of relevant documents.
         """
+        search_kwargs = self.search_kwargs | kwargs
         if self.search_type == SearchType.mmr:
             sub_docs = self.vectorstore.max_marginal_relevance_search(
                 query,
-                **self.search_kwargs,
+                **search_kwargs,
             )
         elif self.search_type == SearchType.similarity_score_threshold:
             sub_docs_and_similarities = (
                 self.vectorstore.similarity_search_with_relevance_scores(
                     query,
-                    **self.search_kwargs,
+                    **search_kwargs,
                 )
             )
             sub_docs = [sub_doc for sub_doc, _ in sub_docs_and_similarities]
         else:
-            sub_docs = self.vectorstore.similarity_search(query, **self.search_kwargs)
+            sub_docs = self.vectorstore.similarity_search(query, **search_kwargs)
 
         # We do this to maintain the order of the IDs that are returned
         ids = []
@@ -118,6 +120,7 @@ class MultiVectorRetriever(BaseRetriever):
         query: str,
         *,
         run_manager: AsyncCallbackManagerForRetrieverRun,
+        **kwargs: Any,
     ) -> list[Document]:
         """Asynchronously get documents relevant to a query.
 
@@ -127,23 +130,24 @@ class MultiVectorRetriever(BaseRetriever):
         Returns:
             List of relevant documents.
         """
+        search_kwargs = self.search_kwargs | kwargs
         if self.search_type == SearchType.mmr:
             sub_docs = await self.vectorstore.amax_marginal_relevance_search(
                 query,
-                **self.search_kwargs,
+                **search_kwargs,
             )
         elif self.search_type == SearchType.similarity_score_threshold:
             sub_docs_and_similarities = (
                 await self.vectorstore.asimilarity_search_with_relevance_scores(
                     query,
-                    **self.search_kwargs,
+                    **search_kwargs,
                 )
             )
             sub_docs = [sub_doc for sub_doc, _ in sub_docs_and_similarities]
         else:
             sub_docs = await self.vectorstore.asimilarity_search(
                 query,
-                **self.search_kwargs,
+                **search_kwargs,
             )
 
         # We do this to maintain the order of the IDs that are returned

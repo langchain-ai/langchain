@@ -1,9 +1,11 @@
+import pytest
 from langchain_core.callbacks.manager import (
     AsyncCallbackManagerForRetrieverRun,
     CallbackManagerForRetrieverRun,
 )
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
+from pydantic import Field
 from typing_extensions import override
 
 from langchain_classic.retrievers.ensemble import EnsembleRetriever
@@ -45,6 +47,32 @@ class BareStringRetriever(BaseRetriever):
         run_manager: AsyncCallbackManagerForRetrieverRun | None = None,
     ) -> list:
         return list(self.strings)
+
+
+class KwargsRetriever(BaseRetriever):
+    received_kwargs: list[dict[str, object]] = Field(default_factory=list)
+
+    @override
+    def _get_relevant_documents(
+        self,
+        query: str,
+        *,
+        run_manager: CallbackManagerForRetrieverRun,
+        **kwargs: object,
+    ) -> list[Document]:
+        self.received_kwargs.append(kwargs)
+        return [Document(page_content=query)]
+
+    @override
+    async def _aget_relevant_documents(
+        self,
+        query: str,
+        *,
+        run_manager: AsyncCallbackManagerForRetrieverRun,
+        **kwargs: object,
+    ) -> list[Document]:
+        self.received_kwargs.append(kwargs)
+        return [Document(page_content=query)]
 
 
 def test_invoke() -> None:
@@ -154,3 +182,31 @@ async def test_arank_fusion_matches_rank_fusion() -> None:
     assert [d.page_content for d in sync_results] == [
         d.page_content for d in async_results
     ]
+
+
+def test_ensemble_retriever_forwards_kwargs() -> None:
+    child = KwargsRetriever()
+    ensemble = EnsembleRetriever(retrievers=[child], weights=[1.0])
+    filter_value = {"tenant": "A"}
+
+    ensemble.invoke("query", filter=filter_value, verbose=True)
+
+    assert child.received_kwargs == [{"filter": filter_value}]
+
+
+async def test_ensemble_retriever_forwards_kwargs_async() -> None:
+    child = KwargsRetriever()
+    ensemble = EnsembleRetriever(retrievers=[child], weights=[1.0])
+    filter_value = {"tenant": "A"}
+
+    await ensemble.ainvoke("query", filter=filter_value, verbose=True)
+
+    assert child.received_kwargs == [{"filter": filter_value}]
+
+
+def test_ensemble_retriever_fails_when_a_child_does_not_support_kwargs() -> None:
+    child = MockRetriever(docs=[Document(page_content="A")])
+    ensemble = EnsembleRetriever(retrievers=[child], weights=[1.0])
+
+    with pytest.raises(TypeError, match="filter"):
+        ensemble.invoke("query", filter={"tenant": "A"})

@@ -36,6 +36,21 @@ RetrieverLike = Runnable[RetrieverInput, RetrieverOutput]
 RetrieverOutputLike = Runnable[Any, RetrieverOutput]
 
 
+def _get_retriever_kwargs(
+    kwargs: dict[str, Any], *, expects_other_args: bool, retriever_name: str
+) -> dict[str, Any]:
+    """Return retrieval kwargs, raising when the retriever cannot consume them."""
+    retriever_kwargs = {key: value for key, value in kwargs.items() if key != "verbose"}
+    unsupported_kwargs = set(retriever_kwargs)
+    if unsupported_kwargs and not expects_other_args:
+        msg = (
+            f"{retriever_name} does not accept keyword arguments: "
+            f"{', '.join(sorted(unsupported_kwargs))}"
+        )
+        raise TypeError(msg)
+    return retriever_kwargs if expects_other_args else {}
+
+
 class LangSmithRetrieverParams(TypedDict, total=False):
     """LangSmith parameters for tracing."""
 
@@ -217,7 +232,11 @@ class BaseRetriever(RunnableSerializable[RetrieverInput, RetrieverOutput], ABC):
             run_id=kwargs.pop("run_id", None),
         )
         try:
-            kwargs_ = kwargs if self._expects_other_args else {}
+            kwargs_ = _get_retriever_kwargs(
+                kwargs,
+                expects_other_args=self._expects_other_args,
+                retriever_name=self.get_name(),
+            )
             if self._new_arg_supported:
                 result = self._get_relevant_documents(
                     input, run_manager=run_manager, **kwargs_
@@ -278,7 +297,11 @@ class BaseRetriever(RunnableSerializable[RetrieverInput, RetrieverOutput], ABC):
             run_id=kwargs.pop("run_id", None),
         )
         try:
-            kwargs_ = kwargs if self._expects_other_args else {}
+            kwargs_ = _get_retriever_kwargs(
+                kwargs,
+                expects_other_args=self._expects_other_args,
+                retriever_name=self.get_name(),
+            )
             if self._new_arg_supported:
                 result = await self._aget_relevant_documents(
                     input, run_manager=run_manager, **kwargs_
@@ -309,7 +332,11 @@ class BaseRetriever(RunnableSerializable[RetrieverInput, RetrieverOutput], ABC):
         """
 
     async def _aget_relevant_documents(
-        self, query: str, *, run_manager: AsyncCallbackManagerForRetrieverRun
+        self,
+        query: str,
+        *,
+        run_manager: AsyncCallbackManagerForRetrieverRun,
+        **kwargs: Any,
     ) -> list[Document]:
         """Asynchronously get documents relevant to a query.
 
@@ -325,4 +352,5 @@ class BaseRetriever(RunnableSerializable[RetrieverInput, RetrieverOutput], ABC):
             self._get_relevant_documents,
             query,
             run_manager=run_manager.get_sync(),
+            **kwargs,
         )

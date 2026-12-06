@@ -10,6 +10,10 @@ from tests.unit_tests.indexes.test_indexing import InMemoryVectorStore
 
 
 class InMemoryVectorstoreWithSearch(InMemoryVectorStore):
+    def __init__(self) -> None:
+        super().__init__()
+        self.received_search_kwargs: list[dict[str, Any]] = []
+
     @staticmethod
     def _identity_fn(score: float) -> float:
         return score
@@ -24,6 +28,7 @@ class InMemoryVectorstoreWithSearch(InMemoryVectorStore):
         k: int = 4,
         **kwargs: Any,
     ) -> list[Document]:
+        self.received_search_kwargs.append(kwargs)
         res = self.store.get(query)
         if res is None:
             return []
@@ -132,3 +137,31 @@ async def test_multi_vector_retriever_similarity_search_with_score_async() -> No
     await retriever.docstore.amset(list(zip(["1"], documents, strict=False)))
     results = retriever.invoke("1")
     assert len(results) == 0
+
+
+def test_multi_vector_retriever_forwards_invoke_kwargs() -> None:
+    vectorstore = InMemoryVectorstoreWithSearch()
+    docs = [Document(page_content="parent", metadata={"doc_id": "1"})]
+    vectorstore.add_documents(docs, ids=["1"])
+    docstore = InMemoryStore()
+    docstore.mset([("1", docs[0])])
+    retriever = MultiVectorRetriever(vectorstore=vectorstore, docstore=docstore)
+    filter_value = {"tenant": "A"}
+
+    retriever.invoke("1", filter=filter_value)
+
+    assert vectorstore.received_search_kwargs == [{"filter": filter_value}]
+
+
+async def test_multi_vector_retriever_forwards_invoke_kwargs_async() -> None:
+    vectorstore = InMemoryVectorstoreWithSearch()
+    docs = [Document(page_content="parent", metadata={"doc_id": "1"})]
+    await vectorstore.aadd_documents(docs, ids=["1"])
+    docstore = InMemoryStore()
+    await docstore.amset([("1", docs[0])])
+    retriever = MultiVectorRetriever(vectorstore=vectorstore, docstore=docstore)
+    filter_value = {"tenant": "A"}
+
+    await retriever.ainvoke("1", filter=filter_value)
+
+    assert vectorstore.received_search_kwargs == [{"filter": filter_value}]
