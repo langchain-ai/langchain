@@ -463,7 +463,9 @@ class ChatOpenRouter(BaseChatModel):
                 ),
                 retry_connection_errors=True,
             )
-        return openrouter.OpenRouter(**client_kwargs)
+        else:
+            client_kwargs["retry_config"] = None
+          return openrouter.OpenRouter(**client_kwargs)
 
     @model_validator(mode="after")
     def _set_openrouter_version(self) -> Self:

@@ -3779,3 +3779,12 @@ def test_profile() -> None:
     """Test that the model has a profile."""
     model = _make_model()
     assert model.profile
+
+
+def test_max_retries_zero_disables_retry_config() -> None:
+    llm = ChatOpenRouter(
+        model="openai/gpt-4o-mini",
+        api_key="test-key",
+        max_retries=0,
+    )
+    assert llm.client.sdk_configuration.retry_config is None
