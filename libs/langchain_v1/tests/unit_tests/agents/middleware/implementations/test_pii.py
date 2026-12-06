@@ -8,7 +8,7 @@
 
 import re
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -35,6 +35,7 @@ from langchain.agents.middleware.pii import (
     PIIMatch,
     PIIMiddleware,
     _PIIStreamTransformer,
+    detect_api_key,
     detect_credit_card,
     detect_email,
     detect_ip,
@@ -262,6 +263,98 @@ class TestURLDetection:
         detect_url(content)
         # May or may not detect depending on implementation
         # This is acceptable
+
+
+class TestAPIKeyDetection:
+    """Test API key detection."""
+
+    # Fake keys are assembled at runtime so secret scanners do not flag this file.
+    @pytest.mark.parametrize(
+        "key",
+        [
+            "sk-" + "a1B2" * 12,
+            "sk-proj-" + "a1_B-" * 8,
+            "sk-ant-api03-" + "a1_B-" * 8,
+            "ghp_" + "a1B2" * 9,
+            "github_pat_" + "a1_B" * 8,
+            "AKIA" + "ABCD2345" * 2,
+        ],
+    )
+    def test_detect_known_prefixes(self, key: str) -> None:
+        matches = detect_api_key(f"Key: {key}.")
+
+        assert matches == [PIIMatch(type="api_key", value=key, start=5, end=5 + len(key))]
+
+    def test_detect_key_adjacent_to_non_ascii_text(self) -> None:
+        key = "AKIA" + "ABCD2345" * 2
+
+        assert [m["value"] for m in detect_api_key(f"密钥{key}です")] == [key]
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            "Keys start with sk- or ghp_ or AKIA.",
+            "sk-abc123",
+            "task-" + "a" * 40,
+            "sk-this-is-a-long-css-class-name-for-a-skeleton",
+            "ghp_" + "a" * 10,
+            "github_pat_token_for_the_ci_job",
+            "AKIA" + "A" * 17,
+            "akia" + "a" * 16,
+            "commit f52d748ab0c2136f9c93159b2cd4f4c19eed9b80",
+        ],
+    )
+    def test_ignores_lookalikes(self, content: str) -> None:
+        assert detect_api_key(content) == []
+
+    def test_builtin_type_redacts_input(self) -> None:
+        middleware = PIIMiddleware("api_key")
+        state = AgentState[Any](messages=[HumanMessage("Key: ghp_" + "a1B2" * 9)])
+
+        result = middleware.before_model(state, Runtime())
+
+        assert result is not None
+        assert result["messages"][0].content == "Key: [REDACTED_API_KEY]"
+
+    def test_block_raises(self) -> None:
+        middleware = PIIMiddleware("api_key", strategy="block")
+        state = AgentState[Any](messages=[HumanMessage("Key: ghp_" + "a1B2" * 9)])
+
+        with pytest.raises(PIIDetectionError) as exc_info:
+            middleware.before_model(state, Runtime())
+
+        assert exc_info.value.pii_type == "api_key"
+
+    @pytest.mark.parametrize(
+        ("strategy", "expected"),
+        [
+            ("mask", r"Key: \*{4}a1B2"),
+            ("hash", r"Key: <api_key_hash:[0-9a-f]{8}>"),
+        ],
+    )
+    def test_mask_and_hash(self, strategy: Literal["mask", "hash"], expected: str) -> None:
+        middleware = PIIMiddleware("api_key", strategy=strategy)
+        state = AgentState[Any](messages=[HumanMessage("Key: ghp_" + "a1B2" * 9)])
+
+        result = middleware.before_model(state, Runtime())
+
+        assert result is not None
+        assert re.fullmatch(expected, result["messages"][0].content)
+
+    def test_agent_redacts_input_and_output(self) -> None:
+        key = "ghp_" + "a1B2" * 9
+        model = GenericFakeChatModel(messages=iter([AIMessage(f"You sent {key}")]))
+        agent = create_agent(
+            model=model,
+            middleware=[PIIMiddleware("api_key", apply_to_output=True)],
+        )
+
+        result = agent.invoke({"messages": [HumanMessage(f"Key: {key}")]})
+
+        assert [m.content for m in result["messages"]] == [
+            "Key: [REDACTED_API_KEY]",
+            "You sent [REDACTED_API_KEY]",
+        ]
 
 
 # ============================================================================

@@ -206,12 +206,47 @@ def detect_url(content: str) -> list[PIIMatch]:
     return matches
 
 
+def detect_api_key(content: str) -> list[PIIMatch]:
+    """Detect API keys with well-known prefixes in content.
+
+    Covers OpenAI and Anthropic (`sk-`), GitHub (`ghp_`, `github_pat_` and
+    related) and AWS access key IDs (`AKIA`). Other secrets are not detected.
+
+    Args:
+        content: The text content to scan for API keys.
+
+    Returns:
+        A list of detected API key matches.
+    """
+    # shortcut: v3 streaming can leak the tail of a key split across deltas; fix with #42174.
+    # A lookbehind, not `\b`: `\b` misses keys that touch non-ASCII text.
+    # Bare `sk-` keys allow no `-` or `_`, so that hyphenated slugs do not match.
+    pattern = (
+        r"(?<![A-Za-z0-9_-])(?:"
+        r"sk-(?:(?:proj|svcacct|admin|ant-(?:api|admin)\d\d)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{20,})"
+        r"|gh[pousr]_[A-Za-z0-9]{36,}"
+        r"|github_pat_[A-Za-z0-9_]{22,}"
+        r"|AKIA[A-Z0-9]{16}(?![A-Za-z0-9])"
+        r")"
+    )
+    return [
+        PIIMatch(
+            type="api_key",
+            value=match.group(),
+            start=match.start(),
+            end=match.end(),
+        )
+        for match in re.finditer(pattern, content)
+    ]
+
+
 BUILTIN_DETECTORS: dict[str, Detector] = {
     "email": detect_email,
     "credit_card": detect_credit_card,
     "ip": detect_ip,
     "mac_address": detect_mac_address,
     "url": detect_url,
+    "api_key": detect_api_key,
 }
 """Registry of built-in detectors keyed by type name."""
 
@@ -446,6 +481,7 @@ __all__ = [
     "RedactionRule",
     "ResolvedRedactionRule",
     "apply_strategy",
+    "detect_api_key",
     "detect_credit_card",
     "detect_email",
     "detect_ip",

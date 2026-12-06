@@ -15,6 +15,7 @@ from langchain.agents.middleware._redaction import (
     RedactionRule,
     ResolvedRedactionRule,
     apply_strategy,
+    detect_api_key,
     detect_credit_card,
     detect_email,
     detect_ip,
@@ -514,8 +515,8 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
     """Detect and handle Personally Identifiable Information (PII) in conversations.
 
     This middleware detects common PII types and applies configurable strategies
-    to handle them. It can detect emails, credit cards, IP addresses, MAC addresses, and
-    URLs in both user input and agent output.
+    to handle them. It can detect emails, credit cards, IP addresses, MAC addresses,
+    URLs, and API keys in both user input and agent output.
 
     Built-in PII types:
 
@@ -524,6 +525,7 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
     - `ip`: IP addresses (validated with stdlib)
     - `mac_address`: MAC addresses
     - `url`: URLs (both `http`/`https` and bare URLs)
+    - `api_key`: API keys with OpenAI, Anthropic, GitHub, or AWS access key ID prefixes
 
     Strategies:
 
@@ -568,7 +570,7 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
         agent = create_agent(
             "openai:gpt-5.5",
             middleware=[
-                PIIMiddleware("api_key", detector=r"sk-[a-zA-Z0-9]{32}", strategy="block"),
+                PIIMiddleware("employee_id", detector=r"EMP-[0-9]{6}", strategy="block"),
             ],
         )
         ```
@@ -578,7 +580,7 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
         self,
         # From a typing point of view, the literals are covered by 'str'.
         # Nonetheless, we escape PYI051 to keep hints and autocompletion for the caller.
-        pii_type: Literal["email", "credit_card", "ip", "mac_address", "url"] | str,  # noqa: PYI051
+        pii_type: Literal["email", "credit_card", "ip", "mac_address", "url", "api_key"] | str,  # noqa: PYI051
         *,
         strategy: Literal["block", "redact", "mask", "hash"] = "redact",
         detector: Callable[[str], list[PIIMatch]] | str | None = None,
@@ -592,7 +594,7 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
             pii_type: Type of PII to detect.
 
                 Can be a built-in type (`email`, `credit_card`, `ip`, `mac_address`,
-                `url`) or a custom type name.
+                `url`, `api_key`) or a custom type name.
             strategy: How to handle detected PII.
 
                 Options:
@@ -892,6 +894,7 @@ __all__ = [
     "PIIDetectionError",
     "PIIMatch",
     "PIIMiddleware",
+    "detect_api_key",
     "detect_credit_card",
     "detect_email",
     "detect_ip",
