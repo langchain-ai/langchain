@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ba605826dead2fbfc7226bfdb99b1cfb37b7839d39ee59e82fececf675ed7e3a",
+  "pageVersion": "sha256:f2931de06f644b6762346aee379febe18b2b16c128f2cd9e0fd1e1a4d8787e7d",
   "claims": [
     {
       "id": "claim_37a46b11c73844ac8d4d5ee6f2f737c6",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://libs/langchain_v1/langchain/agents/factory.py",
-          "version": "repo-file-v1:sha256:22c48a3478de99dabb06b413085e0e388e74ddb3681bd9892a373faa757cf8fe"
+          "version": "repo-file-v1:sha256:0a287d547df87cdc772140e54afdadd0c5c36351d2ee953aa47259f159e595d5"
         },
         {
           "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py",
@@ -93,10 +93,134 @@
           "version": "repo-lines-v1:sha256:7aa53c30b2c0d3e04510596ddf0d9a72ba6cff201f0c147864251f0a657ee637:eyJzZWxlY3RlZExpbmVDb3VudCI6NzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1MzI3ODUyNTUxN2E4MjA3YjAyZGM4MmVlZDk1MzFkYzgyNzY1NDA4ZGUyYzczNzhkMmIwYzBkZTQ5MDdjOTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3MmE4NTA2MzFiMjI5MGVlMmYzN2YwZGEyZDM0YjAyNjEwNWE0NGYzMDU4NmFkMGU1MTc4NWMyZjg0NTVmMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwYWJlNmMyYTgxNjVjODQyODAyZjZkM2I1ZTViNzk4ZTQwZTkxMjVkMDczNGIzNzI3ODYwOTY1NjEzNjZjYWEifQ"
         }
       ]
+    },
+    {
+      "id": "claim_8102924c009340e0b348b7932739567e",
+      "statement": "Built-in middleware implementations in LangChain cover execution control and error handling (ModelRetryMiddleware for exponential backoff retries, ModelFallbackMiddleware for model fallback, ModelRefusalMiddleware for refusal exceptions, ToolRetryMiddleware for tool retries, ToolErrorMiddleware for error conversion, ModelCallLimitMiddleware and ToolCallLimitMiddleware for execution limits), model and tool routing (ModelRouterMiddleware for conditional routing, LLMToolSelectorMiddleware for LLM-based tool selection, ProviderToolSearchMiddleware for provider-native tool search, AutoModeMiddleware for risk-based tool execution), conversation management (HumanInTheLoopMiddleware for approval workflows with edits, ContextEditingMiddleware for message/state editing, SummarizationMiddleware for history summarization, TodoListMiddleware for task planning), security (PiiMiddleware for data redaction, ShellToolMiddleware for safe shell execution), and integration/testing (FilesystemFileSearchMiddleware for file search, LLMToolEmulator for tool emulation).",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/__init__.py",
+          "version": "repo-file-v1:sha256:b442784cecad802b1e49de0766e8a4ed4d230b7e22abde800dc02d063b5231e6"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/auto_mode.py",
+          "version": "repo-file-v1:sha256:a824c27c6170727dafcc58bbd9b3f3eeefff13a457c407b77d6791bafd7a9e25"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/context_editing.py",
+          "version": "repo-file-v1:sha256:76bd1fb5b2e2f96dcfe490ff66aa39d19a32361a91e0ef9825eb3978b045405b"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/file_search.py",
+          "version": "repo-file-v1:sha256:0c49760855323f0d931f14e11f5db4ee5caffff79b32e3ded03fbdbcec459eae"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/human_in_the_loop.py",
+          "version": "repo-file-v1:sha256:1485864f87adc5e2ab3a279a284d678abbe6a6921530f100c9d6a002f6d9ab82"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_call_limit.py",
+          "version": "repo-file-v1:sha256:55c6d70da0a684cc4003c7acdf48ed316b43a8c1f6799f313d97c56a5973f5a3"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_fallback.py",
+          "version": "repo-file-v1:sha256:7c38fcb90f7129b991eb5d3cc6efb0f63c3a982032ed2fee0dddc82c06500415"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_refusal.py",
+          "version": "repo-file-v1:sha256:b9404eadb48b518047508c007d4cfbc24f34c8ce9893286a5ee31ccc2c135f51"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_retry.py",
+          "version": "repo-file-v1:sha256:df8eb377fb71f6796b6ab39ce0667ba7f90eb9c2fb0be61485b43850d918f5b3"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_router.py",
+          "version": "repo-file-v1:sha256:dbbfd6af5af27ad76a4827cb9124287c65adeef1c7b94b675324e8d7438403d0"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/pii.py",
+          "version": "repo-file-v1:sha256:5fff4ef3a73ed4dba2115cc537158dfca244e499cc5697a15ba5a3c543918b93"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/provider_tool_search.py",
+          "version": "repo-file-v1:sha256:3fe2bd221721d83dc15279d050a7a8c928bff84ae0463a70bdb34fbb6789cad2"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/shell_tool.py",
+          "version": "repo-file-v1:sha256:e4dffbe341c4654670d083bd4a7fe4a2b006d8f8b6e72414a99d1e144b5825b3"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/summarization.py",
+          "version": "repo-file-v1:sha256:11f76e02675ecedb4563fd6b8c80b3071103b26f43b15f577a6b378d99186209"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/todo.py",
+          "version": "repo-file-v1:sha256:7e6e64b2d85a21f24d304b944a1189d70efcf2f2dc4726de5943354e076b5221"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/tool_call_limit.py",
+          "version": "repo-file-v1:sha256:134da54b7ae6bf5451ee57cf7f7b06edf09d8c2bc6ec97bdc9279dff596b0fef"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/tool_emulator.py",
+          "version": "repo-file-v1:sha256:071e5b43074b6859e1b070bb2ce0885a396dd444d2b73d31d4d40e6f252a6d51"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/tool_error.py",
+          "version": "repo-file-v1:sha256:3bba2a45edd577157854eb27f913391623441956d37d6cce703c80c2b51f95c7"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/tool_retry.py",
+          "version": "repo-file-v1:sha256:c60658ccdc6be6728005cc5178b5448d5c994c3c9e9068243c96189e27cfd97d"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/tool_selection.py",
+          "version": "repo-file-v1:sha256:d90ebb2fbbf70be73a32c87199b29fa495c32bdebdbb6f9f329ba569c264447e"
+        }
+      ]
+    },
+    {
+      "id": "claim_88f15b4b45bd41f4a8f28285f524b737",
+      "statement": "Middleware execution is traced through LangSmith with per-hook spans. Traces can be customized via the trace_policy attribute on middleware to filter sensitive data, reduce payload size, or focus on latency/errors. The TracePolicy configuration is applied at runtime, allowing process-wide defaults to be overridden per middleware.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L169-L182",
+          "version": "repo-lines-v1:sha256:24011886b7814edd7d836fac512917a9b1d20d1cd86b2069492a72fa2fc2982d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkN2ZlNTgxZjhiYTc5YjU3MmUyYmIxZjZiYjk1MTZkYzc0ZDAxM2NhYTUxOTI3NTk1ODRhMDM5MWRiNTExMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxYzlkYTk0MjI3MmRlYjljNDk0YzQ0MTA3ZTVhMDUxNWVmMzZjMTU0OGU2M2QwNjZlYTliMjZhM2FiZDc2MWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAzZTk3NTc4NTQ1YjRhYWUwYjNkNjQwZTEwMDMxMzRhMTZjNmM3ZWQ1ZDdjZGM2ZGE3NzNiZjFmNmY4MDk0OWYifQ"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L405-L413",
+          "version": "repo-lines-v1:sha256:c1763344c9294fe2d4b01d56225f97942d1faa5fd1d004fc088d1fc357aec39b:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjU3OTBlZjUyNjU2ZWVmYmE1ZGJhOGNjNzM4MWRmNzVjNDY0OGU3NWMyNDMwNGE5ZmExZDM4MTM2MGU5ZThjOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZhNzE1MjU3MmVlODRmMTA5MDZjNzRiOWYyYTkyNDM0ZGRhYjBlM2M0MjgxM2IwNGU1OTdlZmNlYzk1MWIyNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWY0NWFhNThlYmM3MmZjNDlkNDFkOTA5ZmM0NjAwNDY4MmMwN2Q4MzRhNWU1YjUxYjY5NmU2Y2M2ODc1N2I3NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGFlN2EwY2FiYzQ1MGNhNDk5ZTE4OWI3NjIzZjBjNGRkZGQ5OGQ0ODgzNmJmNzQ2N2FlY2ZkZmMwNWUzNWE4ZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c299e91853b24b9a89a4aa109f1910b4",
+      "statement": "Middleware can define custom state schemas by setting state_schema attribute, allowing them to read and write domain-specific state fields beyond the default AgentState. Custom state schemas are merged during agent creation, with later declarations overriding earlier ones when the same field is declared by multiple middleware or schemas.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/factory.py#L473-L490",
+          "version": "repo-lines-v1:sha256:4792fb175d419f4f8c6608a52b6002cdf722a9c60e8d37923d9aab82d26f77c8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjMzliNTU0NjBlOTk3Y2YxYzM0NTIzYjY2ZjgxYzhmODNmZjg2YzRiNDhlNWE4MmRjMTYwNjk5NzQzOTk2ZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjNWI4NzFjNWZhNDJkMDViMWZjMDc5ZjY3MDg1OWM4YzFjMTZhOWU3NjRiNWI0OTYwYTM1MWE4NzBlNmIzYTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3MWRiMWQ4MGE5NTdiNWJjN2YwZWMwMTM3ZDllYmM5ZDBhYjU0MGVkZGEyYTI2YTY5ZTBlZjM5MTg2NjgwYzgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_11d0e4c3d8ca455793080f71a9e42d8c",
+      "statement": "Handler callbacks in interception hooks (wrap_model_call, wrap_tool_call) have a contract where calling the handler multiple times enables retry logic, skipping the call short-circuits the operation, and middleware can wrap the callback to add retry backoff, caching, or error handling. The handler returns ModelResponse or ToolMessage/Command respectively.",
+      "evidence": [
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L505-L587",
+          "version": "repo-lines-v1:sha256:e2e85f065ac582ee3ff2cb0d26be437d93267a1340f230c025f69dbd634d5ef3:eyJzZWxlY3RlZExpbmVDb3VudCI6ODMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyNzFhMGExMzM4YjZlODZjZGFiNjVjNjliODU0NzgxNzIxNWJkYjA0M2MxMDY3ZGM0MTU4MmUwMjE1ZWVmZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwZGUyNTg3MTk2MTQ5MjYwNzFjOGZiMTlmZDg2NjE1MDU1NWYxYjAxMzU0ZjhjZDE2MDNhMTA5YTdkZGFlNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmMTYyMTFiOGZmOTg3NDZjYjdjYjVkNmQ0NWU0NTEzODJjZmYxNDU2NzA2YzZiZGMzMGFjMzhkNTY2YjA5ZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmOGYxZGRlZDIwNzc0ZGRjMDA0ZTc1ZTVkOGYxNTJhYTUzYTE4N2YzZThjNTZmYjgwZTc5MmE0YjQxM2FkOWMifQ"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/types.py#L676-L825",
+          "version": "repo-lines-v1:sha256:5bda70691bda8be2faf01651fdde539361d616198d0a372a92ef988328cbabe1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNDUyZGNkZTg4MTI2YzRjNTY4NTkzMDhhYzc2NzllNTgwZGJiYjFjYTgzZGI1ZGIwMWUyZDEyZjM1YTQ3Y2ZjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4MzNiMzY3OTY3ZTg3N2ViYTJkYTE2ZjQwZmI5YzA4MGMwMGYzNzJjZjgxNmZlNjdjMTY3MzFjZjMyZTdhYTRmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlYmQwMmI3MTUzMWI4MTMzYmE1NjRiNGM0ZjM3YzNkNzU0ODdlNzFjZjhkNjAwMGM5ODQxZWE4YmU4NmE5YjQyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3MDRlOTBlZWYzNGUwMTRmYjkzODdkYTAwNzg4ZjdlNjZlZjBjOTM0MTg0NjMwNzZhODc5YzBlMTVkNjRiMTZlIn0"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-18T08:17:15.497Z"
+    "at": "2026-12-07T08:19:44.984Z"
   }
 }

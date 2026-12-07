@@ -14,8 +14,6 @@ sources:
     resource: repo://libs/core/langchain_core/messages/block_translators/anthropic.py
   - id: openwiki-source-ad04883edeb0ba80d9ebcb7e
     resource: repo://libs/core/langchain_core/messages/block_translators/langchain_v0.py
-  - id: openwiki-source-ac2e0f8b0fb1cb3b223672b7
-    resource: repo://libs/core/langchain_core/messages/block_translators/openai.py
   - id: openwiki-source-fc874ddb29b9c5840565397f
     resource: repo://libs/core/langchain_core/messages/content.py
   - id: openwiki-source-8bb392f5dbc1fe7faaf52430
@@ -31,7 +29,7 @@ sources:
 generated: { by: "openwiki/0.5.0", at: "2026-11-13T08:16:35.902Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-16T08:30:18.041Z
+    at: 2026-12-07T08:19:44.984Z
 ---
 
 ## Overview
