@@ -21,6 +21,7 @@ from langchain.agents.middleware.model_fallback import (
     ModelFallbackMiddleware,
     _sanitize_request_for_fallback,
     _supports_anthropic_cache_control,
+    _supports_prompt_cache_breakpoints,
 )
 from langchain.agents.middleware.types import AgentState, ModelRequest, ModelResponse
 from tests.unit_tests.agents.model import FakeToolCallingModel
@@ -908,6 +909,226 @@ def test_supports_anthropic_cache_control() -> None:
     assert not _supports_anthropic_cache_control(FakeToolCallingModel())
     # A non-string `_llm_type` must be rejected by the guard rather than raising.
     assert not _supports_anthropic_cache_control(_FakeNonStringLlmTypeModel(messages=iter([])))
+
+
+def _make_breakpoint_supporting_model() -> GenericFakeChatModel:
+    """Create a fake model whose profile advertises breakpoint support."""
+    model = GenericFakeChatModel(messages=iter([]))
+    model.profile = {"prompt_cache_breakpoints": True}
+    return model
+
+
+def _make_request_with_prompt_cache_breakpoints() -> ModelRequest:
+    """Create a request with OpenAI-style breakpoints in content blocks."""
+    return _make_request().override(
+        system_message=SystemMessage(
+            content=[
+                {
+                    "type": "text",
+                    "text": "policy",
+                    "prompt_cache_breakpoint": {"mode": "explicit"},
+                },
+                {
+                    "type": "text",
+                    "text": "extra",
+                    "extras": {
+                        "priority": "high",
+                        "prompt_cache_breakpoint": {"mode": "explicit"},
+                    },
+                },
+            ]
+        ),
+        messages=[
+            HumanMessage(
+                content=[
+                    {
+                        "type": "text",
+                        "text": "question",
+                        "prompt_cache_breakpoint": {"mode": "explicit"},
+                        "cache_control": {"type": "ephemeral"},
+                    },
+                    {
+                        "type": "text",
+                        "text": "details",
+                        "metadata": {
+                            "source": "user",
+                            "prompt_cache_breakpoint": {"mode": "explicit"},
+                        },
+                    },
+                ]
+            ),
+        ],
+    )
+
+
+def test_supports_prompt_cache_breakpoints_reads_profile() -> None:
+    """Breakpoint support comes from `model.profile`, not the model name."""
+    supported = _make_breakpoint_supporting_model()
+    unsupported = GenericFakeChatModel(messages=iter([]))
+    unsupported.profile = {"prompt_cache_breakpoints": False}
+    unknown = GenericFakeChatModel(messages=iter([]))
+    unknown.profile = {}
+    non_mapping = GenericFakeChatModel(messages=iter([]))
+    non_mapping.profile = ["not", "a", "mapping"]  # type: ignore[assignment]
+
+    assert _supports_prompt_cache_breakpoints(supported)
+    assert not _supports_prompt_cache_breakpoints(unsupported)
+    assert not _supports_prompt_cache_breakpoints(unknown)
+    assert not _supports_prompt_cache_breakpoints(non_mapping)
+    assert not _supports_prompt_cache_breakpoints(GenericFakeChatModel(messages=iter([])))
+    assert not _supports_prompt_cache_breakpoints(None)
+
+
+def test_fallback_strips_prompt_cache_breakpoints_sync() -> None:
+    """A fallback without breakpoint support loses block-level breakpoints."""
+    fallback_model = GenericFakeChatModel(messages=iter([]))
+    middleware = ModelFallbackMiddleware(fallback_model)
+    request = _make_request_with_prompt_cache_breakpoints()
+    attempts: list[ModelRequest] = []
+
+    def mock_handler(req: ModelRequest) -> ModelResponse:
+        attempts.append(req)
+        if len(attempts) == 1:
+            msg = "Primary model failed"
+            raise ValueError(msg)
+
+        assert req.model is fallback_model
+        assert req.system_message is not None
+        system_content = req.system_message.content
+        assert isinstance(system_content, list)
+        assert isinstance(system_content[0], dict)
+        assert "prompt_cache_breakpoint" not in system_content[0]
+        assert isinstance(system_content[1], dict)
+        assert system_content[1].get("extras") == {"priority": "high"}
+
+        message_content = req.messages[0].content
+        assert isinstance(message_content, list)
+        assert isinstance(message_content[0], dict)
+        assert "prompt_cache_breakpoint" not in message_content[0]
+        # `cache_control` is stripped too because the fake is not Anthropic.
+        assert "cache_control" not in message_content[0]
+        assert isinstance(message_content[1], dict)
+        assert message_content[1].get("metadata") == {"source": "user"}
+        return ModelResponse(result=[AIMessage(content="fallback response")])
+
+    middleware.wrap_model_call(request, mock_handler)
+
+    assert len(attempts) == 2
+    original_content = request.messages[0].content
+    assert isinstance(original_content, list)
+    assert isinstance(original_content[0], dict)
+    assert "prompt_cache_breakpoint" in original_content[0]
+
+
+async def test_fallback_strips_prompt_cache_breakpoints_async() -> None:
+    """Async: a fallback without breakpoint support loses block-level breakpoints."""
+    fallback_model = GenericFakeChatModel(messages=iter([]))
+    middleware = ModelFallbackMiddleware(fallback_model)
+    request = _make_request_with_prompt_cache_breakpoints()
+    attempts: list[ModelRequest] = []
+
+    async def mock_handler(req: ModelRequest) -> ModelResponse:
+        attempts.append(req)
+        if len(attempts) == 1:
+            msg = "Primary model failed"
+            raise ValueError(msg)
+
+        assert req.model is fallback_model
+        message_content = req.messages[0].content
+        assert isinstance(message_content, list)
+        assert isinstance(message_content[0], dict)
+        assert "prompt_cache_breakpoint" not in message_content[0]
+        return ModelResponse(result=[AIMessage(content="fallback response")])
+
+    await middleware.awrap_model_call(request, mock_handler)
+
+    assert len(attempts) == 2
+
+
+def test_fallback_strips_breakpoints_but_preserves_cache_control_for_anthropic() -> None:
+    """Anthropic accepts `cache_control` but not OpenAI breakpoints."""
+    fallback_model = _FakeAnthropicModel(messages=iter([]))
+    middleware = ModelFallbackMiddleware(fallback_model)
+    request = _make_request_with_prompt_cache_breakpoints()
+    attempts: list[ModelRequest] = []
+
+    def mock_handler(req: ModelRequest) -> ModelResponse:
+        attempts.append(req)
+        if len(attempts) == 1:
+            msg = "Primary model failed"
+            raise ValueError(msg)
+
+        assert req.model is fallback_model
+        message_content = req.messages[0].content
+        assert isinstance(message_content, list)
+        first_block = message_content[0]
+        assert isinstance(first_block, dict)
+        assert "prompt_cache_breakpoint" not in first_block
+        assert first_block.get("cache_control") == {"type": "ephemeral"}
+        return ModelResponse(result=[AIMessage(content="fallback response")])
+
+    middleware.wrap_model_call(request, mock_handler)
+
+    assert len(attempts) == 2
+
+
+def test_fallback_preserves_breakpoints_for_supporting_model() -> None:
+    """A fallback whose profile supports breakpoints keeps them."""
+    fallback_model = _make_breakpoint_supporting_model()
+    middleware = ModelFallbackMiddleware(fallback_model)
+    request = _make_request_with_prompt_cache_breakpoints()
+    attempts: list[ModelRequest] = []
+
+    def mock_handler(req: ModelRequest) -> ModelResponse:
+        attempts.append(req)
+        if len(attempts) == 1:
+            msg = "Primary model failed"
+            raise ValueError(msg)
+
+        assert req.model is fallback_model
+        # The system message holds only breakpoints, so it keeps its identity.
+        assert req.system_message is request.system_message
+        message_content = req.messages[0].content
+        assert isinstance(message_content, list)
+        first_block = message_content[0]
+        assert isinstance(first_block, dict)
+        assert first_block.get("prompt_cache_breakpoint") == {"mode": "explicit"}
+        # `cache_control` is still stripped because the fake is not Anthropic.
+        assert "cache_control" not in first_block
+        return ModelResponse(result=[AIMessage(content="fallback response")])
+
+    middleware.wrap_model_call(request, mock_handler)
+
+    assert len(attempts) == 2
+
+
+def test_openai_fallback_reads_generated_profile() -> None:
+    """A GPT-5.6 fallback keeps breakpoints via the generated profile."""
+    fallback_model = ChatOpenAI(model="gpt-5.6", api_key="test")
+    assert fallback_model.profile is not None
+    assert fallback_model.profile.get("prompt_cache_breakpoints") is True
+
+    middleware = ModelFallbackMiddleware(fallback_model)
+    request = _make_request_with_prompt_cache_breakpoints()
+    attempts: list[ModelRequest] = []
+
+    def mock_handler(req: ModelRequest) -> ModelResponse:
+        attempts.append(req)
+        if len(attempts) == 1:
+            msg = "Primary model failed"
+            raise ValueError(msg)
+
+        assert req.model is fallback_model
+        message_content = req.messages[0].content
+        assert isinstance(message_content, list)
+        first_block = message_content[0]
+        assert isinstance(first_block, dict)
+        assert first_block.get("prompt_cache_breakpoint") == {"mode": "explicit"}
+        return ModelResponse(result=[AIMessage(content="fallback response")])
+
+    middleware.wrap_model_call(request, mock_handler)
+
+    assert len(attempts) == 2
 
 
 def test_fallback_preserves_fireworks_cache_settings_for_fireworks() -> None:

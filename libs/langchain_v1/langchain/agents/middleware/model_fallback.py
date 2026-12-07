@@ -3,8 +3,9 @@
 When an outer caching middleware modifies a request, those changes happen before
 the fallback loop runs. Provider-specific cache settings can cause API errors if
 the loop reuses them with a different provider. This middleware therefore strips
-unsupported Anthropic and Fireworks cache settings from each fallback attempt,
-while preserving settings accepted by the selected fallback.
+unsupported Anthropic `cache_control` markers, Fireworks cache settings, shared
+`prompt_cache_key` values, and OpenAI `prompt_cache_breakpoint` markers from each
+fallback attempt, while preserving settings accepted by the selected fallback.
 
 This provider knowledge lives here because an outer caching middleware never
 re-runs during fallback and therefore cannot clean up after itself.
@@ -39,12 +40,15 @@ logger = logging.getLogger(__name__)
 
 _FIREWORKS_LLM_TYPE = "fireworks-chat"
 _FIREWORKS_SESSION_AFFINITY_HEADER = "x-session-affinity"
+_CACHE_CONTROL = "cache_control"
+_PROMPT_CACHE_BREAKPOINT = "prompt_cache_breakpoint"
 
 
 def _sanitize_content_blocks(
     content: str | list[str | dict[str, Any]],
+    keys_to_strip: tuple[str, ...],
 ) -> str | list[str | dict[str, Any]]:
-    """Remove Anthropic cache markers from message content blocks."""
+    """Remove unsupported cache markers from message content blocks."""
     if not isinstance(content, list):
         return content
 
@@ -56,7 +60,9 @@ def _sanitize_content_blocks(
             sanitized_content.append(block)
             continue
 
-        sanitized_block, block_changed = _without_cache_control_from_content_block(block)
+        sanitized_block, block_changed = _without_cache_markers_from_content_block(
+            block, keys_to_strip
+        )
         changed = changed or block_changed
         sanitized_content.append(sanitized_block)
 
@@ -65,25 +71,29 @@ def _sanitize_content_blocks(
 
 def _sanitize_system_message(
     system_message: SystemMessage | None,
+    keys_to_strip: tuple[str, ...],
 ) -> SystemMessage | None:
-    """Remove Anthropic cache markers from a system message."""
+    """Remove unsupported cache markers from a system message."""
     if system_message is None:
         return None
 
-    sanitized_content = _sanitize_content_blocks(system_message.content)
+    sanitized_content = _sanitize_content_blocks(system_message.content, keys_to_strip)
     if sanitized_content is system_message.content:
         return system_message
 
     return system_message.model_copy(update={"content": sanitized_content})
 
 
-def _sanitize_messages(messages: list[AnyMessage]) -> list[AnyMessage]:
-    """Remove Anthropic cache markers from request messages."""
+def _sanitize_messages(
+    messages: list[AnyMessage],
+    keys_to_strip: tuple[str, ...],
+) -> list[AnyMessage]:
+    """Remove unsupported cache markers from request messages."""
     sanitized_messages: list[AnyMessage] = []
     changed = False
 
     for message in messages:
-        sanitized_message, message_changed = _sanitize_message(message)
+        sanitized_message, message_changed = _sanitize_message(message, keys_to_strip)
         changed = changed or message_changed
         sanitized_messages.append(sanitized_message)
 
@@ -117,6 +127,14 @@ def _sanitize_request_for_fallback(
     """Sanitize provider-specific cache settings before a fallback attempt."""
     overrides: dict[str, Any] = {}
     supports_anthropic_cache = _supports_anthropic_cache_control(fallback_model)
+    supports_prompt_cache_breakpoints = _supports_prompt_cache_breakpoints(fallback_model)
+
+    block_keys_to_strip: list[str] = []
+    if not supports_anthropic_cache:
+        block_keys_to_strip.append(_CACHE_CONTROL)
+    if not supports_prompt_cache_breakpoints:
+        block_keys_to_strip.append(_PROMPT_CACHE_BREAKPOINT)
+    block_keys = tuple(block_keys_to_strip)
 
     model_settings = request.model_settings
     model_settings_changed = False
@@ -140,15 +158,16 @@ def _sanitize_request_for_fallback(
     if model_settings_changed:
         overrides["model_settings"] = model_settings
 
-    if not supports_anthropic_cache:
-        system_message = _sanitize_system_message(request.system_message)
+    if block_keys:
+        system_message = _sanitize_system_message(request.system_message, block_keys)
         if system_message is not request.system_message:
             overrides["system_message"] = system_message
 
-        messages = _sanitize_messages(request.messages)
+        messages = _sanitize_messages(request.messages, block_keys)
         if messages is not request.messages:
             overrides["messages"] = messages
 
+    if not supports_anthropic_cache:
         tools = _sanitize_tools(request.tools)
         if tools is not request.tools:
             overrides["tools"] = tools
@@ -166,14 +185,17 @@ def _sanitize_request_for_fallback(
     return request.override(**overrides)
 
 
-def _sanitize_message(message: AnyMessage) -> tuple[AnyMessage, bool]:
-    """Remove Anthropic cache markers from a single message.
+def _sanitize_message(
+    message: AnyMessage,
+    keys_to_strip: tuple[str, ...],
+) -> tuple[AnyMessage, bool]:
+    """Remove unsupported cache markers from a single message.
 
     Returns:
         The sanitized message (the original instance when unchanged) and whether
             any marker was removed.
     """
-    sanitized_content = _sanitize_content_blocks(message.content)
+    sanitized_content = _sanitize_content_blocks(message.content, keys_to_strip)
     if sanitized_content is message.content:
         return message, False
 
@@ -221,15 +243,23 @@ def _sanitize_dict_tool(tool: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     return {**sanitized_tool, "extras": sanitized_extras or None}, True
 
 
-def _without_cache_control(payload: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    """Return payload without `cache_control`, plus whether anything changed."""
-    if "cache_control" not in payload:
+def _without_keys(
+    payload: dict[str, Any],
+    keys: tuple[str, ...],
+) -> tuple[dict[str, Any], bool]:
+    """Return payload without `keys`, plus whether anything changed."""
+    if not any(key in payload for key in keys):
         return payload, False
 
     return (
-        {key: value for key, value in payload.items() if key != "cache_control"},
+        {key: value for key, value in payload.items() if key not in keys},
         True,
     )
+
+
+def _without_cache_control(payload: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+    """Return payload without `cache_control`, plus whether anything changed."""
+    return _without_keys(payload, (_CACHE_CONTROL,))
 
 
 def _without_fireworks_session_affinity(
@@ -256,26 +286,27 @@ def _without_fireworks_session_affinity(
     return sanitized_settings, True
 
 
-def _without_cache_control_from_content_block(
+def _without_cache_markers_from_content_block(
     block: dict[str, Any],
+    keys_to_strip: tuple[str, ...],
 ) -> tuple[dict[str, Any], bool]:
-    """Return content block without Anthropic cache markers.
+    """Return a content block without the given cache markers.
 
-    Strips `cache_control` from the block itself and from its nested `extras` and
+    Strips the markers from the block itself and from its nested `extras` and
     `metadata` payloads.
 
     Returns:
         The sanitized block (the original instance when unchanged) and whether any
             marker was removed.
     """
-    sanitized_block, changed = _without_cache_control(block)
+    sanitized_block, changed = _without_keys(block, keys_to_strip)
 
     for nested_key in ("extras", "metadata"):
         nested_payload = sanitized_block.get(nested_key)
         if not isinstance(nested_payload, dict):
             continue
 
-        sanitized_payload, nested_changed = _without_cache_control(nested_payload)
+        sanitized_payload, nested_changed = _without_keys(nested_payload, keys_to_strip)
         if not nested_changed:
             continue
 
@@ -337,6 +368,19 @@ def _supports_prompt_cache_key(model: BaseChatModel | None) -> bool:
         "openai-chat",
         "azure-openai-chat",
     }
+
+
+def _supports_prompt_cache_breakpoints(model: BaseChatModel | None) -> bool:
+    """Return whether `model` accepts OpenAI `prompt_cache_breakpoint` markers.
+
+    Reads the capability from `model.profile`, so aliases, Azure deployment
+    names, and proxy model names resolve without parsing the model ID. A missing
+    profile or capability means unknown, which is treated as unsupported.
+    """
+    profile = getattr(model, "profile", None)
+    if not isinstance(profile, Mapping):
+        return False
+    return profile.get("prompt_cache_breakpoints") is True
 
 
 class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT]):
