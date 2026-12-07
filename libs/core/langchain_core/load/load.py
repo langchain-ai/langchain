@@ -566,7 +566,7 @@ class Reviver:
                 msg = f"Invalid namespace: {value}"
                 raise ValueError(msg)
 
-            return cls(**kwargs)
+            return cls(**cls._lc_load_kwargs(kwargs))
 
         return value
 

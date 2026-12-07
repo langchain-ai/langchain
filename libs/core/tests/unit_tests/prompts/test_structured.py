@@ -54,7 +54,7 @@ def test_structured_prompt_pydantic() -> None:
 
     chain = prompt | model
 
-    assert chain.invoke({"hello": "there"}) == OutputSchema(name="yo", value=42)  # type: ignore[comparison-overlap]
+    assert chain.invoke({"hello": "there"}) == OutputSchema(name="yo", value=42)
 
 
 def test_structured_prompt_dict() -> None:
@@ -76,7 +76,7 @@ def test_structured_prompt_dict() -> None:
 
     chain = prompt | model
 
-    assert chain.invoke({"hello": "there"}) == {"name": 1, "value": 42}  # type: ignore[comparison-overlap]
+    assert chain.invoke({"hello": "there"}) == {"name": 1, "value": 42}
 
     assert (
         loads(dumps(prompt), allowed_objects="core").model_dump() == prompt.model_dump()
@@ -103,7 +103,7 @@ def test_structured_prompt_kwargs() -> None:
     )
     model = FakeStructuredChatModel(responses=[])
     chain = prompt | model
-    assert chain.invoke({"hello": "there"}) == {"name": 1, "value": 7}  # type: ignore[comparison-overlap]
+    assert chain.invoke({"hello": "there"}) == {"name": 1, "value": 7}
     assert (
         loads(dumps(prompt), allowed_objects="core").model_dump() == prompt.model_dump()
     )
@@ -122,7 +122,7 @@ def test_structured_prompt_kwargs() -> None:
 
     chain = prompt | model
 
-    assert chain.invoke({"hello": "there"}) == OutputSchema(name="yo", value=7)  # type: ignore[comparison-overlap]
+    assert chain.invoke({"hello": "there"}) == OutputSchema(name="yo", value=7)
 
 
 def test_structured_prompt_template_format() -> None:
