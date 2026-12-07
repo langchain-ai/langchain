@@ -1011,7 +1011,7 @@ typing = [
 
 [[package]]
 name = "langchain-core"
-version = "1.9.1"
+version = "1.9.2"
 source = { editable = "../../core" }
 dependencies = [
     { name = "certifi" },
@@ -1079,7 +1079,7 @@ typing = [
 
 [[package]]
 name = "langchain-openai"
-version = "1.8.7"
+version = "1.8.8"
 source = { editable = "." }
 dependencies = [
     { name = "certifi" },
