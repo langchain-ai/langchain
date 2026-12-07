@@ -1962,8 +1962,13 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         """End each run of a cancelled `agenerate` call.
 
         Runs whose generation already finished end with their own outcome. All
-        others end with `error` itself, so tracers can classify the cancellation
-        (e.g. a cancel carrying an `ExpectedCancellation` is traced as cancelled).
+        others end with the cancellation, message included, so tracers can
+        classify it (e.g. a cancel carrying an `ExpectedCancellation` is traced
+        as cancelled).
+
+        Depending on the order the tasks finish in, `asyncio.gather` can raise a
+        `CancelledError` without the caller's message. The cancelled tasks
+        still hold it, so their own cancellation is used when `error` has none.
 
         `on_llm_end` and `on_llm_error` are `@shielded`, so the callbacks run to
         completion even if the caller is cancelled again while awaiting them.
@@ -1976,6 +1981,12 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         callbacks = []
         for run_manager, task in zip(run_managers, tasks, strict=False):
             run_error: BaseException = error
+            if task.cancelled() and not error.args:
+                try:
+                    task.result()
+                except asyncio.CancelledError as task_cancel:
+                    if task_cancel.args:
+                        run_error = task_cancel
             if task.done() and not task.cancelled():
                 task_error = task.exception()
                 if task_error is None:

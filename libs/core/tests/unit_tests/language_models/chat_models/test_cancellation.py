@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import itertools
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any, Literal
@@ -36,12 +37,13 @@ _TIMEOUT_SECONDS = 0.05
 
 
 class _SlowChatModel(BaseChatModel):
-    """Chat model that hangs until cancelled, unless the prompt is `fast`."""
+    """Chat model that hangs until cancelled, unless the prompt is `fast` or `fail`."""
 
     streaming: bool = False
     _entered: int = PrivateAttr(default=0)
     _entered_changed: asyncio.Condition = PrivateAttr(default_factory=asyncio.Condition)
     _fast_done: asyncio.Event = PrivateAttr(default_factory=asyncio.Event)
+    _fail_done: asyncio.Event = PrivateAttr(default_factory=asyncio.Event)
 
     async def wait_until_entered(self, count: int = 1) -> None:
         """Wait until `count` generations are in flight."""
@@ -77,6 +79,10 @@ class _SlowChatModel(BaseChatModel):
         run_manager: AsyncCallbackManagerForLLMRun | None = None,
         **kwargs: Any,
     ) -> ChatResult:
+        if messages[0].content == "fail":
+            self._fail_done.set()
+            msg = "provider failure"
+            raise ValueError(msg)
         if messages[0].content != "fast":
             await self._enter()
             await asyncio.sleep(_SLEEP_SECONDS)
@@ -286,3 +292,39 @@ async def test_agenerate_cancel_ends_each_run_with_its_outcome() -> None:
     assert ended == ["fast"]
     assert errored == ["slow", "slow"]
     assert all(isinstance(e, asyncio.CancelledError) for e in handler.errors)
+
+
+@pytest.mark.parametrize(
+    "prompts", list(itertools.permutations(["fast", "fail", "slow"]))
+)
+async def test_agenerate_expected_cancellation_survives_any_prompt_order(
+    prompts: tuple[str, ...],
+) -> None:
+    """An unfinished prompt is traced as cancelled whatever the prompt order.
+
+    `asyncio.gather` can drop the caller's cancel message depending on the
+    order its tasks finish in, so the message must come from the cancelled
+    task itself.
+    """
+    model = _SlowChatModel()
+    handler = _RecordingHandler()
+    messages: list[list[BaseMessage]] = [[HumanMessage(p)] for p in prompts]
+
+    task = asyncio.create_task(model.agenerate(messages, callbacks=[handler]))
+    await model.wait_until_entered()
+    await model._fast_done.wait()
+    await model._fail_done.wait()
+    task.cancel(msg=ExpectedCancellation("user stopped the agent"))
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    outcomes = {
+        handler.prompts[run_id]: name
+        for name, run_id in handler.events
+        if name != "start"
+    }
+    assert outcomes == {"fast": "end", "fail": "error", "slow": "error"}
+    cancelled = [e for e in handler.errors if isinstance(e, asyncio.CancelledError)]
+    failed = [e for e in handler.errors if isinstance(e, ValueError)]
+    assert len(cancelled) == len(failed) == 1
+    assert _run_status_from_error(cancelled[0]) == "cancelled"
