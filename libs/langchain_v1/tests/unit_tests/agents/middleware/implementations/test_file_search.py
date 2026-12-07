@@ -512,11 +512,15 @@ class TestExpandIncludePatterns:
         assert "test.a.c" in result
         assert "test.b.d" in result
 
-    def test_expand_patterns_many_groups_within_limits(self) -> None:
-        """Test expansion with many brace groups under the limits."""
-        result = _expand_include_patterns("{a,b}" * 9)
-        assert result is not None
-        assert len(result) == 512
+    def test_expand_patterns_sequential_and_nested_braces(self) -> None:
+        """Test sequential groups and nested groups expand like bash."""
+        assert _expand_include_patterns("{a,b}{a,b}") == ["aa", "ab", "ba", "bb"]
+        assert _expand_include_patterns("{a,{b,c}}") == ["a", "b", "c"]
+        assert _expand_include_patterns("{a,b}" * 9) is not None
+
+    def test_expand_patterns_many_groups(self) -> None:
+        """Test many brace groups expand without recursing per group."""
+        assert _expand_include_patterns("{a}" * 1000) == ["a" * 1000]
 
     @pytest.mark.parametrize(
         "pattern",
@@ -524,8 +528,8 @@ class TestExpandIncludePatterns:
             "*.py}",  # closing brace without opening
             "*.{}",  # empty braces
             "*.{py",  # unclosed brace
-            "{" * 1000 + "}" * 1000,  # too many brace groups
-            "{a,b}" * 11,  # too many brace groups
+            "{" * 1000 + "}" * 1000,  # empty innermost braces
+            "{a,b}" * 30,  # too many expansions
             "{" + ",".join(map(str, range(1001))) + "}",  # too many expansions
         ],
     )
