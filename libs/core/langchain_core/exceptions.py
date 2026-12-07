@@ -204,6 +204,39 @@ class ModelRefusalError(ModelError):
         return cls(message, raw_message=raw_message)
 
 
+class IncompleteStreamError(ModelError):
+    """Exception raised when a streamed response ends without a finish signal.
+
+    A provider can close a stream early without sending an error, for example
+    when a connection drops partway through a response. The chunks received
+    so far would otherwise be returned as a complete message, so an agent can
+    mistake a truncated reply for a final answer.
+
+    Chat models raise this when `require_finish_signal` is enabled and no
+    chunk carried a finish reason. Retrying the same request may succeed.
+
+    !!! version-added "Added in `langchain-core` 1.10.0"
+    """
+
+    is_retryable = True
+
+    def __init__(
+        self,
+        message: str = "Stream ended without a finish signal",
+        *,
+        raw_message: BaseMessage | None = None,
+    ) -> None:
+        """Create an `IncompleteStreamError`.
+
+        Args:
+            message: Error message.
+            raw_message: The partial message assembled from the chunks received
+                before the stream ended, if any.
+        """
+        self.raw_message = raw_message
+        super().__init__(message)
+
+
 class ErrorCode(Enum):
     """Error codes."""
 
