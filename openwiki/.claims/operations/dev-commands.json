@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b5a1d9cb187abbb5922a297116750233bfb7334fc2a4b851fc74263aeb8ea508",
+  "pageVersion": "sha256:d10ee4aad1859497784fd51c822b1031bdd41aab794ab03c9f9d639864b28bf5",
   "claims": [
     {
       "id": "claim_6953198e8c5d4886a865c2f3b32d9b22",
@@ -159,10 +159,60 @@
           "version": "repo-lines-v1:sha256:e82790967b6464c3f65170fa5ee8a51ab861a0a39d8b9ed692c2d84707674b58:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2IzZTE2NzgzNDRjNGM3ODdmYmRkYjI2MzlkMTM2OGFkYTc0OGRkZDliNzg1ZTQ1NTZjNWY1ODkxMjY3MTNiMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTNjNWM5MjBjYTJiNzdlNDI0MGYwMDc0YTAzNzU2ZDM3ZGE0YWQ2N2E5YjU4M2EwNDdkZGFjNzNiZWRlYzM3OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjFhNmQzNDc0MzM3NmU3MTlkMzdmZDg3NTk2YjkyYjIwNjNkMDdjZTQwZmVhNzNmYjVmNjJmN2RhZGMzZWI3MyJ9"
         }
       ]
+    },
+    {
+      "id": "claim_6c510e8e06c44c36ad20dcfc5839cab6",
+      "statement": "Unit test CI workflow (_test.yml) runs with UV_FROZEN=true and UV_NO_SYNC=true, executes make test PYTEST_EXTRA=-q, then calculates minimum dependency versions from pyproject.toml and re-runs tests with those versions to verify backward compatibility; each job has 20-minute timeout",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/_test.yml#L22-L73",
+          "version": "repo-lines-v1:sha256:2c14d205a1d6bced1e2ce284b7e704c6b90eaa4ca7c948b08c899589f93568c4:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzYmJiZTU4ZWYwNmNlZmM3MjFmYTg5NWNkZTE3ODE3ZGE4N2EzNTI3MTQwNDdhMGEwMTNhZWE3NzEyNjkyNDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzYTM5ZjQxYjg3NzE4NTU0ZDEwODYzZjgxYWFjMzVkNjE1NGM2ZDNiYTg3NDQxNjNjYjAzY2VkNmY2MGE1NGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNlNmMyODUyYjBhOWE3MWUzN2U2ZmFhNjE0YjVmMzEyNjY5OTBjYzVjMTFjMGMxNjdmYjYyN2M2MGFiM2M4OTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyNGNlY2QyNTk0NDkxMTM5ZThkMzk4YzgzOGJjMGM5MDI0OGQ0ZDk2OGJjMjdkYzJlZGFiOWY4NzhmZTRiYWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_df1ba673891a4f9191c20fbc788de431",
+      "statement": "Linting CI workflow (_lint.yml) uses RUFF_OUTPUT_FORMAT=github to show ruff violations as inline GitHub annotations, runs make lint_package on package code and make lint_tests on test code after installing lint/typing and test dependency groups",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/_lint.yml#L28-L81",
+          "version": "repo-lines-v1:sha256:7f3d17330e467f337a0fc6513bd49617219e33803df3c20df29b4d3fdfe96d69:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4NDY2YzAwNzFkMDZjMzc0MjU4NDZjOTZhYmVhMzhkOWFkOGE0ZTQzMjAzNGEzNGZlOTc3OTU3OTkzZmMzYjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxMDM2ZTY3ZjMxNTRiM2Q5YWQwZmIwMTYzMGI2ODk0YTIwYmFmNmRkM2QwNmFkYWJjMjIyNGZkNjg4OGIwOWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1YmM1NTExNGJiM2M2NDAyODQyZDE1YTA2YTAyYmM3YjBiYjE2NjY1NTIxZTQzOWY4MWRlM2I0ZTQ0NjY5ODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_67a3c02cfb394594b78d7acc30a236a1",
+      "statement": "Integration test CI workflow (integration_tests.yml) uses compute-matrix job to generate test matrix from inputs (python-version-override, working-directory-override, exclude), defaults to Python 3.11 and 3.14 and partner packages, supports dynamic matrix with fail-fast disabled so all packages test even if one fails",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/integration_tests.yml#L57-L149",
+          "version": "repo-lines-v1:sha256:9f1bf8936380665cab7231313a1a83d56fac934399db7eca9e76882cb6074f1f:eyJzZWxlY3RlZExpbmVDb3VudCI6OTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyODg0MGE2YjdlNjAzMDNkODdiZTRkNGQ4MmE1MGIzMzI4NDI5MGRlYzRlMzQyOGQ0N2Q5M2ZiZWZkMWM1OTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwOWRmY2NlMWRkNWVmYjZhYTNhMjFhY2JkMzlkNTA3MDBhZDJjOTY4ZDU1ZmZiNjRkZmM2YjYzMWQ3YjNmM2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmNjliZjAyYWZlNDJlOGMyZjBjYzIxYjFhYjhjNjZiZmFmMDc0YTc2Y2UyNzk0YjI2MTk5MGFmMWMwNGIxZWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_42d84403f0d949518e1eeaed0969b660",
+      "statement": "Integration tests in CI authenticate to Google Cloud (via OIDC) and AWS, checkout external repos (langchain-google, langchain-aws), organize them into monorepo layout, install uv sync --group test --group test_integration, overlay local editable installs for external packages, build LangSmith metadata, run tests with LANGSMITH_TRACING=true and all credentials/API keys available, with 30-minute timeout and concurrency serialization per package/version pair",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/integration_tests.yml#L176-L292",
+          "version": "repo-lines-v1:sha256:fc28f11645fcac1ea9f99eadc40e0cb514010772466024218c9abe32407fd2b2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkYzRlOGRhM2Y2YWEyOGFmNjhhYzMxYzE3YmM0MzFiMzIyMzU4NTBiMzE2MzI4NzZhMzQzMjc3MGJkNjZlNWM1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjMGM0YWViYWMzYWFjYWZlMzQ4YmM1YTBlM2MzNDVjMGY4MDliZWYwMjA2NmZhNGY1ZmFkMTcxZjQxZDU1ZjgyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3MTQ4YjQzODViOWY0ODk1ZjliMmUwM2ViZGI2MjBjODEzYWZlMjhkNjA3MzQ1N2Y1ODBiMWQ3MmIyYzRlMzRlIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIzMWI2OGU4ZjQ0ZTA5MDIxYzQyYTUyMTlhZGUxODI1YjllMmFiYmY1ZTI0OTBkMjE4ZDQxOTFkOTY5NjkxN2MwIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_31d98047b68a424f9493c28a0426c0a4",
+      "statement": "Release CI workflow (_release.yml) is manually triggered, build job extracts package name and version from pyproject.toml, verifies version not already on PyPI, runs uv build to create distribution, computes SHA256 checksums, only runs from master branch (or with dangerous-nonmaster-release override), and separates build from publish job for security",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/_release.yml#L131-L291",
+          "version": "repo-lines-v1:sha256:30da3b2c46d351224320f17954e62408d3c63bd003c173d34ed59b937018a885:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxMGE1OTRmMzRiN2YwZWE1NzNkYTc4NzAzZTI3NDkzMGRiNzE4Yzk0MmNhZjNjMDQyNTE3NTVmNjIzYzYwZDVjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIxYTU5ZmRkM2Q4MWZkMTUyZDU5ZTJiNzliYTIxOGNmMGJhMDgyYWQ2NzM3ZmE3ZTFiYTEwYjRlY2FlMjlkY2I3IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkMTE2NDNhZjI1OGJiZjE0YjFjM2Y5NjVmNmM2MGU0N2U2ZWRhYTA1MWI5NDEyMjc1NjM4ZmEzOTdkMjgyZWE3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlZDJlNDk1MjlkM2ZhOWE5NGU5NjdjZGY2MTU2ZTRkNDYxMjYxMzY3ZTljZjFmM2RjYzI5N2I0NDM4MDJhN2UxIn0"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-18T08:17:15.497Z"
+    "at": "2026-12-07T08:19:44.984Z"
   }
 }

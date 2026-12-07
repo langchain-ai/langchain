@@ -152,6 +152,10 @@ jobs:
     if: github.repository_owner == 'langchain-ai' || github.event_name != 'schedule'
     name: "🐍 Python ${{ matrix.python-version }}: ${{ matrix.working-directory }}"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Keyless Google sign-in (oss-integration-tests).
+      id-token: write
     # Scopes LangSmith tracing credentials (and any other env-scoped secrets)
     environment: "Scheduled testing"
     needs: [compute-matrix]
@@ -182,13 +186,15 @@ jobs:
         id: "auth"
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
-          credentials_json: "${{ secrets.GOOGLE_CREDENTIALS }}"
+          workload_identity_provider: projects/1068204886355/locations/global/workloadIdentityPools/github-actions/providers/github-oidc
+          service_account: oss-integration-tests@langchain-test-387119.iam.gserviceaccount.com
+          project_id: langchain-test-387119
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           repository: langchain-ai/langchain-aws
           path: langchain-aws
       - name: "🔐 Configure AWS Credentials"
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
