@@ -520,7 +520,7 @@ class TestExpandIncludePatterns:
 
     def test_expand_patterns_many_groups(self) -> None:
         """Test many brace groups expand without recursing per group."""
-        assert _expand_include_patterns("{a}" * 1000) == ["a" * 1000]
+        assert _expand_include_patterns("{a}" * 300) == ["a" * 300]
 
     @pytest.mark.parametrize(
         "pattern",
@@ -528,7 +528,8 @@ class TestExpandIncludePatterns:
             "*.py}",  # closing brace without opening
             "*.{}",  # empty braces
             "*.{py",  # unclosed brace
-            "{" * 1000 + "}" * 1000,  # empty innermost braces
+            "{" * 1000 + "}" * 1000,  # pattern too long
+            "{" * 400 + "}" * 400,  # empty innermost braces
             "{a,b}" * 30,  # too many expansions
             "{" + ",".join(map(str, range(1001))) + "}",  # too many expansions
         ],

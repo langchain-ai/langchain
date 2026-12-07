@@ -41,11 +41,15 @@ def _is_within_root(candidate: Path, root: Path) -> bool:
         return False
 
 
+_MAX_INCLUDE_PATTERN_LENGTH = 1000
 _MAX_EXPANDED_PATTERNS = 1000
 
 
 def _expand_include_patterns(pattern: str) -> list[str] | None:
     """Expand brace patterns like `*.{py,pyi}` into a list of globs."""
+    if len(pattern) > _MAX_INCLUDE_PATTERN_LENGTH:
+        return None
+
     current = [""]
     # One entry per open `{`: the expansions before it and its finished alternatives.
     stack: list[tuple[list[str], list[str]]] = []
