@@ -8,7 +8,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from langchain_core.exceptions import ModelAPIError
-from langchain_core.messages import AIMessageChunk, BaseMessageChunk
+from langchain_core.messages import (
+    AIMessage,
+    AIMessageChunk,
+    BaseMessageChunk,
+    HumanMessage,
+)
 from langchain_tests.utils.stream_lifecycle import assert_valid_event_stream
 from openai.types.responses import (
     ResponseCompletedEvent,
@@ -54,6 +59,7 @@ from openai.types.shared.response_format_text import ResponseFormatText
 from langchain_openai import ChatOpenAI
 from langchain_openai.chat_models.base import (
     OpenAIResponsesServerError,
+    _construct_responses_api_input,
     _convert_responses_chunk_to_generation_chunk,
 )
 from tests.unit_tests.chat_models.test_base import (
@@ -1722,3 +1728,91 @@ async def test_responses_stream_server_error_is_retryable(failure_event: Any) ->
         assert isinstance(error, ValueError)
         assert isinstance(error, ModelAPIError)
         assert error.is_retryable is True
+
+
+def test_responses_stream_strips_in_progress_reasoning_status() -> None:
+    """Drop transient `status='in_progress'` from streamed reasoning items."""
+    stream = copy.deepcopy(responses_stream)
+    for event in stream:
+        if (
+            isinstance(event, ResponseOutputItemAddedEvent)
+            and event.item.type == "reasoning"
+        ):
+            event.item.status = "in_progress"
+        elif (
+            isinstance(event, ResponseOutputItemDoneEvent)
+            and event.item.type == "reasoning"
+        ):
+            event.item.status = "completed"
+
+    llm = ChatOpenAI(model=MODEL, use_responses_api=True)
+    mock_client = MagicMock()
+
+    def mock_create(*args: Any, **kwargs: Any) -> MockSyncContextManager:
+        return MockSyncContextManager(stream)
+
+    mock_client.responses.create = mock_create
+
+    full: BaseMessageChunk | None = None
+    with patch.object(llm, "root_client", mock_client):
+        for chunk in llm.stream("test"):
+            assert isinstance(chunk, AIMessageChunk)
+            full = chunk if full is None else full + chunk
+
+    assert isinstance(full, AIMessageChunk)
+    assert isinstance(full.content, list)
+    reasoning_blocks = [
+        block
+        for block in full.content
+        if isinstance(block, dict) and block.get("type") == "reasoning"
+    ]
+    assert len(reasoning_blocks) == 2
+    for block in reasoning_blocks:
+        assert "status" not in block
+
+    payload = llm._get_request_payload([HumanMessage(content="test"), full])
+    replayed_reasoning = [
+        item
+        for item in payload["input"]
+        if isinstance(item, dict) and item.get("type") == "reasoning"
+    ]
+    assert len(replayed_reasoning) == 2
+    for item in replayed_reasoning:
+        assert "status" not in item
+
+
+def test_responses_input_strips_in_progress_reasoning_status() -> None:
+    """Strip legacy `status='in_progress'` on replayed reasoning blocks only."""
+    ai_msg = AIMessage(
+        content=[
+            {
+                "type": "reasoning",
+                "id": "rs_in_progress",
+                "status": "in_progress",
+                "summary": [{"type": "summary_text", "text": "step 1"}],
+            },
+            {
+                "type": "reasoning",
+                "id": "rs_done",
+                "status": "completed",
+                "summary": [{"type": "summary_text", "text": "step 2"}],
+            },
+        ]
+    )
+    input_items = _construct_responses_api_input([ai_msg])
+    assert input_items == [
+        {
+            "type": "reasoning",
+            "id": "rs_in_progress",
+            "summary": [{"type": "summary_text", "text": "step 1"}],
+        },
+        {
+            "type": "reasoning",
+            "id": "rs_done",
+            "status": "completed",
+            "summary": [{"type": "summary_text", "text": "step 2"}],
+        },
+    ]
+    assert isinstance(ai_msg.content, list)
+    assert isinstance(ai_msg.content[0], dict)
+    assert ai_msg.content[0]["status"] == "in_progress"

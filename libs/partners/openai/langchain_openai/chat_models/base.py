@@ -5252,7 +5252,10 @@ def _construct_responses_api_input(
                                 input_.append(new_item)
                         elif block_type == "reasoning":
                             if store is not False or block.get("encrypted_content"):
-                                input_.append(_pop_index_and_sub_index(block))
+                                reasoning_item = _pop_index_and_sub_index(block)
+                                if reasoning_item.get("status") == "in_progress":
+                                    reasoning_item.pop("status", None)
+                                input_.append(reasoning_item)
                         elif block_type in (
                             "compaction",
                             "web_search_call",
@@ -6007,6 +6010,10 @@ def _convert_responses_chunk_to_generation_chunk(
         # emits it below. Drop it here so the two events don't merge into a doubled
         # string (blocks sharing an `index` are merged by concatenation).
         reasoning.pop("encrypted_content", None)
+        # Transient `in_progress` status from `added` is not updated on `done` and
+        # is rejected when replayed as input on subsequent turns.
+        if reasoning.get("status") == "in_progress":
+            reasoning.pop("status", None)
         reasoning["index"] = current_index
         content.append(reasoning)
     elif (
