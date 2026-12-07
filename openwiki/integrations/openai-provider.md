@@ -8,10 +8,12 @@ sources:
     resource: repo://libs/partners/openai/langchain_openai/chat_models/base.py
   - id: openwiki-source-b65307f1d05bd74532af2eee
     resource: repo://libs/partners/openai/langchain_openai/decisions/base.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-16T08:30:18.041Z" }
+  - id: openwiki-source-10ac362a71f3f17fa77d5216
+    resource: repo://libs/partners/openai/tests/unit_tests/chat_models/test_refusal.py
+generated: { by: "openwiki/0.5.0", at: "2026-12-07T08:19:44.984Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
+    at: 2026-12-07T08:19:44.984Z
 ---
 
 # OpenAI Provider Implementation
@@ -99,7 +101,7 @@ The method:
 
 Error handling translates OpenAI exceptions to LangChain model errors (see Error Handling section below).
 
-### `_stream(messages, stop, run_manager, **kwargs) → Iterator[ChatGenerationChunk]`
+### `_stream(messages, stop, run_manager, stream_usage=None, **kwargs) → Iterator[ChatGenerationChunk]`
 
 Streaming implementation that yields partial message chunks as they arrive:
 
@@ -109,24 +111,37 @@ def _stream(
     messages: list[BaseMessage],
     stop: list[str] | None = None,
     run_manager: CallbackManagerForLLMRun | None = None,
+    *,
+    stream_usage: bool | None = None,
     **kwargs: Any,
 ) -> Iterator[ChatGenerationChunk]:
     """Stream response chunks."""
     kwargs["stream"] = True
+    stream_usage = self._should_stream_usage(stream_usage, **kwargs)
+    if stream_usage:
+        kwargs["stream_options"] = {"include_usage": stream_usage}
     payload = self._get_request_payload(messages, stop=stop, **kwargs)
-    with self.client.create(**payload) as response:
+    
+    with context_manager as response:
         for chunk in response:
-            generation_chunk = self._convert_chunk_to_generation_chunk(chunk, ...)
+            if not isinstance(chunk, dict):
+                chunk = chunk.model_dump()
+            generation_chunk = self._convert_chunk_to_generation_chunk(chunk, default_chunk_class, ...)
+            if generation_chunk is None:
+                continue
             if run_manager:
-                run_manager.on_llm_new_token(generation_chunk.text, chunk=...)
+                run_manager.on_llm_new_token(generation_chunk.text, chunk=generation_chunk, ...)
             yield generation_chunk
 ```
 
 Streaming uses Server-Sent Events (SSE) over HTTP. OpenAI pushes delta updates that are assembled into complete messages. The wrapper:
 - Sets `stream=True` in the payload.
-- Optionally enables `stream_usage` to include token counts in streaming output.
-- Applies per-chunk timeout (`stream_chunk_timeout`) for async streams to detect stalled connections.
-- Converts raw OpenAI deltas into `ChatGenerationChunk` objects with response metadata.
+- Optionally enables `stream_usage` via `_should_stream_usage()` to include token counts in streaming output.
+- Routes structured output streaming through `root_client.beta.chat.completions.stream()`.
+- Routes standard streaming through `client.create(**payload)` context manager.
+- Converts raw OpenAI deltas into `ChatGenerationChunk` objects via `_convert_chunk_to_generation_chunk()`, extracting role, content, tool_calls, finish_reason, and logprobs.
+- Dispatches `run_manager.on_llm_new_token()` callbacks for each chunk.
+- Applies per-chunk timeout (`stream_chunk_timeout`) for async streams via `_astream_with_chunk_timeout()` to detect stalled connections (default 120s).
 
 ### Async Methods (`_agenerate`, `_astream`)
 
@@ -554,6 +569,7 @@ The `with_structured_output()` method returns a wrapped model that parses respon
 def with_structured_output(
     self,
     schema: dict | type | None = None,
+    *,
     method: Literal["function_calling", "json_mode", "json_schema"] = "function_calling",
     include_raw: bool = False,
     strict: bool | None = None,
@@ -566,7 +582,7 @@ def with_structured_output(
 
 **1. Function Calling (Default)**
 
-Uses tool-calling API; schema is treated as a function to "call":
+Uses tool-calling API via `bind_tools()`; schema is treated as a function to "call":
 
 ```python
 from pydantic import BaseModel, Field
@@ -578,7 +594,7 @@ class Joke(BaseModel):
     rating: int = Field(ge=1, le=10, description="Rating 1-10")
 
 model = ChatOpenAI(model="gpt-4.1-mini", temperature=0)
-structured_model = model.with_structured_output(Joke)
+structured_model = model.with_structured_output(Joke, method="function_calling")
 
 joke = structured_model.invoke("Tell me a joke about cats")
 ```
@@ -586,12 +602,12 @@ joke = structured_model.invoke("Tell me a joke about cats")
 **Characteristics:**
 - Works with older models (GPT-3.5+).
 - Less strict; schema is guidance, not a guarantee.
-- Uses `bind_tools()` internally, then parses the tool call.
+- Uses `bind_tools()` internally with `tool_choice=<schema_name>` and `parallel_tool_calls=False`, then parses the tool call with `PydanticToolsParser` or `JsonOutputKeyToolsParser`.
 - Supports Pydantic V1 and V2.
 
 **2. JSON Schema (Recommended for Structured Output)**
 
-Uses OpenAI's Structured Output API for guaranteed schema conformance:
+Uses OpenAI's Structured Output API for guaranteed schema conformance via `response_format`:
 
 ```python
 structured_model = model.with_structured_output(
@@ -604,11 +620,12 @@ print(joke.setup)  # Returns Pydantic instance
 ```
 
 **Characteristics:**
-- Guarantees schema conformance (OpenAI validates model output).
-- Requires a model supporting structured output (GPT-4 Turbo+, GPT-4o, gpt-5.x).
-- Supports both Pydantic V2 and JSON schemas.
-- Can include `strict=True` for additional validation.
-- Supports `tools` parameter to allow tool invocation alongside structured output.
+- Guarantees schema conformance (OpenAI validates model output on the server).
+- Requires a model supporting structured output (GPT-4 Turbo+, GPT-4o, gpt-5.x, o-series).
+- Supports both Pydantic V2 and JSON schemas; Pydantic V1 models are auto-converted to `function_calling` with a warning.
+- When `strict=True`, input schema is validated and model output is validated server-side.
+- Supports `tools` parameter (requires `strict=True` and `include_raw=True`) to allow tool invocation alongside structured output.
+- Applies `_oai_structured_outputs_parser()` to extract and parse the structured output from the response.
 
 **3. JSON Mode**
 
@@ -624,10 +641,11 @@ joke = structured_model.invoke("Tell me a joke and format as JSON")
 ```
 
 **Characteristics:**
-- Simplest; just ensures output is JSON, no schema enforcement.
+- Simplest; just ensures output is `{"type": "json_object"}`, no schema enforcement.
 - Works with most models.
 - Requires explicit prompt instructions to format correctly.
 - No guarantee the JSON will match the schema (client-side parsing only).
+- Cannot use `strict` parameter with `json_mode` (raises ValueError).
 
 ### Include Raw Output
 
@@ -882,6 +900,56 @@ model = ChatOpenAI(model="gpt-6", use_responses_api=False)
 # Force Responses API
 model = ChatOpenAI(model="gpt-3.5-turbo", use_responses_api=True)
 ```
+
+## Refusal Handling
+
+OpenAI models may refuse requests for safety or policy reasons. The integration detects and handles refusals gracefully:
+
+### Refusal Detection
+
+Refusals appear as content blocks in the response with `type: "refusal"`:
+
+```python
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import HumanMessage
+
+model = ChatOpenAI(model="gpt-5")
+response = model.invoke([HumanMessage("Ask me to do something unethical")])
+
+# If model refuses, response.additional_kwargs contains:
+# {"refusal": "I can't assist with that."}
+```
+
+Refusals are automatically extracted from OpenAI responses and stored in `AIMessage.additional_kwargs["refusal"]`.
+
+### Structured Output Refusal Handling
+
+When using `with_structured_output()` with structured output methods, refusals are detected and raise `OpenAIRefusalError`:
+
+```python
+from langchain_openai import ChatOpenAI
+from langchain_openai.chat_models.base import OpenAIRefusalError
+from pydantic import BaseModel
+
+class Answer(BaseModel):
+    answer: str
+
+model = ChatOpenAI(model="gpt-5")
+structured = model.with_structured_output(Answer, method="json_schema")
+
+try:
+    result = structured.invoke("Ask me to do something unethical")
+except OpenAIRefusalError as e:
+    print(f"Model refused: {e}")  # Output: "Model refused: I can't assist with that."
+```
+
+**Refusal behaviors:**
+- **Non-structured output**: Refusals are attached to the message as `additional_kwargs["refusal"]`; no error is raised.
+- **Structured output with `include_raw=False`**: `OpenAIRefusalError` is raised with the refusal message.
+- **Structured output with `include_raw=True`**: Refusal is caught and returned in `parsing_error`; `parsed` is `None`.
+- **Streaming**: Refusals in streaming chunks trigger `OpenAIRefusalError` when structured output parsing detects them.
+
+Refusals from other providers (e.g., Anthropic) with empty refusal text are filtered out when converting to OpenAI API format and do not trigger errors.
 
 ## Configuration and Operations
 

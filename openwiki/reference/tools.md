@@ -3,13 +3,13 @@ type: "API Reference"
 title: "BaseTool API and Schema Generation"
 description: "Reference documentation for BaseTool class, schema generation, input validation, and execution lifecycle in LangChain's tool system."
 tags: ["tools", "api", "schema", "validation", "BaseTool"]
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-11-13T08:16:35.902Z
 sources:
   - id: openwiki-source-4ff475d7b00540f962384251
     resource: repo://libs/core/langchain_core/tools/base.py
 generated: { by: "openwiki/0.5.0", at: "2026-11-13T08:16:35.902Z" }
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-07T08:19:44.984Z
 ---
 
 ## BaseTool Class

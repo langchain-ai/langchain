@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d62d17f6eb0c5d6b422e4d1922f9f9637487e6d7704a173ac93f9620b18de3bb",
+  "pageVersion": "sha256:f2ffe8fd4a7aafbd12c876aaba8afea0bbd704225399360b71449f28db2a11dc",
   "claims": [
     {
       "id": "claim_582624e6ba514810bdb789729d4765b2",
@@ -16,13 +16,13 @@
         },
         {
           "resource": "repo://.github/workflows/integration_tests.yml",
-          "version": "repo-file-v1:sha256:5c2d3b82292d3d9b1e1e22058be004c25f94be4aa9c21206c6200b15750f95c6"
+          "version": "repo-file-v1:sha256:aeb3f190aadc03884fca6e0962e63c898547fa84209f032292bc07d238d65f6d"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-02T08:22:09.653Z"
+    "at": "2026-12-07T08:19:44.984Z"
   }
 }
