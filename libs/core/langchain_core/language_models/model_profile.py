@@ -216,6 +216,14 @@ class ModelProfile(TypedDict, total=False):
     actual request settings before estimating expiry.
     """
 
+    prompt_cache_breakpoints: bool
+    """Whether the model accepts `prompt_cache_breakpoint` markers on content blocks.
+
+    This is the OpenAI-style explicit prompt-cache marker, distinct from
+    Anthropic's `cache_control`. Absent means unknown; treat unknown as
+    unsupported when deciding whether to send the field.
+    """
+
 
 ModelProfileRegistry = dict[str, ModelProfile]
 """Registry mapping model identifiers or names to their ModelProfile."""

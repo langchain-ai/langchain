@@ -53,6 +53,7 @@ _FIELD_LABELS: dict[str, str] = {
     "structured_output": "structured output",
     "attachment": "attachments",
     "temperature": "temperature control",
+    "prompt_cache_breakpoints": "prompt cache breakpoints",
     "image_url_inputs": "image URL input",
     "image_tool_message": "image tool messages",
     "pdf_tool_message": "PDF tool messages",

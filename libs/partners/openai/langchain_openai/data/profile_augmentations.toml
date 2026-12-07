@@ -150,41 +150,48 @@ reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+prompt_cache_breakpoints = true
 
 [overrides."gpt-5.6-luna"]
 reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+prompt_cache_breakpoints = true
 
 [overrides."gpt-5.6-sol"]
 reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+prompt_cache_breakpoints = true
 
 [overrides."gpt-5.6-terra"]
 reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+prompt_cache_breakpoints = true
 
 [overrides."gpt-6-astra"]
 reasoning_effort_levels = ["low", "medium", "high", "xhigh", "max"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+prompt_cache_breakpoints = true
 
 [overrides."gpt-6-sol"]
 reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+prompt_cache_breakpoints = true
 
 [overrides."gpt-6-luna"]
 reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+prompt_cache_breakpoints = true
 
 [overrides."gpt-4.1"]
 mid_conversation_system_messages = true
@@ -205,16 +212,19 @@ mid_conversation_tools = true
 [overrides."gpt-6.1-sol"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+prompt_cache_breakpoints = true
 
 [overrides."gpt-6.2-astra"]
 reasoning_effort_levels = ["low", "medium", "high", "xhigh", "max"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+prompt_cache_breakpoints = true
 
 [overrides."gpt-6.2-sol"]
 reasoning_effort_levels = ["low", "medium", "high", "xhigh", "max"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+prompt_cache_breakpoints = true
 
 [overrides."o3"]
 mid_conversation_system_messages = true
@@ -227,3 +237,18 @@ mid_conversation_tools = true
 [overrides."o3-pro"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+
+[overrides."gpt-6-astra-healthcare"]
+prompt_cache_breakpoints = true
+
+[overrides."gpt-6.1-sol-healthcare"]
+prompt_cache_breakpoints = true
+
+[overrides."gpt-6.1-terra"]
+prompt_cache_breakpoints = true
+
+[overrides."gpt-6.2-astra-healthcare"]
+prompt_cache_breakpoints = true
+
+[overrides."gpt-6.2-sol-healthcare"]
+prompt_cache_breakpoints = true

@@ -72,6 +72,15 @@ class TestWarnUnknownProfileKeys:
 
         assert len(w) == 0
 
+    def test_prompt_cache_breakpoints_is_declared(self) -> None:
+        """The breakpoint capability is a declared profile field."""
+        profile: ModelProfile = {"prompt_cache_breakpoints": True}
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            _warn_unknown_profile_keys(profile)
+
+        assert len(w) == 0
+
     def test_silent_on_empty_profile(self) -> None:
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
