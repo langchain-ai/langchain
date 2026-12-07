@@ -4583,6 +4583,22 @@ def test_gpt_5_temperature(use_responses_api: bool) -> None:
     assert payload["temperature"] == 0.5  # gpt-5-chat is exception
 
 
+def test_default_model_has_profile() -> None:
+    llm = ChatOpenAI()
+    assert llm.model_name == "gpt-5.6-terra"
+    assert llm.profile is not None
+    assert isinstance(llm.profile.get("max_input_tokens"), int)
+
+
+@pytest.mark.parametrize("use_responses_api", [False, True])
+def test_default_model_drops_unsupported_temperature(use_responses_api: bool) -> None:
+    llm = ChatOpenAI(temperature=0, use_responses_api=use_responses_api)
+    assert llm.temperature is None
+
+    payload = llm._get_request_payload([HumanMessage(content="Hello")])
+    assert "temperature" not in payload
+
+
 @pytest.mark.parametrize("use_responses_api", [False, True])
 @pytest.mark.parametrize(
     "model_name",

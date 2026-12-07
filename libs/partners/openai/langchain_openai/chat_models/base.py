@@ -842,7 +842,7 @@ class BaseChatOpenAI(BaseChatModel):
 
     root_async_client: Any = Field(default=None, exclude=True)
 
-    model_name: str = Field(default="gpt-3.5-turbo", alias="model")
+    model_name: str = Field(default="gpt-5.6-terra", alias="model")
     """Model name to use."""
 
     temperature: float | None = None
@@ -1409,7 +1409,13 @@ class BaseChatOpenAI(BaseChatModel):
         - gpt-5 models (excluding gpt-5-chat) only allow `temperature=1` or unset
             (Defaults to 1)
         """
-        model = values.get("model_name") or values.get("model") or ""
+        # Without an explicit model, check the class default, which is a gpt-5 model.
+        model = (
+            values.get("model_name")
+            or values.get("model")
+            or cls.model_fields["model_name"].default
+            or ""
+        )
         model_lower = model.lower()
 
         # For o1 models, set temperature=1 if not provided
