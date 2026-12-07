@@ -1883,18 +1883,26 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         input_messages = [
             _normalize_messages(message_list) for message_list in messages
         ]
-        results = await asyncio.gather(
-            *[
+        tasks = [
+            asyncio.create_task(
                 self._agenerate_with_cache(
                     m,
                     stop=stop,
                     run_manager=run_managers[i] if run_managers else None,
                     **kwargs,
                 )
-                for i, m in enumerate(input_messages)
-            ],
-            return_exceptions=True,
-        )
+            )
+            for i, m in enumerate(input_messages)
+        ]
+        try:
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+        except asyncio.CancelledError as exc:
+            # An outside cancellation (`asyncio.timeout`, `task.cancel()`) raises
+            # out of `gather` itself, so the result loop below never runs. End
+            # every run here so tracing doesn't leave them pending forever.
+            if run_managers:
+                await self._aend_cancelled_runs(run_managers, tasks, exc)
+            raise
         exceptions = []
         for i, res in enumerate(results):
             if isinstance(res, BaseException):
@@ -1942,6 +1950,54 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 RunInfo(run_id=run_manager.run_id) for run_manager in run_managers
             ]
         return output
+
+    @staticmethod
+    async def _aend_cancelled_runs(
+        run_managers: list[AsyncCallbackManagerForLLMRun],
+        tasks: list[asyncio.Task[ChatResult]],
+        error: asyncio.CancelledError,
+    ) -> None:
+        """End each run of a cancelled `agenerate` call.
+
+        Runs whose generation already finished end with their own outcome. All
+        others end with `error` itself, so tracers can classify the cancellation
+        (e.g. a cancel carrying an `ExpectedCancellation` is traced as cancelled).
+
+        `on_llm_end` and `on_llm_error` are `@shielded`, so the callbacks run to
+        completion even if the caller is cancelled again while awaiting them.
+
+        Args:
+            run_managers: The run managers, one per prompt.
+            tasks: The generation tasks, in the same order as `run_managers`.
+            error: The cancellation raised out of `agenerate`.
+        """
+        callbacks = []
+        for run_manager, task in zip(run_managers, tasks, strict=False):
+            run_error: BaseException = error
+            if task.done() and not task.cancelled():
+                task_error = task.exception()
+                if task_error is None:
+                    result = task.result()
+                    callbacks.append(
+                        run_manager.on_llm_end(
+                            LLMResult(
+                                generations=[result.generations],
+                                llm_output=result.llm_output,
+                            )
+                        )
+                    )
+                    continue
+                run_error = task_error
+            callbacks.append(
+                run_manager.on_llm_error(
+                    run_error,
+                    response=LLMResult(
+                        generations=[_generate_response_from_error(run_error)]
+                    ),
+                )
+            )
+        with contextlib.suppress(Exception):
+            await asyncio.gather(*callbacks)
 
     @override
     def generate_prompt(
