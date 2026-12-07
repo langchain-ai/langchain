@@ -627,22 +627,22 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         if any(_has_finish_signal(c.message.response_metadata) for c in chunks):
             return
         partial = merge_chat_generation_chunks(chunks)
-        raise IncompleteStreamError(
-            self._incomplete_stream_message(),
-            raw_message=partial.message if partial else None,
-        )
+        raise self._incomplete_stream_error(partial.message if partial else None)
 
     def _raise_if_finish_event_incomplete(self, event: MessageFinishData) -> None:
         """Raise `IncompleteStreamError` if a `message-finish` event has no reason."""
         if self._requires_finish_signal() and not _has_finish_signal(
             cast("dict[str, Any]", event)
         ):
-            raise IncompleteStreamError(self._incomplete_stream_message())
+            raise self._incomplete_stream_error()
 
-    def _incomplete_stream_message(self) -> str:
-        return (
+    def _incomplete_stream_error(
+        self, raw_message: BaseMessage | None = None
+    ) -> IncompleteStreamError:
+        return IncompleteStreamError(
             f"{type(self).__name__} stream ended without a finish signal; "
-            "the response is incomplete."
+            "the response is incomplete.",
+            raw_message=raw_message,
         )
 
     def _streaming_disabled(self, **kwargs: Any) -> bool:
@@ -1228,15 +1228,20 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 next(event_iter_ref)
             except StopIteration:
                 if not stream.done:
-                    if stream.has_events:
+                    if stream.has_events and not self._requires_finish_signal():
                         # Native event producers may omit the terminal
                         # `message-finish`. Close the lifecycle here so
                         # `on_llm_end` still observes the assembled
                         # message. A truly empty stream remains an error
                         # for parity with `stream()`.
+                        # A model that requires a finish signal fails instead.
                         stream.dispatch(MessageFinishData(event="message-finish"))
                     else:
-                        err = ValueError("No generation chunks were returned")
+                        err = (
+                            self._incomplete_stream_error()
+                            if stream.has_events
+                            else ValueError("No generation chunks were returned")
+                        )
                         stream.fail(err)
                         run_manager.on_llm_error(
                             err,
@@ -1342,15 +1347,20 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 ):
                     pass
                 if not stream.done:
-                    if stream.has_events:
+                    if stream.has_events and not self._requires_finish_signal():
                         # Native event producers may omit the terminal
                         # `message-finish`. Close the lifecycle here so
                         # `on_llm_end` sees the finalized message. A
                         # truly empty stream remains an error for parity
                         # with `astream()`.
+                        # A model that requires a finish signal fails instead.
                         stream.dispatch(MessageFinishData(event="message-finish"))
                     else:
-                        err = ValueError("No generation chunks were returned")
+                        err = (
+                            self._incomplete_stream_error()
+                            if stream.has_events
+                            else ValueError("No generation chunks were returned")
+                        )
                         stream.fail(err)
                         await run_manager.on_llm_error(
                             err,
@@ -2168,6 +2178,12 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 **kwargs,
             ):
                 pass
+            if (
+                not stream_accum.done
+                and stream_accum.has_events
+                and self._requires_finish_signal()
+            ):
+                raise self._incomplete_stream_error()
             if stream_accum.output_message is None:
                 msg = "v2 stream finished without producing a message"
                 raise RuntimeError(msg)
@@ -2329,6 +2345,12 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 **kwargs,
             ):
                 pass
+            if (
+                not stream_accum.done
+                and stream_accum.has_events
+                and self._requires_finish_signal()
+            ):
+                raise self._incomplete_stream_error()
             if stream_accum.output_message is None:
                 msg = "v2 stream finished without producing a message"
                 raise RuntimeError(msg)

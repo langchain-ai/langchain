@@ -9,12 +9,18 @@ from pydantic import Field
 
 from langchain_core.caches import InMemoryCache
 from langchain_core.exceptions import IncompleteStreamError, ModelError
+from langchain_core.language_models._compat_bridge import (
+    achunks_to_events,
+    chunks_to_events,
+)
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import AsyncIterator, Iterator
+
+    from langchain_protocol.protocol import MessagesData
 
     from langchain_core.callbacks import CallbackManagerForLLMRun
     from langchain_core.messages import BaseMessage
@@ -62,6 +68,24 @@ class _FinishByDefaultModel(_StreamModel):
 
     def _requires_finish_signal(self) -> bool:
         return self.require_finish_signal is not False
+
+
+class _NativeEventsModel(_StreamModel):
+    """A native event producer that stops without a `message-finish` event."""
+
+    def _stream_chat_model_events(
+        self, messages: list[BaseMessage], **kwargs: Any
+    ) -> Iterator[MessagesData]:
+        for event in chunks_to_events(self._stream(messages, **kwargs)):
+            if event["event"] != "message-finish":
+                yield event
+
+    async def _astream_chat_model_events(
+        self, messages: list[BaseMessage], **kwargs: Any
+    ) -> AsyncIterator[MessagesData]:
+        async for event in achunks_to_events(self._astream(messages, **kwargs)):
+            if event["event"] != "message-finish":
+                yield event
 
 
 _FINISHED = {"finish_reason": "stop"}
@@ -162,3 +186,17 @@ def test_incomplete_stream_is_not_cached() -> None:
     with pytest.raises(IncompleteStreamError):
         model.invoke("hi")
     assert cache._cache == {}
+
+
+def test_native_producer_without_message_finish_raises() -> None:
+    model = _NativeEventsModel(require_finish_signal=True)
+    with pytest.raises(IncompleteStreamError):
+        _stream_events_v3(model)
+    assert _stream_events_v3(_NativeEventsModel()) == "Hello"
+
+
+async def test_anative_producer_without_message_finish_raises() -> None:
+    model = _NativeEventsModel(require_finish_signal=True)
+    with pytest.raises(IncompleteStreamError):
+        await _astream_events_v3(model)
+    assert await _astream_events_v3(_NativeEventsModel()) == "Hello"
