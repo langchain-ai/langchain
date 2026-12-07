@@ -12,6 +12,8 @@ sources:
     resource: repo://libs/partners/openai/langchain_openai/__init__.py
   - id: openwiki-source-8641a971af4f11b852966d77
     resource: repo://libs/partners/openai/langchain_openai/chat_models/__init__.py
+  - id: openwiki-source-738512768ef81ae009b097ac
+    resource: repo://libs/partners/openai/langchain_openai/chat_models/base.py
   - id: openwiki-source-74e5bef080f1af7da12371cf
     resource: repo://libs/partners/openai/langchain_openai/data/_profiles.py
   - id: openwiki-source-82d936a0b444a10f97753ac8
@@ -20,10 +22,10 @@ sources:
     resource: repo://libs/partners/openai/tests/unit_tests/chat_models/test_base_standard.py
   - id: openwiki-source-4065d8687d2708ee826c7818
     resource: repo://libs/partners/openai/tests/unit_tests/chat_models/test_responses_standard.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-25T08:17:23.842Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-07T08:19:44.984Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
+    at: 2026-12-07T08:19:44.984Z
 ---
 
 # Partner Pattern Reference
@@ -32,14 +34,16 @@ This reference provides templates, checklists, and structured guidance for imple
 
 ## Partner Package Structure Template
 
-Standard directory layout for a provider integration:
+Standard directory layout for a provider integration. Provider implementations may organize chat model code as a single file (`chat_models.py`) or as a module directory (`chat_models/`), and may organize tests at the top level or in a `chat_models/` subdirectory:
 
 ```
 /libs/partners/provider_name/
 ├── langchain_provider_name/              # Python package name
 │   ├── __init__.py                       # Exports public API
 │   ├── _version.py                       # Version string
-│   ├── chat_models/
+│   ├── chat_models.py                    # ChatProviderModel (single file variant)
+│   │   OR
+│   ├── chat_models/                      # ChatProviderModel module (directory variant)
 │   │   ├── __init__.py                   # Export ChatProviderModel
 │   │   └── base.py                       # ChatProviderModel implementation
 │   ├── data/
@@ -51,20 +55,30 @@ Standard directory layout for a provider integration:
 ├── tests/
 │   ├── unit_tests/
 │   │   ├── __init__.py
-│   │   └── chat_models/
-│   │       ├── test_standard.py          # Standard unit tests (required)
-│   │       └── test_*.py                 # Provider-specific tests
+│   │   ├── test_standard.py              # Standard unit tests (top-level variant)
+│   │   │   OR
+│   │   ├── chat_models/
+│   │   │   ├── test_standard.py          # Standard unit tests (module variant)
+│   │   │   └── test_*.py                 # Provider-specific tests
+│   │   └── test_*.py                     # Additional provider-specific tests
 │   └── integration_tests/
 │       ├── __init__.py
-│       └── chat_models/
-│           ├── test_standard.py          # Standard integration tests (required)
-│           └── test_*.py                 # Advanced mode tests (e.g., Responses API)
+│       ├── test_standard.py              # Standard integration tests (top-level variant)
+│       │   OR
+│       ├── chat_models/
+│       │   ├── test_standard.py          # Standard integration tests (module variant)
+│       │   └── test_*.py                 # Advanced mode tests
+│       └── test_*.py                     # Additional provider-specific tests
 ├── pyproject.toml
 ├── Makefile
 ├── README.md
 ├── LICENSE
 └── uv.lock
 ```
+
+**Implementations:**
+- [Anthropic](repo://libs/partners/anthropic/langchain_anthropic/) uses single-file `chat_models.py` and top-level test organization
+- [OpenAI](repo://libs/partners/openai/langchain_openai/) uses directory-based `chat_models/` module structure with `chat_models/` test subdirectories
 
 ## pyproject.toml Configuration Template
 

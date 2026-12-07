@@ -3,23 +3,55 @@ type: Reference
 title: "Agent Middleware System"
 description: "Reference guide to agent middleware hooks, composition semantics, request/response types, and handler lifecycle in LangChain agents."
 tags: [agent-middleware, lifecycle-hooks, request-interception, composition]
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
 sources:
   - id: openwiki-source-71e882e1ac9757ea8e959a7c
     resource: repo://libs/langchain_v1/langchain/agents/factory.py
+  - id: openwiki-source-07e634f5cd5f00c636010306
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/__init__.py
+  - id: openwiki-source-1892925ac1b5fd9ebdd27556
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/auto_mode.py
+  - id: openwiki-source-597bcb7f05949abaf6f859e3
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/context_editing.py
+  - id: openwiki-source-6bd5f219ac7bd5685ed8d337
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/file_search.py
   - id: openwiki-source-bc95cc8fff4e07f74e50ce8b
     resource: repo://libs/langchain_v1/langchain/agents/middleware/human_in_the_loop.py
+  - id: openwiki-source-7078abd81eeb5367603eaa4d
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/model_call_limit.py
   - id: openwiki-source-ff20bfd119c5b0fb5dd72b6d
     resource: repo://libs/langchain_v1/langchain/agents/middleware/model_fallback.py
+  - id: openwiki-source-1fd6c3891c02cc1f1554eb81
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/model_refusal.py
   - id: openwiki-source-c29f7722b0a4bcc0d760335e
     resource: repo://libs/langchain_v1/langchain/agents/middleware/model_retry.py
+  - id: openwiki-source-ec1890b01f7c28600b05a66e
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/model_router.py
+  - id: openwiki-source-f602b70412db913371269411
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/pii.py
+  - id: openwiki-source-737abffff349404aff61cdc1
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/provider_tool_search.py
+  - id: openwiki-source-f1d3cb6b47edd942204a0d6b
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/shell_tool.py
+  - id: openwiki-source-c6f9d38acc9416ca8b6a1629
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/summarization.py
+  - id: openwiki-source-356bcac29d2aec8e79331e98
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/todo.py
+  - id: openwiki-source-50108ce202a6d5d98d232aba
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/tool_call_limit.py
+  - id: openwiki-source-9de06fd4a71e5bbf586b7388
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/tool_emulator.py
+  - id: openwiki-source-219798683681ccdced950f4d
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/tool_error.py
   - id: openwiki-source-ca5686c3f30a4e08bba10929
     resource: repo://libs/langchain_v1/langchain/agents/middleware/tool_retry.py
+  - id: openwiki-source-a5eb2874945fdc55df0c578f
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/tool_selection.py
   - id: openwiki-source-03e8ca0eebe37feda8566793
     resource: repo://libs/langchain_v1/langchain/agents/middleware/types.py
-generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-07T08:19:44.984Z" }
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-07T08:19:44.984Z
 ---
 
 ## Overview
@@ -505,19 +537,39 @@ Alternative: Use the `can_jump_to` parameter in `@before_model`, `@after_model`,
 
 LangChain provides several out-of-the-box middleware implementations for common patterns. See individual middleware documentation for details:
 
+### Execution Control and Error Handling
+
 - **ModelRetryMiddleware**: Retries model calls with exponential backoff on transient errors
 - **ModelFallbackMiddleware**: Falls back to alternative model on failure
-- **ToolRetryMiddleware**: Retries tool execution with configurable logic
+- **ModelRefusalMiddleware**: Raises exceptions for model refusals instead of treating them as answers
+- **ToolRetryMiddleware**: Retries tool execution with configurable retry logic
 - **ToolErrorMiddleware**: Converts tool errors to messages or interrupts
-- **HumanInTheLoopMiddleware**: Pauses for human approval before tool execution
-- **ModelRouterMiddleware**: Routes between different models based on conditions
-- **ContextEditingMiddleware**: Edits conversation context (messages/state)
-- **SummarizationMiddleware**: Summarizes conversation history
-- **PiiMiddleware**: Redacts personally identifiable information
-- **FileSearchMiddleware**: Integrates file search capabilities
-- **ShellToolMiddleware**: Provides safe shell command execution
-- **ToolCallLimitMiddleware**: Enforces tool call count limits
 - **ModelCallLimitMiddleware**: Enforces model call count limits
+- **ToolCallLimitMiddleware**: Enforces tool call count limits
+
+### Model and Tool Routing
+
+- **ModelRouterMiddleware**: Routes between different models based on conditions
+- **LLMToolSelectorMiddleware**: Uses an LLM to select which tools are relevant to the query
+- **ProviderToolSearchMiddleware**: Defers tools behind provider-native tool search (Anthropic, OpenAI)
+- **AutoModeMiddleware**: Allows low-risk tool calls and blocks risky calls using a decision model
+
+### Conversation and State Management
+
+- **HumanInTheLoopMiddleware**: Pauses for human approval before tool execution, with support for edits and rejections
+- **ContextEditingMiddleware**: Edits conversation context (messages/state)
+- **SummarizationMiddleware**: Summarizes conversation history to reduce context window usage
+- **TodoListMiddleware**: Provides task planning and todo list management
+
+### Security and Data Protection
+
+- **PiiMiddleware**: Detects and redacts personally identifiable information
+- **ShellToolMiddleware**: Provides safe shell command execution with configurable execution policies
+
+### Integration and Testing
+
+- **FilesystemFileSearchMiddleware**: Integrates file search capabilities for local file retrieval
+- **LLMToolEmulator**: Emulates tools using an LLM instead of executing them (useful for testing)
 
 ## Tracing and Observability
 
