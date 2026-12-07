@@ -4696,6 +4696,73 @@ def test_gpt_6_tools_use_responses_api() -> None:
     assert "messages" not in payload
 
 
+def _list_pods(namespace: str, field_selector: str | None = None) -> str:
+    """List pods, optionally filtered by a field selector."""
+    return namespace
+
+
+def _function_tools(payload: dict) -> list[dict]:
+    return [tool for tool in payload["tools"] if tool["type"] == "function"]
+
+
+def test_responses_api_sends_unset_strict_as_false() -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+    bound = llm.bind_tools([_list_pods])
+    assert isinstance(bound, RunnableBinding)
+
+    payload = llm._get_request_payload([HumanMessage("hi")], **bound.kwargs)
+
+    assert [tool["strict"] for tool in _function_tools(payload)] == [False]
+
+
+@pytest.mark.parametrize("strict", [True, False])
+def test_responses_api_keeps_explicit_strict(strict: bool) -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+    bound = llm.bind_tools([_list_pods], strict=strict)
+    assert isinstance(bound, RunnableBinding)
+
+    payload = llm._get_request_payload([HumanMessage("hi")], **bound.kwargs)
+
+    assert [tool["strict"] for tool in _function_tools(payload)] == [strict]
+
+
+def test_responses_api_defaults_strict_on_responses_format_tools() -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+    tools = [
+        {"type": "function", "name": "a", "parameters": {"type": "object"}},
+        {
+            "type": "function",
+            "name": "b",
+            "parameters": {"type": "object"},
+            "strict": True,
+        },
+        {"type": "web_search"},
+    ]
+
+    payload = llm._get_request_payload([HumanMessage("hi")], tools=tools)
+
+    assert payload["tools"] == [
+        {
+            "type": "function",
+            "name": "a",
+            "parameters": {"type": "object"},
+            "strict": False,
+        },
+        tools[1],
+        {"type": "web_search"},
+    ]
+
+
+def test_chat_completions_leaves_unset_strict_out() -> None:
+    llm = ChatOpenAI(model="gpt-4.1", use_responses_api=False)
+    bound = llm.bind_tools([_list_pods])
+    assert isinstance(bound, RunnableBinding)
+
+    payload = llm._get_request_payload([HumanMessage("hi")], **bound.kwargs)
+
+    assert "strict" not in payload["tools"][0]["function"]
+
+
 @pytest.mark.parametrize("use_responses_api", [False, True])
 def test_gpt_5_1_temperature_with_reasoning_effort_none(
     use_responses_api: bool,

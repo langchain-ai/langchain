@@ -2640,7 +2640,10 @@ class BaseChatOpenAI(BaseChatModel):
                 provided in the tool definition. The input schema will also be validated according to the
                 [supported schemas](https://platform.openai.com/docs/guides/structured-outputs/supported-schemas?api-mode=responses#supported-schemas).
                 If `False`, input schema will not be validated and model output will not
-                be validated. If `None`, `strict` argument will not be passed to the model.
+                be validated. If `None`, `strict` is not passed to the Chat Completions
+                API, and the Responses API gets `strict: False`. The Responses API
+                otherwise converts tools to strict mode, which makes every parameter
+                required, so the model invents values for optional parameters.
             parallel_tool_calls: Set to `False` to disable parallel tool use.
                 Defaults to `None` (no specification, which allows parallel tool use).
             response_format: Optional schema to format model response. If provided
@@ -4857,6 +4860,18 @@ def _get_last_messages(
     return messages, None
 
 
+def _default_strict_off(tool: dict) -> dict:
+    """Send a Responses function tool with `strict: False` unless it sets `strict`.
+
+    The Responses API converts a function tool sent without `strict` to strict mode,
+    which makes every parameter required: the model then fills in optional parameters
+    it would have left out, inventing a value (often `""`) for one with no default.
+    """
+    if "strict" in tool:
+        return tool
+    return {**tool, "strict": False}
+
+
 def _construct_responses_api_payload(
     messages: Sequence[BaseMessage], payload: dict
 ) -> dict:
@@ -4891,7 +4906,13 @@ def _construct_responses_api_payload(
             # responses api: {"type": "function", "name": "...", "description": "...", "parameters": {...}, "strict": ...}  # noqa: E501
             if tool["type"] == "function" and "function" in tool:
                 extra = {k: v for k, v in tool.items() if k not in ("type", "function")}
-                new_tools.append({"type": "function", **tool["function"], **extra})
+                new_tools.append(
+                    _default_strict_off(
+                        {"type": "function", **tool["function"], **extra}
+                    )
+                )
+            elif tool["type"] == "function":
+                new_tools.append(_default_strict_off(tool))
             else:
                 if tool["type"] == "image_generation":
                     # Handle partial images (not yet supported)
