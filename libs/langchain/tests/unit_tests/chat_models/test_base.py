@@ -128,51 +128,11 @@ def test_configurable() -> None:
     for method in ("get_num_tokens", "get_num_tokens_from_messages"):
         assert hasattr(model_with_config, method)
 
+    from langchain_openai import ChatOpenAI
+
     assert model_with_config.model_dump() == {  # type: ignore[attr-defined]
         "name": None,
-        "bound": {
-            "name": None,
-            "disable_streaming": False,
-            "disabled_params": None,
-            "model_name": OPENAI_TEST_MODEL,
-            "temperature": None,
-            "model_kwargs": {},
-            "openai_api_key": SecretStr("foo"),
-            "openai_api_base": None,
-            "openai_organization": None,
-            "openai_proxy": None,
-            "output_version": None,
-            "request_timeout": None,
-            "max_retries": None,
-            "presence_penalty": None,
-            "reasoning": None,
-            "reasoning_effort": None,
-            "verbosity": None,
-            "frequency_penalty": None,
-            "context_management": None,
-            "include": None,
-            "seed": None,
-            "prompt_cache_options": None,
-            "service_tier": None,
-            "logprobs": None,
-            "top_logprobs": None,
-            "logit_bias": None,
-            "streaming": False,
-            "n": None,
-            "top_p": None,
-            "truncation": None,
-            "max_tokens": None,
-            "tiktoken_model_name": None,
-            "default_headers": None,
-            "default_query": None,
-            "stop": None,
-            "store": None,
-            "extra_body": None,
-            "include_response_headers": False,
-            "stream_usage": True,
-            "use_previous_response_id": False,
-            "use_responses_api": None,
-        },
+        "bound": ChatOpenAI(model=OPENAI_TEST_MODEL).model_dump(),
         "kwargs": {
             "tools": [
                 {
@@ -247,17 +207,17 @@ def test_configurable_with_default() -> None:
 
     model_with_config = model_with_tools.with_config(
         RunnableConfig(tags=["foo"]),
-        configurable={"bar_model": "claude-sonnet-4-5-20250929"},
+        configurable={"bar_model": "claude-sonnet-5-5", "bar_max_tokens": 64000},
     )
 
-    assert model_with_config.model == "claude-sonnet-4-5-20250929"  # type: ignore[attr-defined]
+    assert model_with_config.model == "claude-sonnet-5-5"  # type: ignore[attr-defined]
 
     assert model_with_config.model_dump() == {  # type: ignore[attr-defined]
         "name": None,
         "bound": {
             "name": None,
             "disable_streaming": False,
-            "model": "claude-sonnet-4-5-20250929",
+            "model": "claude-sonnet-5-5",
             "mcp_servers": None,
             "max_tokens": 64000,
             "temperature": None,
@@ -273,6 +233,7 @@ def test_configurable_with_default() -> None:
             "context_management": None,
             "container": None,
             "anthropic_api_key": SecretStr("bar"),
+            "anthropic_auth_token": None,
             "betas": None,
             "default_headers": None,
             "model_kwargs": {},

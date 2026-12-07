@@ -6,6 +6,8 @@ tags: ["chat-models", "language-models", "streaming", "tool-calling", "caching",
 sources:
   - id: openwiki-source-c52037e7b642f7ac5a7642a8
     resource: repo://libs/core/langchain_core/language_models/chat_models.py
+  - id: openwiki-source-77dc1fb726463969f9d53658
+    resource: repo://libs/core/langchain_core/messages/ai.py
   - id: openwiki-source-b32b84365d17276620c41ebc
     resource: repo://libs/core/langchain_core/messages/base.py
   - id: openwiki-source-c479d4fffee5cf62576699e4
@@ -17,7 +19,7 @@ sources:
 generated: { by: "openwiki/0.5.0", at: "2026-11-16T08:30:18.041Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-18T08:17:15.497Z
+    at: 2026-12-07T08:19:44.984Z
 ---
 
 # Chat Models: Core Abstractions and Protocol

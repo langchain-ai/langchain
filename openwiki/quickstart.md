@@ -40,10 +40,10 @@ sources:
     resource: repo://libs/partners/openai/langchain_openai/__init__.py
   - id: openwiki-source-48ce5ee900993294d349b4e8
     resource: repo://libs/standard-tests/langchain_tests/__init__.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-16T08:30:18.041Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-18T08:17:15.497Z
+    at: 2026-12-07T08:19:44.984Z
 ---
 
 ## Welcome to LangChain Development
@@ -60,9 +60,9 @@ LangChain is organized as a **three-layer architecture** in `/libs/`:
 
 ```
 /libs/
-├── core/              # langchain-core (v1.8.1): Base abstractions (Runnable, BaseChatModel, tools, prompts, messages)
-├── langchain/         # langchain-classic (v1.0.8): Legacy orchestration layer (no new features)
-├── langchain_v1/      # langchain (v1.5.0): Agent orchestration, factory, middleware
+├── core/              # langchain-core (v1.8.6): Base abstractions (Runnable, BaseChatModel, tools, prompts, messages)
+├── langchain/         # langchain-classic (v1.1.0): Legacy orchestration layer (no new features)
+├── langchain_v1/      # langchain (v1.5.2): Agent orchestration, factory, middleware
 ├── partners/          # Provider-specific integrations (OpenAI, Anthropic, Ollama, etc.)
 ├── standard-tests/    # Shared test suites for component conformance
 ├── text-splitters/    # Text splitting utilities
@@ -233,12 +233,12 @@ Use the table below to route to detailed documentation:
 | **Integrate OpenAI (ChatGPT, o1, etc.)** | [OpenAI Integration](/openwiki/integrations/openai-provider.md) | ChatOpenAI, Responses API, vision, streaming, tool calling, Azure |
 | **Understand the architecture** | [Architecture Overview](/openwiki/architecture.md) | Three-layer design, dependency flow, core vs. orchestration vs. partners |
 | **Work with chat models** | [Chat Models](/openwiki/concepts/chat-models.md) | BaseChatModel protocol, streaming, tool binding, structured output |
-| **Initialize models dynamically** | [Model Initialization](/openwiki/workflows/model-initialization.md) | init_chat_model factory, provider:model syntax, fallback chains |
-| **Compose components (chains, pipelines)** | [Runnables](/openwiki/concepts/runnables.md), [Composability](/openwiki/workflows/composability.md) | Runnable protocol, \| operator, branching, retry, fallback |
+| **Initialize models dynamically** | [Model Initialization](/openwiki/reference/model-initialization.md) | init_chat_model factory, provider:model syntax, fallback chains |
+| **Compose components (chains, pipelines)** | [Runnables](/openwiki/concepts/runnables.md), [Composability](/openwiki/reference/composability.md) | Runnable protocol, \| operator, branching, retry, fallback |
 | **Work with tools** | [Tools](/openwiki/concepts/tools.md) | BaseTool, schema generation, tool calling, result handling |
 | **Stream responses** | [Streaming](/openwiki/streaming.md) | Token-by-token output, streaming across components |
-| **Enforce response formats** | [Structured Output](/openwiki/workflows/structured-output.md) | JSON schemas, response validation, typed outputs |
-| **Write middleware** | [Middleware](/openwiki/workflows/middleware.md) | Middleware types, composition, custom hooks |
+| **Enforce response formats** | [Structured Output](/openwiki/reference/structured-output.md) | JSON schemas, response validation, typed outputs |
+| **Write middleware** | [Middleware](/openwiki/reference/middleware.md) | Middleware types, composition, custom hooks |
 | **Trace agent execution** | [Agent Execution](/openwiki/workflows/agent-execution.md) | Runtime lifecycle, loop control, state transitions |
 | **Add observability** | [Callbacks](/openwiki/concepts/callbacks.md) | Callback manager, LangSmith integration, logging |
 | **Write unit/integration tests** | [Unit Testing](/openwiki/testing/unit-tests.md), [Integration Testing](/openwiki/testing/integration-tests.md) | Test structure, fixtures, mocking, VCR cassettes |
@@ -282,7 +282,7 @@ core/
 └── pyproject.toml        # Package deps and metadata
 ```
 
-**langchain/** — Legacy orchestration layer (langchain-classic v1.0.8, read-only)
+**langchain/** — Legacy orchestration layer (langchain-classic v1.1.0, read-only)
 ```
 langchain/
 ├── langchain_classic/    # Legacy package (no new features)
@@ -291,7 +291,7 @@ langchain/
 └── pyproject.toml
 ```
 
-**langchain_v1/** — Modern agent orchestration (langchain package v1.5.0)
+**langchain_v1/** — Modern agent orchestration (langchain package v1.5.2)
 ```
 langchain_v1/
 ├── langchain/
@@ -362,7 +362,7 @@ Decide what you want to work on using the [Quick Navigation](#quick-navigation-t
 ### 2. Read the Contributing Guide
 
 Before coding, read:
-- **[AGENTS.md](repo://AGENTS.md)** — Conventions, style, and PR expectations
+- **[AGENTS.md](/AGENTS.md)** — Conventions, style, and PR expectations
 - **Relevant wiki page** — Deep context on your area (see table above)
 
 ### 3. Set Up Your Package
@@ -398,7 +398,7 @@ git commit -m "type(scope): description"
 git push origin your-branch
 ```
 
-See [AGENTS.md](repo://AGENTS.md) for commit conventions and branch naming (`<username>/<scope>/<description>`).
+See [AGENTS.md](/AGENTS.md) for commit conventions and branch naming (`<username>/<scope>/<description>`).
 
 Pre-commit hooks will run automatically. If they fail, fix and commit again.
 
@@ -481,7 +481,7 @@ make format && make lint && make test
 
 ## Next Steps
 
-1. **Read [AGENTS.md](repo://AGENTS.md)** for contributing conventions
+1. **Read [AGENTS.md](/AGENTS.md)** for contributing conventions
 2. **Pick a wiki page** from [Quick Navigation](#quick-navigation-to-major-areas) matching your task
 3. **Clone, setup, and make your first change**
 4. **Run `make format lint test`** to validate locally

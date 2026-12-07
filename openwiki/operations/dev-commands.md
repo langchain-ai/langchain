@@ -1,9 +1,20 @@
 ---
 type: "Developer Tools & Commands"
-title: "Development Commands and Local Setup"
-description: "Quick reference for uv, make, lint, test, and type-checking commands in the LangChain monorepo, including environment setup, pre-commit hooks, and testing workflows."
-tags: [development, build, testing, linting, typing, uv, make, pre-commit, local-setup]
+title: "Development Commands and CI/CD Workflows"
+description: "Comprehensive reference for uv, make, and pytest commands for local development, plus CI/CD workflows for testing, linting, and releasing LangChain packages."
+tags: [development, build, testing, linting, typing, uv, make, pre-commit, CI/CD, GitHub Actions]
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-07T08:19:44.984Z
 sources:
+  - id: openwiki-source-f35e7c44cc1805709393a581
+    resource: repo://.github/workflows/_lint.yml
+  - id: openwiki-source-c92cc62695c6def991956428
+    resource: repo://.github/workflows/_release.yml
+  - id: openwiki-source-4d9cccca7700db7220ec055e
+    resource: repo://.github/workflows/_test.yml
+  - id: openwiki-source-9069a5dd5fbb579fbd5470ce
+    resource: repo://.github/workflows/integration_tests.yml
   - id: openwiki-source-4d1645cb6317345817452838
     resource: repo://.pre-commit-config.yaml
   - id: openwiki-source-8f1875229ad4a704c8e20a06
@@ -18,15 +29,16 @@ sources:
     resource: repo://libs/Makefile
   - id: openwiki-source-a6e669bb11f217c6fbd06670
     resource: repo://libs/partners/anthropic/Makefile
-generated: { by: "openwiki/0.5.0", at: "2026-11-16T08:30:18.041Z" }
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-11-18T08:17:15.497Z
+generated: { by: "openwiki/0.5.0", at: "2026-12-07T08:19:44.984Z" }
 ---
 
 ## Overview
 
-The LangChain Python monorepo uses `uv` for dependency management, `make` for task automation, and `ruff`/`mypy` for code quality. This page provides a quick reference for common development commands and setup workflows.
+The LangChain Python monorepo uses `uv` for dependency management, `make` for task automation, and `ruff`/`mypy` for code quality. This page documents:
+
+- **Local development**: uv dependency setup, make commands for testing/linting/typing, pre-commit hooks
+- **CI/CD workflows**: GitHub Actions for unit testing (current and minimum versions), linting, integration testing, and release processes
+- **Environment configuration**: Dependency groups, environment variables, lock file management
 
 ## Initial Setup
 
@@ -435,6 +447,106 @@ uv run --group test pytest tests/unit_tests/agents/ -x
 # Use in make
 make test PYTEST_EXTRA="-x"
 ```
+
+## CI/CD Workflows
+
+The repository uses GitHub Actions workflows to automate testing, linting, and release processes. Understanding these workflows helps predict test results locally before pushing.
+
+### Unit Testing Workflow (`_test.yml`)
+
+Triggered on pull requests and scheduled runs:
+
+- **Purpose**: Run unit tests with both current and minimum supported dependency versions to ensure compatibility
+- **Working Directory**: Specified per package (e.g., `libs/core`, `libs/partners/anthropic`)
+- **Python Versions**: Each package specifies supported versions (e.g., 3.10–3.14)
+- **Job Steps**:
+  1. Checkout code
+  2. Set up Python + uv with caching (cache-suffix: `test-<package>`)
+  3. Install test dependencies: `uv sync --group test --dev`
+  4. Run unit tests: `make test PYTEST_EXTRA=-q`
+  5. Calculate minimum dependency versions from `pyproject.toml`
+  6. Re-run tests with minimum versions to verify backward compatibility
+  7. Verify working directory is clean (no unintended files modified)
+
+**Key Details**:
+- Tests run with `UV_FROZEN=true` and `UV_NO_SYNC=true` to use pre-computed lock files
+- Each job has 20-minute timeout
+- Minimum version testing only runs if minimum versions can be calculated
+
+### Linting Workflow (`_lint.yml`)
+
+Runs linting and type checks on code changes:
+
+- **Purpose**: Enforce code quality and style consistency across packages
+- **Job Steps**:
+  1. Set up Python + uv
+  2. Install lint and typing dependencies: `uv sync --group lint --group typing`
+  3. Lint package code: `make lint_package`
+  4. Install test dependencies (depends on package type)
+  5. Lint test code: `make lint_tests`
+
+**Output**: Uses `RUFF_OUTPUT_FORMAT: github` to show violations as inline GitHub annotations
+
+### Integration Testing Workflow (`integration_tests.yml`)
+
+Scheduled daily (1 PM UTC) or manual dispatch:
+
+- **Purpose**: Test compatibility with live APIs and external services
+- **Matrix Configuration**:
+  - Python versions: defaults to 3.11 and 3.14, overridable per input
+  - Working directories: defaults to partner packages (openai, anthropic, fireworks, groq, etc.)
+  - Supports manual override via `working-directory-override` parameter
+  - Supports exclusion via comma-separated `exclude` parameter
+- **Dynamic Matrix**: The `compute-matrix` job generates test matrix based on inputs
+- **Job Steps**:
+  1. Checkout main repo and external repos (google, aws)
+  2. Authenticate to Google Cloud (via OIDC) and AWS
+  3. Organize external library structure into monorepo layout
+  4. Set up Python + uv
+  5. Install dependencies: `uv sync --group test --group test_integration`
+  6. For external packages, overlay local editable installs to test current branch
+  7. Build LangSmith metadata (GitHub context, run info)
+  8. Run integration tests with full credentials and tracing enabled
+- **Environment**: "Scheduled testing" with access to secrets and API keys
+- **Concurrency**: Serialized per (working-directory, python-version) to prevent race conditions with shared live APIs
+
+**Key Details**:
+- Sets `LANGSMITH_TRACING: true` and routes traces to LangSmith for observability
+- Tags traces with package name, Python version, and git SHA
+- 30-minute timeout per job
+- Fail-fast disabled so all packages are tested even if one fails
+
+### Release Workflow (`_release.yml`)
+
+Manually triggered to publish packages to PyPI:
+
+- **Purpose**: Build and publish distribution packages with version validation and security checks
+- **Working Directory**: Specified as short name (e.g., `core`, `anthropic`) or full path override
+- **Configuration Inputs**:
+  - `release-version`: Expected version (must match `pyproject.toml`)
+  - `dangerous-nonmaster-release`: Allow releases from non-master branches (hotfix only)
+  - `allow-prereleases`: Enable prerelease dependency resolution
+  - `skip-prior-published-package-checks`: Skip testing prior packages against new core
+- **Build Job** (`build`):
+  - Only runs from `master` branch (or with override)
+  - Environment: "Release" (for trusted publishing credentials)
+  - Timeout: 20 minutes
+  - Steps:
+    1. Checkout code (without credentials)
+    2. Set up Python + uv
+    3. Validate release bypasses if any are enabled
+    4. Check version: Extract from `pyproject.toml`, verify not already published on PyPI
+    5. Build distribution: `uv build` creates wheels and sdist
+    6. Compute SHA256 checksums of dist files
+  - Outputs: package name, version, checksums (passed to publish job)
+- **Security Pattern**: Build job separated from publish job to prevent credential exposure to untrusted build code
+
+**Key Details**:
+- Uses `UV_FROZEN=true` and `UV_NO_SYNC=true` for reproducible builds
+- PyPI version lookup prevents accidental republishing
+- Supports prerelease versions (e.g., `0.1.0rc1`)
+- Release notes can be prepended to auto-generated notes
+- Publish job uses PyPA's trusted publishing (OpenID Connect) instead of PyPI tokens
 
 ## Per-Package Development Workflow
 

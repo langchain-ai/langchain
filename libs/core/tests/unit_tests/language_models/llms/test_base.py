@@ -16,6 +16,7 @@ from langchain_core.language_models import (
     FakeListLLM,
 )
 from langchain_core.language_models._utils import _filter_invocation_params_for_tracing
+from langchain_core.messages import HumanMessage
 from langchain_core.outputs import Generation, GenerationChunk, LLMResult
 from langchain_core.tracers.context import collect_runs
 from tests.unit_tests.fake.callbacks import (
@@ -413,3 +414,12 @@ async def test_llm_invocation_params_filtered_in_stream() -> None:
         run = cb.traced_runs[0]
         # Verify the run was traced
         assert run.extra is not None
+
+
+def test_llm_invoke_accepts_single_message() -> None:
+    llm = FakeListLLM(responses=["ok"])
+
+    assert llm._convert_input(HumanMessage(content="hello")).to_string() == (
+        "Human: hello"
+    )
+    assert llm.invoke(HumanMessage(content="hello")) == "ok"

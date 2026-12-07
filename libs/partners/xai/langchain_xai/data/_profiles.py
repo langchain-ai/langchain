@@ -38,6 +38,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-4.20-0309-reasoning": {
         "name": "Grok 4.20 (Reasoning)",
@@ -61,6 +64,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-4.20-multi-agent-0309": {
         "name": "Grok 4.20 Multi-Agent",
@@ -84,6 +90,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-4.3": {
         "name": "Grok 4.3",
@@ -114,6 +123,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
             "high",
         ],
         "reasoning_effort_default": "low",
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-4.5": {
         "name": "Grok 4.5",
@@ -137,6 +149,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-4.6": {
         "name": "Grok 4.6",
@@ -160,6 +175,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-4.7": {
         "name": "Grok 4.7",
@@ -183,29 +201,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
-    },
-    "grok-build-0.1": {
-        "name": "Grok Build 0.1",
-        "release_date": "2026-04-16",
-        "last_updated": "2026-04-16",
-        "open_weights": False,
-        "max_input_tokens": 256000,
-        "max_output_tokens": 256000,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": False,
-        "pdf_inputs": True,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": True,
-        "temperature": True,
-        "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-imagine-image": {
         "name": "Grok Imagine Image",

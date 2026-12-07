@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fcdfbfc0e0148d7dc9d8f158d564ec236dd100f726f4392a4966953dbf8a86d1",
+  "pageVersion": "sha256:c7847153aefd552cf6dc989b0c098028c622055f0d024ce63ca4d68337c1c206",
   "claims": [
     {
       "id": "claim_b85084bee91348b586c4dc2140796ec8",
@@ -12,7 +12,7 @@
         },
         {
           "resource": "repo://libs/langchain_v1/langchain/chat_models/base.py",
-          "version": "repo-file-v1:sha256:f7f72ce44cb3b7c903fc61046c92d1cefc57c55ef7cb1383984dd6a34d9a8282"
+          "version": "repo-file-v1:sha256:a262e7462be3fce14895904553d43f5b33569ebafe6487677591800789c79f53"
         }
       ]
     },
@@ -115,6 +115,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-16T08:30:18.041Z"
+    "at": "2026-12-07T08:19:44.984Z"
   }
 }

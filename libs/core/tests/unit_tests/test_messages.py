@@ -996,7 +996,11 @@ def test_merge_tool_calls_parallel_same_index() -> None:
 
 def test_tool_message_serdes() -> None:
     message = ToolMessage(
-        "foo", artifact={"bar": {"baz": 123}}, tool_call_id="1", status="error"
+        "foo",
+        artifact={"bar": {"baz": 123}},
+        tool_call_id="1",
+        status="error",
+        id="msg-1",
     )
     ser_message = {
         "lc": 1,
@@ -1005,6 +1009,7 @@ def test_tool_message_serdes() -> None:
         "kwargs": {
             "content": "foo",
             "type": "tool",
+            "id": "msg-1",
             "tool_call_id": "1",
             "artifact": {"bar": {"baz": 123}},
             "status": "error",
@@ -1020,7 +1025,7 @@ class BadObject:
 
 def test_tool_message_ser_non_serializable() -> None:
     bad_obj = BadObject()
-    message = ToolMessage("foo", artifact=bad_obj, tool_call_id="1")
+    message = ToolMessage("foo", artifact=bad_obj, tool_call_id="1", id="msg-1")
     ser_message = {
         "lc": 1,
         "type": "constructor",
@@ -1028,6 +1033,7 @@ def test_tool_message_ser_non_serializable() -> None:
         "kwargs": {
             "content": "foo",
             "type": "tool",
+            "id": "msg-1",
             "tool_call_id": "1",
             "artifact": {
                 "lc": 1,
@@ -1044,7 +1050,9 @@ def test_tool_message_ser_non_serializable() -> None:
 
 
 def test_tool_message_to_dict() -> None:
-    message = ToolMessage("foo", artifact={"bar": {"baz": 123}}, tool_call_id="1")
+    message = ToolMessage(
+        "foo", artifact={"bar": {"baz": 123}}, tool_call_id="1", id="msg-1"
+    )
     expected = {
         "type": "tool",
         "data": {
@@ -1054,7 +1062,7 @@ def test_tool_message_to_dict() -> None:
             "artifact": {"bar": {"baz": 123}},
             "type": "tool",
             "name": None,
-            "id": None,
+            "id": "msg-1",
             "tool_call_id": "1",
             "status": "success",
         },
@@ -1064,17 +1072,24 @@ def test_tool_message_to_dict() -> None:
 
 
 def test_tool_message_repr() -> None:
-    message = ToolMessage("foo", artifact={"bar": {"baz": 123}}, tool_call_id="1")
+    message = ToolMessage(
+        "foo", artifact={"bar": {"baz": 123}}, tool_call_id="1", id="msg-1"
+    )
     expected = (
-        "ToolMessage(content='foo', tool_call_id='1', artifact={'bar': {'baz': 123}})"
+        "ToolMessage(content='foo', id='msg-1', tool_call_id='1', "
+        "artifact={'bar': {'baz': 123}})"
     )
     actual = repr(message)
     assert expected == actual
 
 
 def test_tool_message_str() -> None:
-    message = ToolMessage("foo", artifact={"bar": {"baz": 123}}, tool_call_id="1")
-    expected = "content='foo' tool_call_id='1' artifact={'bar': {'baz': 123}}"
+    message = ToolMessage(
+        "foo", artifact={"bar": {"baz": 123}}, tool_call_id="1", id="msg-1"
+    )
+    expected = (
+        "content='foo' id='msg-1' tool_call_id='1' artifact={'bar': {'baz': 123}}"
+    )
     actual = str(message)
     assert expected == actual
 
