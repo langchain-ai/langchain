@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:7b9dc93f2bba5d1aa23c103664ae58a744dc99c86d1ce0aedac0a952ba196b8a",
+  "pageVersion": "sha256:f2931de06f644b6762346aee379febe18b2b16c128f2cd9e0fd1e1a4d8787e7d",
   "claims": [
     {
       "id": "claim_37a46b11c73844ac8d4d5ee6f2f737c6",
@@ -96,23 +96,87 @@
     },
     {
       "id": "claim_8102924c009340e0b348b7932739567e",
-      "statement": "Built-in middleware implementations in LangChain cover common agent patterns including ModelRetryMiddleware for retry logic with exponential backoff, ModelFallbackMiddleware for model fallback, ToolRetryMiddleware for tool retries, ToolErrorMiddleware for error conversion, HumanInTheLoopMiddleware for approval workflows, ModelRouterMiddleware for conditional model routing, ContextEditingMiddleware for message/state editing, SummarizationMiddleware for history summarization, PiiMiddleware for data redaction, FileSearchMiddleware for file search integration, ShellToolMiddleware for shell command execution, ToolCallLimitMiddleware and ModelCallLimitMiddleware for execution limits.",
+      "statement": "Built-in middleware implementations in LangChain cover execution control and error handling (ModelRetryMiddleware for exponential backoff retries, ModelFallbackMiddleware for model fallback, ModelRefusalMiddleware for refusal exceptions, ToolRetryMiddleware for tool retries, ToolErrorMiddleware for error conversion, ModelCallLimitMiddleware and ToolCallLimitMiddleware for execution limits), model and tool routing (ModelRouterMiddleware for conditional routing, LLMToolSelectorMiddleware for LLM-based tool selection, ProviderToolSearchMiddleware for provider-native tool search, AutoModeMiddleware for risk-based tool execution), conversation management (HumanInTheLoopMiddleware for approval workflows with edits, ContextEditingMiddleware for message/state editing, SummarizationMiddleware for history summarization, TodoListMiddleware for task planning), security (PiiMiddleware for data redaction, ShellToolMiddleware for safe shell execution), and integration/testing (FilesystemFileSearchMiddleware for file search, LLMToolEmulator for tool emulation).",
       "evidence": [
         {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/__init__.py",
+          "version": "repo-file-v1:sha256:b442784cecad802b1e49de0766e8a4ed4d230b7e22abde800dc02d063b5231e6"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/auto_mode.py",
+          "version": "repo-file-v1:sha256:a824c27c6170727dafcc58bbd9b3f3eeefff13a457c407b77d6791bafd7a9e25"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/context_editing.py",
+          "version": "repo-file-v1:sha256:76bd1fb5b2e2f96dcfe490ff66aa39d19a32361a91e0ef9825eb3978b045405b"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/file_search.py",
+          "version": "repo-file-v1:sha256:0c49760855323f0d931f14e11f5db4ee5caffff79b32e3ded03fbdbcec459eae"
+        },
+        {
           "resource": "repo://libs/langchain_v1/langchain/agents/middleware/human_in_the_loop.py",
-          "version": "repo-file-v1:sha256:b04fe5774538e0639780896e32ba2e3b00c65864ad79962376ca4960e583c18b"
+          "version": "repo-file-v1:sha256:1485864f87adc5e2ab3a279a284d678abbe6a6921530f100c9d6a002f6d9ab82"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_call_limit.py",
+          "version": "repo-file-v1:sha256:55c6d70da0a684cc4003c7acdf48ed316b43a8c1f6799f313d97c56a5973f5a3"
         },
         {
           "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_fallback.py",
           "version": "repo-file-v1:sha256:7c38fcb90f7129b991eb5d3cc6efb0f63c3a982032ed2fee0dddc82c06500415"
         },
         {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_refusal.py",
+          "version": "repo-file-v1:sha256:b9404eadb48b518047508c007d4cfbc24f34c8ce9893286a5ee31ccc2c135f51"
+        },
+        {
           "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_retry.py",
           "version": "repo-file-v1:sha256:df8eb377fb71f6796b6ab39ce0667ba7f90eb9c2fb0be61485b43850d918f5b3"
         },
         {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/model_router.py",
+          "version": "repo-file-v1:sha256:dbbfd6af5af27ad76a4827cb9124287c65adeef1c7b94b675324e8d7438403d0"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/pii.py",
+          "version": "repo-file-v1:sha256:5fff4ef3a73ed4dba2115cc537158dfca244e499cc5697a15ba5a3c543918b93"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/provider_tool_search.py",
+          "version": "repo-file-v1:sha256:3fe2bd221721d83dc15279d050a7a8c928bff84ae0463a70bdb34fbb6789cad2"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/shell_tool.py",
+          "version": "repo-file-v1:sha256:e4dffbe341c4654670d083bd4a7fe4a2b006d8f8b6e72414a99d1e144b5825b3"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/summarization.py",
+          "version": "repo-file-v1:sha256:11f76e02675ecedb4563fd6b8c80b3071103b26f43b15f577a6b378d99186209"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/todo.py",
+          "version": "repo-file-v1:sha256:7e6e64b2d85a21f24d304b944a1189d70efcf2f2dc4726de5943354e076b5221"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/tool_call_limit.py",
+          "version": "repo-file-v1:sha256:134da54b7ae6bf5451ee57cf7f7b06edf09d8c2bc6ec97bdc9279dff596b0fef"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/tool_emulator.py",
+          "version": "repo-file-v1:sha256:071e5b43074b6859e1b070bb2ce0885a396dd444d2b73d31d4d40e6f252a6d51"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/tool_error.py",
+          "version": "repo-file-v1:sha256:3bba2a45edd577157854eb27f913391623441956d37d6cce703c80c2b51f95c7"
+        },
+        {
           "resource": "repo://libs/langchain_v1/langchain/agents/middleware/tool_retry.py",
           "version": "repo-file-v1:sha256:c60658ccdc6be6728005cc5178b5448d5c994c3c9e9068243c96189e27cfd97d"
+        },
+        {
+          "resource": "repo://libs/langchain_v1/langchain/agents/middleware/tool_selection.py",
+          "version": "repo-file-v1:sha256:d90ebb2fbbf70be73a32c87199b29fa495c32bdebdbb6f9f329ba569c264447e"
         }
       ]
     },
@@ -157,6 +221,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-02T08:22:09.653Z"
+    "at": "2026-12-07T08:19:44.984Z"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:cb38dac59534a55cb067284ed966cb74a73ce1c43c1b66e8498ead8b78952b9f",
+  "pageVersion": "sha256:f087a7e7316ef29462e0cb1f26998691e489025813ceed43aff3b9a0bde66bd1",
   "claims": [
     {
       "id": "claim_bdde90f4e5f6413f8214fe7e80b66a9a",
@@ -226,15 +226,15 @@
     },
     {
       "id": "claim_5bdc88ea150f403aa61aa3f236bc1234",
-      "statement": "AnyStr class in tests.unit_tests.agents.any_str matches any string with optional prefix or regex pattern; enables test assertions independent of generated UUIDs; _AnyIdHumanMessage and _AnyIdToolMessage helpers set id field to AnyStr() after message creation.",
+      "statement": "AnyStr class in tests.unit_tests.agents.any_str matches any string with optional prefix or regex pattern; enables test assertions independent of generated UUIDs; _AnyIdHumanMessage and _AnyIdToolMessage helpers set id field to _AnyId() (AnyStr subclass) after message creation to match any id including None.",
       "evidence": [
         {
           "resource": "repo://libs/langchain_v1/tests/unit_tests/agents/any_str.py#L1-L19",
           "version": "repo-lines-v1:sha256:d536f467021365d28da8807ad8c4ef3398066145a4e749f8e30dab57a844857c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MzAzMzMzMTJjNGM5YzIyMzNiYjAyNzYyYmQ0OTgyMDNiMWMzYmYwNTI3NjE0NzM1NjkzYjRiNzlmNmQxNjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5YzYwNWU1NTU0ZjEwYWZlYmU1ZDk1YmQ5MTcxNjAzZGU1ZjU5YmYwZTFiNWMxMzRmZjgyZTgwYWJhN2E2YzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://libs/langchain_v1/tests/unit_tests/agents/messages.py#L1-L28",
-          "version": "repo-lines-v1:sha256:001f07efccb0eb6e4249bfdca620e83aa9f6e070fbfcf4d577048c65da252b28:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ODMzODI1YWNmNDY1MzNlN2NiMjgyNGJiY2M2NDFiZmUwOTMzZjg4YmUwNDM2OWUzZTAxNzM3NmU5YTJmMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkZTBhMWNkMWFkNzhjNzZiM2ViY2VhYmJkYThkYmI0MTMwYzhkMGE0Y2U4MzQ0Y2RiN2MyZGIxNDg3ZGU1ZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://libs/langchain_v1/tests/unit_tests/agents/messages.py#L1-L39",
+          "version": "repo-lines-v1:sha256:89a80f2be409d0ba863d74ed20bedc38ff8873a139ac2433021d4a00a53a0376:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ODMzODI1YWNmNDY1MzNlN2NiMjgyNGJiY2M2NDFiZmUwOTMzZjg4YmUwNDM2OWUzZTAxNzM3NmU5YTJmMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkZTBhMWNkMWFkNzhjNzZiM2ViY2VhYmJkYThkYmI0MTMwYzhkMGE0Y2U4MzQ0Y2RiN2MyZGIxNDg3ZGU1ZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -261,6 +261,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-16T08:30:18.041Z"
+    "at": "2026-12-07T08:19:44.984Z"
   }
 }
