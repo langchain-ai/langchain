@@ -127,6 +127,20 @@ class _RecordingHandler(BaseCallbackHandler):
         self.events: list[tuple[str, uuid.UUID]] = []
         self.errors: list[BaseException] = []
         self.prompts: dict[uuid.UUID, str] = {}
+        # Sync callbacks run in an executor thread, so signal the test's loop safely.
+        self._loop = asyncio.get_running_loop()
+        self._recorded = asyncio.Event()
+
+    def _record(self, name: str, run_id: uuid.UUID) -> None:
+        self.events.append((name, run_id))
+        self._loop.call_soon_threadsafe(self._recorded.set)
+
+    async def wait_for_events(self, count: int) -> None:
+        """Wait until `count` callbacks have been recorded."""
+        async with asyncio.timeout(5):
+            while len(self.events) < count:
+                await self._recorded.wait()
+                self._recorded.clear()
 
     @override
     def on_chat_model_start(
@@ -137,20 +151,20 @@ class _RecordingHandler(BaseCallbackHandler):
         run_id: uuid.UUID,
         **kwargs: Any,
     ) -> None:
-        self.events.append(("start", run_id))
+        self._record("start", run_id)
         self.prompts[run_id] = str(messages[0][0].content)
 
     @override
     def on_llm_end(
         self, response: LLMResult, *, run_id: uuid.UUID, **kwargs: Any
     ) -> None:
-        self.events.append(("end", run_id))
+        self._record("end", run_id)
 
     @override
     def on_llm_error(
         self, error: BaseException, *, run_id: uuid.UUID, **kwargs: Any
     ) -> None:
-        self.events.append(("error", run_id))
+        self._record("error", run_id)
         self.errors.append(error)
 
     @property
@@ -234,6 +248,9 @@ async def test_abatch_cancel_ends_every_run(
         with pytest.raises(asyncio.CancelledError):
             await task
 
+    # `abatch` re-raises as soon as one prompt's call is cancelled; the others end
+    # their runs a moment later, in the executor that runs sync callbacks.
+    await handler.wait_for_events(len(inputs) * 2)
     assert sorted(handler.names) == ["error"] * 3 + ["start"] * 3
     assert all(isinstance(e, asyncio.CancelledError) for e in handler.errors)
 
