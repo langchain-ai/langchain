@@ -9,7 +9,6 @@ serving server's identity under `mcp.server`.
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING, Any, Final, Protocol, TypedDict
 
 import anyio
@@ -45,8 +44,6 @@ if TYPE_CHECKING:
     from fastmcp.client import Client
     from mcp.types import Tool
 
-
-logger = logging.getLogger(__name__)
 
 _TRANSPORT_FAILURES: Final = (
     httpx2.HTTPError,
@@ -359,8 +356,6 @@ async def as_langchain_tool(
             msg = _call_failure_message(tool.name, error)
             if msg is None:
                 raise
-            logger.warning("%s", msg)
-            logger.debug("MCP tool %r call failure detail", tool.name, exc_info=True)
             raise _MCPToolError([create_text_block(text=msg)]) from error
         return _convert_call_tool_result(result)
 
