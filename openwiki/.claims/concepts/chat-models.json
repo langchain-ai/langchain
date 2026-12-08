@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d7f0d9dd080313f3fb306ad3d5710bf83c5bd2e0fd0d5732428b39a6f7c45cd2",
+  "pageVersion": "sha256:1ca8e9f54aa376a9abcd06fb9cdb382d527a0ac320d1f66156728cc34b8a6be5",
   "claims": [
     {
       "id": "claim_106c015e2cd54bee94baf1f2020dab90",
@@ -27,8 +27,8 @@
       "statement": "Input normalization converts strings to StringPromptValue and message lists to ChatPromptValue before passing to _generate; provider implementations then convert BaseMessage to provider-specific formats.",
       "evidence": [
         {
-          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L461-L472",
-          "version": "repo-lines-v1:sha256:24287b0abdaea0feab7ef708f33a5c3586ce8ca68f42123671e789ee6437258d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExY2Y5ODYxZjhhMGI5MGJkYjMwOTUzMmI4NGVmMTIwMmM5Y2FlZWM1Y2Y1NzAzYjEzOTk1Y2M1YzUxYTg0ZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2MWUzYmZlZjJjZDZhZjhhZTUyYmYxYzNiYjllM2NiYTViYmYwZDI4ZDg1MTBlM2YzYWFjZGI2MWM4ZGJhNWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI2MTA1MDc4YTkyMGM3MWQxNzFmYjk5ZWJjYTQ1ZTM1ZWYyZjE2N2QwZWY2MzU0OGNhMTYwMmRiMjViNTczYjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3N2VjOGI3OTAxMWU0ZmM0Yjc5OTQ3ZjYxYmFkOTdhYzBmZGRlYmRjZWVjMjc0ZGE1ZDM2MjMwMGQyYzYxNTIifQ"
+          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L527-L540",
+          "version": "repo-lines-v1:sha256:649761b046fbef0f8c91259ad11b0252672589b7ff311bfc364eb1af2b584323:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExY2Y5ODYxZjhhMGI5MGJkYjMwOTUzMmI4NGVmMTIwMmM5Y2FlZWM1Y2Y1NzAzYjEzOTk1Y2M1YzUxYTg0ZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2MWUzYmZlZjJjZDZhZjhhZTUyYmYxYzNiYjllM2NiYTViYmYwZDI4ZDg1MTBlM2YzYWFjZGI2MWM4ZGJhNWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI2MTA1MDc4YTkyMGM3MWQxNzFmYjk5ZWJjYTQ1ZTM1ZWYyZjE2N2QwZWY2MzU0OGNhMTYwMmRiMjViNTczYjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3N2VjOGI3OTAxMWU0ZmM0Yjc5OTQ3ZjYxYmFkOTdhYzBmZGRlYmRjZWVjMjc0ZGE1ZDM2MjMwMGQyYzYxNTIifQ"
         }
       ]
     },
@@ -89,12 +89,12 @@
       "statement": "AIMessage output contains content (string or content blocks), tool_calls (ToolCall objects), additional_kwargs (provider-specific), response_metadata (token counts, finish reason), usage_metadata (normalized token counts), and id (run identifier).",
       "evidence": [
         {
-          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L112-L147",
-          "version": "repo-lines-v1:sha256:ba327855133eaa05319828d5d3d50551be383187d7bc66a8bb58d2a4afdd986f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwNTQ0MGE4YTg1NWYxZTE5OTc0NTYwYjc0MTcwMjM5ODJlY2M5ZDI2ZDNmOGRhYzE1NzE3NWY5MGE5MGIyN2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1ODM1MDk1Mjk2MGZlYjRkOGQ1YTM2MzIwNTBhMjcyYjM3MDBmODUzY2EyNGEzMDc5OWIzNjM0Y2ZlZjY1ZTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY4Yjg1Y2IyZmM5YWFjYTc0MDE3ZmU4MzM5ZTIzMmI1Y2YxZTU1NzZjMjYxYWVkOWZhNWQ4MzI1MGEyZWExNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVlYzhhODg2YTUyMjAwY2Q3ZmU5ZWZmMDgyOGFlYmU2MjY5NDFmMDcwNTY5NzYwNmZlZWUwMGU5MjE5MGY4YzIifQ"
+          "resource": "repo://libs/core/langchain_core/messages/ai.py#L160-L181",
+          "version": "repo-lines-v1:sha256:d9285d66b3ff292b940ef24fc07fc28bfb31977b9abf702027d23e40b3afa869:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhZGMyYWFlNjZjOGFhMTliNDE4MjA1ODFlYzg4MmY2NWRmOTljMzE3MWE4M2Q2ZDk3MTQyOTlmYjAyM2I5NzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyYjI1NzhkODVmMDU0N2ZhOTE3ZGE3YjE4ZDIwNzg5OTE4MjlhNTM4MmM3OTEyOGJlMTZmNmYxMDg4ZjdhYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllMGIyNzcyM2JkODk1OGVmM2NlMjc1ZmQ4YjU5Mzk2ZGIzYWJiOWU0ZjIwMjEwYzliMTIyYTk5OTYzMWJmYjEifQ"
         },
         {
-          "resource": "repo://libs/core/langchain_core/messages/base.py#L93-L140",
-          "version": "repo-lines-v1:sha256:95ab5ce8d98f184c673c5b219b10a20009c13c88f87638c9953436351b9a193f:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YWFlYjBkNzJlNzU4NDhiYWVmMDliMGJiMzU0MDY4MjJhZmFmYTQ4YzEwMWU2NDc5OTE4Yjg3YWFiOTU2YjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YTcxNTI1NzJlZTg0ZjEwOTA2Yzc0YjlmMmE5MjQzNGRkYWIwZTNjNDI4MTNiMDRlNTk3ZWZjZWM5NTFiMjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyOGVlZTRhYzUwYzgwY2I3ZTU5ZGUxNmEwZWM4MjllZGViYjRmNTJhZDkzMjk2NzNmN2JiMTA4NDBjODlkMTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwMjk2YjY3NzcwZWMxOWQ5ODA5ZWRiZGZlZDE3YmZkZDBiZDI0MDg5OGI5YTA4MzYxOTc1ZTM0MDUxMTQ5OTkifQ"
+          "resource": "repo://libs/core/langchain_core/messages/base.py#L93-L143",
+          "version": "repo-lines-v1:sha256:17562d83ea5b388a1a2f6466a2e15b86b57fe13448fdd6474698c6d1752c102b:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YWFlYjBkNzJlNzU4NDhiYWVmMDliMGJiMzU0MDY4MjJhZmFmYTQ4YzEwMWU2NDc5OTE4Yjg3YWFiOTU2YjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YTcxNTI1NzJlZTg0ZjEwOTA2Yzc0YjlmMmE5MjQzNGRkYWIwZTNjNDI4MTNiMDRlNTk3ZWZjZWM5NTFiMjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyOGVlZTRhYzUwYzgwY2I3ZTU5ZGUxNmEwZWM4MjllZGViYjRmNTJhZDkzMjk2NzNmN2JiMTA4NDBjODlkMTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwMjk2YjY3NzcwZWMxOWQ5ODA5ZWRiZGZlZDE3YmZkZDBiZDI0MDg5OGI5YTA4MzYxOTc1ZTM0MDUxMTQ5OTkifQ"
         }
       ]
     },
@@ -131,8 +131,12 @@
       "statement": "generate() and agenerate() process lists of message lists, invoking _generate_with_cache() or _agenerate_with_cache() per list and returning LLMResult with combined generations and optional per-run metadata.",
       "evidence": [
         {
-          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L1592-L1866",
-          "version": "repo-lines-v1:sha256:9eadc0e3e840261538212ac31aef521ee956b81be28ea97848975d9283678b85:eyJzZWxlY3RlZExpbmVDb3VudCI6Mjc1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiMmRmODNlNjhkYWVkNjY4Mzg5MGU3MWRhNDZkNWJiZGM2NDZjY2QwZjEyNjI2YWM2NTNhZTJhN2FkNTUyOGQ4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4MjBlN2JiNmFkMzZjNjE5YWIxZjJiM2MyYjQzNTVjNjFlNWI1NTc3MmM4MmU2NGU1YmVkZmZkZDQ5YzQzNzMxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwOWQyZmY0MjNmMDhiMDAwMjY1ZThhOTQ5ZTZiZjA0ZjhlMmExMGI1ZWFiMTU4Nzk0ZWZmMWE1Mzk2OTI4ZDMwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJmOTQ0NzZhYTQ5NzY1OTI4MzBmYmQyNjRkYWEwNWFlOTczM2U0ODBmNmU1MTU1NTNmYzllMDU2NGFmMjVlN2U3In0"
+          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L1672-L1796",
+          "version": "repo-lines-v1:sha256:10713381eddb3932f6ee9ae086bc1e0e35fde2b65c37de93be4f7d5fa361ff20:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiMmRmODNlNjhkYWVkNjY4Mzg5MGU3MWRhNDZkNWJiZGM2NDZjY2QwZjEyNjI2YWM2NTNhZTJhN2FkNTUyOGQ4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4MjBlN2JiNmFkMzZjNjE5YWIxZjJiM2MyYjQzNTVjNjFlNWI1NTc3MmM4MmU2NGU1YmVkZmZkZDQ5YzQzNzMxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwOWQyZmY0MjNmMDhiMDAwMjY1ZThhOTQ5ZTZiZjA0ZjhlMmExMGI1ZWFiMTU4Nzk0ZWZmMWE1Mzk2OTI4ZDMwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJkZDQ5Y2Y2NTVhNWI1ZDVjNGFmMzRmMDBmMmQ1NTIxMWZjMGJiOWQ3NTAwYTEyY2Q3YWNiMWRmZWI2MzY0MDkwIn0"
+        },
+        {
+          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L1798-L1909",
+          "version": "repo-lines-v1:sha256:6ab6c21b4e4d269af35058ddd3f6d4a272b68bee37560e8b98889f7de350256f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyMjlkZWYwOTY1YjQxMjM2NDI4ODNkNmI4MmZlZTJjYTNkZTI2NjlmNzVhNTZjZjJlM2IyMjViYTQyODEzZDQ3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjODNhNTFlN2FlMmRhNTMzOThlM2JhM2Q4MDRjOGVhZDlkODczYTlmZmVjODRiZmFkY2ExZmM3OTRkNGZiMzMzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1MTRhZTQ0M2ZhYzNjNjEzNDk1MmIwNDU0MTFkMTRlYjQ0OWQwOTdhMjExMGMxNDFjYTYwNjJiYzdmMjM3MDNkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3NjNkMDIyMWNjMjM0YTg2ZTMwNDY1NGQ2NmJmNzlkZjIwZjJiMWMwYWVlN2RhMWFiMzdmMzY3N2E0M2YxNWI3In0"
         }
       ]
     },
@@ -277,6 +281,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-02T08:22:09.653Z"
+    "at": "2026-12-07T08:19:44.984Z"
   }
 }
