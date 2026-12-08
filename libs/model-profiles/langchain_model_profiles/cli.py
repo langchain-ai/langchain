@@ -142,7 +142,7 @@ def _apply_overrides(
     """Merge provider and model overrides onto the canonical profile."""
     merged = dict(profile)
     for override in overrides:
-        if not override:
+        if override is None:
             continue
         for key, value in override.items():
             if value is not None:

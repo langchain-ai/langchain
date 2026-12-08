@@ -59,11 +59,11 @@ test = [
 test_integration = ["langchain-core>=1.4.7,<2.0.0"]
 
 lint = [
-    "ruff>=0.15.0,<0.18.0",
+    "ruff>=0.17.6,<0.18.0",
     "langchain>=1.0.0,<2.0.0",
 ]
 typing = [
-    "mypy>=2.1.0,<2.5.0",
+    "ty>=1.3.0,<1.4.0",
     "types-toml>=0.10.8.20240310,<1.0.0.0",
 ]
 
@@ -74,11 +74,8 @@ constraint-dependencies = ["pygments>=2.20.0"]  # CVE-2026-4539
 langchain-core = { path = "../core", editable = true }
 langchain = { path = "../langchain_v1", editable = true }
 
-[tool.mypy]
-plugins = ["pydantic.mypy"]
-strict = true
-enable_error_code = "deprecated"
-warn_unreachable = true
+[tool.ty.rules]
+all = "error"
 
 [tool.ruff.format]
 docstring-code-format = true
