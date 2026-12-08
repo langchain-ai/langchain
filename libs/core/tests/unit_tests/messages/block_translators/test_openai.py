@@ -739,6 +739,42 @@ def test_convert_to_openai_data_block() -> None:
     assert result == expected
 
 
+@pytest.mark.parametrize(
+    ("source", "url"),
+    [
+        ({"url": "https://example.com/test.png"}, "https://example.com/test.png"),
+        (
+            {"base64": "<base64 string>", "mime_type": "image/png"},
+            "data:image/png;base64,<base64 string>",
+        ),
+    ],
+)
+def test_convert_to_openai_data_block_image_detail(
+    source: dict[str, str], url: str
+) -> None:
+    block = {"type": "image", **source, "extras": {"detail": "low"}}
+
+    assert convert_to_openai_data_block(block) == {
+        "type": "image_url",
+        "image_url": {"url": url, "detail": "low"},
+    }
+    assert convert_to_openai_data_block(block, api="responses") == {
+        "type": "input_image",
+        "image_url": url,
+        "detail": "low",
+    }
+
+
+def test_image_detail_round_trips_through_content_blocks() -> None:
+    image_url = {"url": "data:image/png;base64,<base64 string>", "detail": "low"}
+    message = HumanMessage(content=[{"type": "image_url", "image_url": image_url}])
+
+    assert convert_to_openai_data_block(dict(message.content_blocks[0])) == {
+        "type": "image_url",
+        "image_url": image_url,
+    }
+
+
 def test_convert_to_v1_from_responses_async_tool_call() -> None:
     """Test that the `async` flag on a function call reaches `tool_call` extras."""
     message = AIMessage(

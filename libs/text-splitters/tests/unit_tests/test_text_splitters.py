@@ -1869,9 +1869,12 @@ EXPERIMENTAL_MARKDOWN_DOCUMENT = (
 )
 
 
-def test_experimental_markdown_syntax_text_splitter() -> None:
-    """Test experimental markdown syntax splitter."""
-    markdown_splitter = ExperimentalMarkdownSyntaxTextSplitter()
+@pytest.mark.parametrize("headers_to_split_on", [None, []])
+def test_experimental_markdown_syntax_text_splitter(
+    headers_to_split_on: list[tuple[str, str]] | None,
+) -> None:
+    """Test default Markdown header splitting for omitted or empty configuration."""
+    markdown_splitter = ExperimentalMarkdownSyntaxTextSplitter(headers_to_split_on)
     output = markdown_splitter.split_text(EXPERIMENTAL_MARKDOWN_DOCUMENT)
 
     expected_output = [
@@ -4059,6 +4062,18 @@ def test_html_splitter_with_allowlist_tags() -> None:
     ]
 
     assert documents == expected
+
+
+@pytest.mark.requires("bs4")
+def test_html_splitter_with_empty_allowlist_tags() -> None:
+    """Keep document content when the tag allowlist is empty."""
+    with suppress_langchain_beta_warning():
+        splitter = HTMLSemanticPreservingSplitter(
+            headers_to_split_on=[("h1", "Header 1")], allowlist_tags=[]
+        )
+    assert splitter.split_text(
+        "<html><body><h1>Title</h1><p>Body text</p></body></html>"
+    ) == [Document(page_content="Body text", metadata={"Header 1": "Title"})]
 
 
 @pytest.mark.requires("bs4")

@@ -3,9 +3,6 @@ type: "Reference"
 title: "Unit Testing: Test Organization & Patterns"
 description: "Guide to writing unit tests for LangChain: test structure, fixtures, mocking models/tools, test patterns, edge cases, and CI integration."
 tags: [unit-testing, pytest, fixtures, async-testing, mocking, fake-models, tools, callbacks, runnables, snapshot-testing, edge-cases, ci-integration, parametrization, environment-mocking]
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-11-18T08:17:15.497Z
 sources:
   - id: openwiki-source-8f1875229ad4a704c8e20a06
     resource: repo://libs/core/Makefile
@@ -34,6 +31,9 @@ sources:
   - id: openwiki-source-64d5c35af2d90b887d4e32eb
     resource: repo://libs/langchain_v1/tests/unit_tests/chat_models/test_chat_models.py
 generated: { by: "openwiki/0.5.0", at: "2026-11-16T08:30:18.041Z" }
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-07T08:19:44.984Z
 ---
 
 ## Overview
