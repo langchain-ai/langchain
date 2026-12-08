@@ -1,3 +1,6 @@
+import asyncio
+import threading
+import time
 from typing import Any, Self
 
 import pytest
@@ -271,3 +274,117 @@ def test_config_passthrough_nested() -> None:
         configurable_runnable.with_config(
             configurable={"my_other_property": "c", "which": "other"}
         ).my_other_custom_function()  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------------------
+# Tests for DynamicRunnable.batch / abatch respecting bound max_concurrency
+# (regression for https://github.com/langchain-ai/langchain/issues/42226)
+# ---------------------------------------------------------------------------
+
+
+def test_dynamic_runnable_batch_respects_bound_max_concurrency() -> None:
+    """batch() must honour max_concurrency for mixed-backend batches.
+
+    With max_concurrency=1 the calls must run sequentially: peak concurrent
+    active count must stay at 1 regardless of which backend each input routes to.
+    """
+    active = 0
+    peak = 0
+    lock = threading.Lock()
+
+    class SlowBackend(RunnableSerializable[int, int]):
+        offset: int = 0
+
+        def invoke(
+            self,
+            input: int,
+            config: RunnableConfig | None = None,  # noqa: ARG002
+            **kwargs: Any,  # noqa: ARG002
+        ) -> int:
+            nonlocal active, peak
+            with lock:
+                active += 1
+                peak = max(peak, active)
+            time.sleep(0.05)  # long enough that a concurrent second call would overlap
+            with lock:
+                active -= 1
+            return input + self.offset
+
+        async def ainvoke(
+            self,
+            input: int,
+            config: RunnableConfig | None = None,  # noqa: ARG002
+            **kwargs: Any,  # noqa: ARG002
+        ) -> int:
+            return input + self.offset
+
+    default_backend = SlowBackend(offset=0)
+    alt_backend = SlowBackend(offset=100)
+
+    runnable = default_backend.configurable_alternatives(
+        ConfigurableField(id="backend"),
+        alt=alt_backend,
+    ).with_config({"max_concurrency": 1})
+
+    # mixed routing: one input selects the default backend, the other selects alt
+    results = runnable.batch(
+        [0, 1],
+        [
+            {"configurable": {}},
+            {"configurable": {"backend": "alt"}},
+        ],
+    )
+    assert sorted(results) == [0, 101]
+    assert peak == 1, (
+        f"Expected peak concurrent calls to be 1, got {peak}. "
+        "batch() ignored bound max_concurrency for non-default backend."
+    )
+
+
+@pytest.mark.asyncio
+async def test_dynamic_runnable_abatch_respects_bound_max_concurrency() -> None:
+    """abatch() must honour max_concurrency for mixed-backend batches."""
+    active = 0
+    peak = 0
+
+    class SlowABackend(RunnableSerializable[int, int]):
+        offset: int = 0
+
+        def invoke(
+            self,
+            input: int,
+            config: RunnableConfig | None = None,  # noqa: ARG002
+            **kwargs: Any,  # noqa: ARG002
+        ) -> int:
+            return input + self.offset
+
+        async def ainvoke(
+            self,
+            input: int,
+            config: RunnableConfig | None = None,  # noqa: ARG002
+            **kwargs: Any,  # noqa: ARG002
+        ) -> int:
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            await asyncio.sleep(0)  # yield so a second coro can start if allowed
+            active -= 1
+            return input + self.offset
+
+    default_backend = SlowABackend(offset=0)
+    alt_backend = SlowABackend(offset=100)
+
+    runnable = default_backend.configurable_alternatives(
+        ConfigurableField(id="backend"),
+        alt=alt_backend,
+    ).with_config({"max_concurrency": 1})
+
+    results = await runnable.abatch(
+        [0, 1],
+        [
+            {"configurable": {}},
+            {"configurable": {"backend": "alt"}},
+        ],
+    )
+    assert sorted(results) == [0, 101]
+    assert peak == 1, f"Expected peak concurrent calls to be 1, got {peak}"

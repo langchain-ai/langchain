@@ -191,7 +191,7 @@ class DynamicRunnable(RunnableSerializable[Input, Output]):
         if len(inputs) == 1:
             return cast("list[Output]", [invoke(prepared[0], inputs[0])])
 
-        with get_executor_for_config(configs[0]) as executor:
+        with get_executor_for_config(prepared[0][1]) as executor:
             return cast("list[Output]", list(executor.map(invoke, prepared, inputs)))
 
     @override
@@ -231,7 +231,9 @@ class DynamicRunnable(RunnableSerializable[Input, Output]):
                 return await bound.ainvoke(input_, config, **kwargs)
 
         coros = map(ainvoke, prepared, inputs)
-        return await gather_with_concurrency(configs[0].get("max_concurrency"), *coros)
+        return await gather_with_concurrency(
+            prepared[0][1].get("max_concurrency"), *coros
+        )
 
     @override
     def stream(
