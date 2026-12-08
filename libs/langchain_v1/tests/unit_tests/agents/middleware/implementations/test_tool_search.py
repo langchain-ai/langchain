@@ -594,6 +594,16 @@ def test_dispatch_rejects_an_unknown_tool() -> None:
     assert "No tool named 'delete_everything'" in reply.content
 
 
+@pytest.mark.parametrize("args", [{}, {"name": None}, {"name": ""}, {"name": "  "}])
+def test_dispatch_requires_a_tool_name(args: dict[str, str | None]) -> None:
+    agent, _ = _dispatch_agent([[{**_call("call_tool", "c1"), "args": args}]])
+    result = agent.invoke({"messages": [HumanMessage("x")]})
+
+    reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert reply.status == "error"
+    assert "Pass the exact `name` tool_search returned." in reply.content
+
+
 def test_dispatch_checks_json_schema_tools() -> None:
     lookup = StructuredTool.from_function(
         func=lambda **kwargs: f"got {kwargs}",
