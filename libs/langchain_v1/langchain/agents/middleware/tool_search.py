@@ -46,6 +46,7 @@ from langchain.agents.middleware.types import (
     ModelResponse,
     PrivateStateAttr,
     ResponseT,
+    ToolCallRequest,
 )
 from langchain.tools import ToolRuntime  # noqa: TC001  # resolved at runtime for tool injection
 
@@ -615,14 +616,14 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         def call_tool(
             runtime: ToolRuntime[Any, Any],
             name: str | None = None,
-            arguments: dict[str, Any] | None = None
+            arguments: dict[str, Any] | None = None,
         ) -> str:
             return reject(name, runtime, arguments, self._supplied(runtime.state, get_runtime()))
 
         async def acall_tool(
             runtime: ToolRuntime[Any, Any],
             name: str | None = None,
-            arguments: dict[str, Any] | None = None
+            arguments: dict[str, Any] | None = None,
         ) -> str:
             return reject(
                 name, runtime, arguments, await self._asupplied(runtime.state, get_runtime())
@@ -777,6 +778,34 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         supplied = await self._asupplied(request.state, request.runtime)
         catalog = self._catalog(request.tools, supplied)
         return self._record_calls(await handler(self._prepare(request, catalog)), catalog)
+
+    def _mark_dispatch(self, request: ToolCallRequest) -> ToolCallRequest:
+        tool = request.tool
+        if (
+            self.loading != "dispatch"
+            or tool is None
+            or request.tool_call["id"]
+            not in _calling_message_metadata(request.runtime).get(_DISPATCH_KEY, ())
+        ):
+            return request
+        metadata = {**(tool.metadata or {}), "ls_dispatched_via": DISPATCH_TOOL_NAME}
+        return request.override(tool=tool.model_copy(update={"metadata": metadata}))
+
+    def wrap_tool_call(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[[ToolCallRequest], ToolMessage | Command[Any]],
+    ) -> ToolMessage | Command[Any]:
+        """Mark the executed tool's trace when the call came through dispatch."""
+        return handler(self._mark_dispatch(request))
+
+    async def awrap_tool_call(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]],
+    ) -> ToolMessage | Command[Any]:
+        """Mark the executed tool's trace when the call came through dispatch."""
+        return await handler(self._mark_dispatch(request))
 
 
 def _calling_message_metadata(runtime: ToolRuntime[Any, Any]) -> dict[str, Any]:

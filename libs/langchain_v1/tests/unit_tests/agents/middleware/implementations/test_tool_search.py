@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 import json
 from dataclasses import dataclass, field
@@ -11,6 +12,7 @@ import pytest
 from langchain_core.embeddings import Embeddings
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool, tool
+from langchain_core.tracers.run_collector import RunCollectorCallbackHandler
 from langchain_core.vectorstores import InMemoryVectorStore
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.runtime import Runtime, get_runtime
@@ -37,8 +39,10 @@ from tests.unit_tests.agents.model import FakeToolCallingModel
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
 
+    from langchain_core.runnables import RunnableConfig
     from pytest_mock import MockerFixture
 
+    from langchain.agents.middleware.types import InputAgentState
     from langchain.tools import ToolRuntime
 
 
@@ -899,6 +903,50 @@ def test_search_never_returns_another_users_tool() -> None:
     assert "No matching tools" in replies["tool_search"].content
     assert replies["call_tool"].status == "error"
     assert "No tool named 'book_time_off'" in replies["call_tool"].content
+
+
+@pytest.mark.parametrize("dynamic", [False, True], ids=["registered", "dynamic"])
+@pytest.mark.parametrize("async_api", [False, True], ids=["sync", "async"])
+async def test_dispatch_marks_only_the_dispatched_tool_span(
+    *, dynamic: bool, async_api: bool
+) -> None:
+    tool = refund_order.model_copy(update={"metadata": {"existing": "kept"}})
+    collector = RunCollectorCallbackHandler()
+    search = ToolSearchMiddleware(
+        retriever=BM25ToolRetriever(), loading="dispatch", searchable_tools=user_tools
+    )
+    agent = create_agent(
+        FakeToolCallingModel(
+            tool_calls=[
+                [
+                    _dispatch(tool.name, "dispatched", order_id="1"),
+                    _call(tool.name, "direct", order_id="2"),
+                ],
+                [],
+            ]
+        ),
+        tools=[] if dynamic else [tool],
+        middleware=_stack(UserTools(), search) if dynamic else _stack(search),
+        context_schema=User,
+    )
+    inputs: InputAgentState = {"messages": [HumanMessage("refund both orders")]}
+    config: RunnableConfig = {"callbacks": [collector]}
+    context = User(tools=[tool])
+    if async_api:
+        await agent.ainvoke(inputs, config, context=context)
+    else:
+        await asyncio.to_thread(agent.invoke, inputs, config, context=context)
+
+    runs = list(collector.traced_runs)
+    metadata = {}
+    while runs:
+        run = runs.pop()
+        runs.extend(run.child_runs)
+        if run.run_type == "tool":
+            metadata[run.inputs["order_id"]] = run.extra["metadata"]
+    assert metadata["1"]["ls_dispatched_via"] == "call_tool"
+    assert "ls_dispatched_via" not in metadata["2"]
+    assert metadata["1"]["existing"] == metadata["2"]["existing"] == "kept"
 
 
 def test_an_unregistered_tool_is_searchable_through_a_callable() -> None:
