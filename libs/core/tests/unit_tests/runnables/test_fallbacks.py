@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from typing import (
     Any,
 )
+from unittest.mock import MagicMock
 
 import pytest
 from pydantic import BaseModel
@@ -16,11 +17,12 @@ from langchain_core.language_models import (
 )
 from langchain_core.load import dumps
 from langchain_core.messages import AIMessage, BaseMessage
-from langchain_core.outputs import ChatResult
+from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.prompts import PromptTemplate
 from langchain_core.runnables import (
     Runnable,
     RunnableBinding,
+    RunnableConfig,
     RunnableGenerator,
     RunnableLambda,
     RunnableParallel,
@@ -28,6 +30,7 @@ from langchain_core.runnables import (
     RunnableWithFallbacks,
 )
 from langchain_core.tools import BaseTool
+from langchain_core.tracers.langchain import LangChainTracer
 from langchain_core.version import VERSION
 
 
@@ -412,3 +415,65 @@ def test_fallbacks_getattr_runnable_output() -> None:
         for fallback in llm_with_fallbacks_with_tools.fallbacks
     )
     assert llm_with_fallbacks_with_tools.runnable.kwargs["tools"] == []
+
+
+class _ToolChatModel(BaseChatModel):
+    @property
+    def _llm_type(self) -> str:
+        return "tool-model"
+
+    @override
+    def bind_tools(
+        self,
+        tools: Sequence[
+            dict[str, Any] | type[BaseModel] | Callable[..., Any] | BaseTool
+        ],
+        **kwargs: Any,
+    ) -> Runnable[LanguageModelInput, AIMessage]:
+        return self.bind(tools=tools, **kwargs)
+
+    @override
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: CallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> ChatResult:
+        return ChatResult(generations=[ChatGeneration(message=AIMessage("hi"))])
+
+
+def test_fallbacks_bound_model_traced_once() -> None:
+    model = _ToolChatModel().with_fallbacks([_ToolChatModel()]).bind_tools([])
+    client = MagicMock()
+    config: RunnableConfig = {
+        "callbacks": [LangChainTracer(client=client)],
+        "configurable": {"thread_id": "t"},
+    }
+    RunnableLambda(lambda question, config: model.invoke(question, config)).invoke(
+        "hello", config
+    )
+    llm_runs = sum(
+        call.kwargs.get("run_type") == "llm"
+        for call in client.create_run.call_args_list
+    )
+    assert llm_runs == 1
+
+
+async def test_fallbacks_bound_model_traced_once_async() -> None:
+    model = _ToolChatModel().with_fallbacks([_ToolChatModel()]).bind_tools([])
+    client = MagicMock()
+    config: RunnableConfig = {
+        "callbacks": [LangChainTracer(client=client)],
+        "configurable": {"thread_id": "t"},
+    }
+
+    async def step(question: str, config: RunnableConfig) -> Any:
+        return await model.ainvoke(question, config)
+
+    await RunnableLambda(step).ainvoke("hello", config)
+    llm_runs = sum(
+        call.kwargs.get("run_type") == "llm"
+        for call in client.create_run.call_args_list
+    )
+    assert llm_runs == 1
