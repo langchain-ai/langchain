@@ -1711,6 +1711,30 @@ def test_count_tokens_approximately_usage_metadata_scaling_floor_at_one() -> Non
     assert scaled == unscaled
 
 
+def test_count_tokens_approximately_usage_metadata_scaling_no_provider_order() -> None:
+    """AI messages without model_provider should be skipped regardless of position.
+
+    A message with no model_provider appearing before or after a message that has one
+    must not set invalid_model_provider=True, so the same messages in a different order
+    give the same scaled count.
+    """
+    reply = AIMessage(
+        "text",
+        response_metadata={"model_provider": "openai"},
+        usage_metadata={"input_tokens": 0, "output_tokens": 0, "total_tokens": 200},
+    )
+    by_hand = AIMessage("text")  # no model_provider
+
+    messages_a = [HumanMessage("text"), by_hand, HumanMessage("text"), reply]
+    messages_b = [HumanMessage("text"), reply, HumanMessage("text"), by_hand]
+
+    scaled_a = count_tokens_approximately(messages_a, use_usage_metadata_scaling=True)
+    scaled_b = count_tokens_approximately(messages_b, use_usage_metadata_scaling=True)
+    assert scaled_a == scaled_b, (
+        f"Ordering should not affect scaled count: {scaled_a} != {scaled_b}"
+    )
+
+
 def test_get_buffer_string_with_structured_content() -> None:
     """Test get_buffer_string with structured content in messages."""
     messages = [
