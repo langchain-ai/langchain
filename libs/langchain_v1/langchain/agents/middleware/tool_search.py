@@ -530,7 +530,9 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         Any searchable tool can run, found or not: the model may have learned its
         name and schema elsewhere, and hiding a tool does not block it.
         """
-        if not isinstance(name, str) or name not in catalog:
+        if not isinstance(name, str) or not name.strip():
+            return f"Pass the exact `name` {self.search_tool_name} returned."
+        if name not in catalog:
             return f"No tool named {name!r}. Use {self.search_tool_name} to find tools."
         if not isinstance(arguments, dict):
             return "`arguments` must be an object of the tool's arguments."
@@ -538,7 +540,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
 
     def _dispatch_tool(self) -> BaseTool:
         def call_tool(
-            name: str, runtime: ToolRuntime, arguments: dict[str, Any] | None = None
+            runtime: ToolRuntime, name: str | None = None, arguments: dict[str, Any] | None = None
         ) -> str:
             catalog = {tool.name: tool for tool in self._catalog(runtime)}
             problem = self._dispatch_problem(name, _as_object(arguments or {}), catalog)
@@ -681,7 +683,10 @@ def _schema_problem(tool: BaseTool, arguments: dict[str, Any]) -> str | None:
         return None
     missing = [key for key in schema.get("required", ()) if key not in arguments]
     if missing:
-        return f"Missing required argument(s) for {tool.name}: {', '.join(missing)}."
+        return (
+            f"Missing required argument(s) for {tool.name}: {', '.join(missing)}. "
+            f"Its parameters: {json.dumps(schema)}"
+        )
     properties = schema.get("properties", {})
     unknown = [key for key in arguments if key not in properties]
     if unknown and schema.get("additionalProperties") is False:
