@@ -13,13 +13,12 @@ re-runs during fallback and therefore cannot clean up after itself.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from langchain_core.tools import BaseTool
 from langgraph.errors import GraphBubbleUp
 
-from langchain.agents.middleware._retry import RetryOn, should_retry_exception
 from langchain.agents.middleware.types import (
     AgentMiddleware,
     AgentState,
@@ -31,7 +30,7 @@ from langchain.agents.middleware.types import (
 from langchain.chat_models import init_chat_model
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable
 
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import AIMessage, AnyMessage, SystemMessage
@@ -340,6 +339,16 @@ def _supports_prompt_cache_key(model: BaseChatModel | None) -> bool:
     }
 
 
+FallbackOn = tuple[type[Exception], ...] | Callable[[Exception], bool]
+
+
+def should_fallback_on(exc: Exception, fallback_on: FallbackOn) -> bool:
+    """Return whether the exception should trigger a fallback."""
+    if callable(fallback_on):
+        return fallback_on(exc)
+    return isinstance(exc, fallback_on)
+
+
 class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT]):
     """Automatic fallback to alternative models on errors.
 
@@ -370,7 +379,7 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
         self,
         first_model: str | BaseChatModel,
         *additional_models: str | BaseChatModel,
-        fallback_on: RetryOn = (Exception,),
+        fallback_on: FallbackOn = (Exception,),
     ) -> None:
         """Initialize model fallback middleware.
 
@@ -420,7 +429,7 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
         except GraphBubbleUp:
             raise
         except Exception as e:
-            if not should_retry_exception(e, self.fallback_on):
+            if not should_fallback_on(e, self.fallback_on):
                 raise
             last_exception = e
 
@@ -435,7 +444,7 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
             except GraphBubbleUp:
                 raise
             except Exception as e:
-                if not should_retry_exception(e, self.fallback_on):
+                if not should_fallback_on(e, self.fallback_on):
                     raise
                 last_exception = e
                 continue
@@ -467,7 +476,7 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
         except GraphBubbleUp:
             raise
         except Exception as e:
-            if not should_retry_exception(e, self.fallback_on):
+            if not should_fallback_on(e, self.fallback_on):
                 raise
             last_exception = e
 
@@ -482,7 +491,7 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
             except GraphBubbleUp:
                 raise
             except Exception as e:
-                if not should_retry_exception(e, self.fallback_on):
+                if not should_fallback_on(e, self.fallback_on):
                     raise
                 last_exception = e
                 continue
