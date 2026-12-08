@@ -798,10 +798,12 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         """Shape a model request for this step's searchable catalog.
 
         Override to adjust the request or the catalog before tool search shapes
-        the request, then call `super().prepare_request`. An empty catalog defers
-        nothing, makes every tool on the request visible, and adds no provider
-        search tool. The `tool_search` tool computes its own catalog, so changing
-        the catalog here changes only the model request.
+        the request, then call `super().prepare_request`. An empty catalog hides
+        nothing and makes every tool on the request visible. With `"native"`, it
+        also adds no provider search tool, which turns search off for the call.
+        Other modes keep `tool_search`, and `call_tool` in dispatch mode, on the
+        request. The `tool_search` tool computes its own catalog, so changing the
+        catalog here changes only the model request.
 
         Args:
             request: The model request before tool search changes it.
