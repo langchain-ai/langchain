@@ -10,6 +10,8 @@ import random
 from collections.abc import Callable
 from typing import Literal
 
+from langchain_core.exceptions import ModelError
+
 # Type aliases
 RetryOn = tuple[type[Exception], ...] | Callable[[Exception], bool]
 """Type for specifying which exceptions to retry on.
@@ -69,7 +71,9 @@ def default_retry_on(exc: BaseException) -> bool:
     """Return whether an exception should be retried by default."""
     if not isinstance(exc, Exception):
         return False
-    return getattr(exc, "is_retryable", True) is not False
+    if isinstance(exc, ModelError):
+        return exc.is_retryable
+    return True
 
 
 def should_retry_exception(

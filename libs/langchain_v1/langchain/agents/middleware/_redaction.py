@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlparse
 
+from langchain_core.exceptions import ModelError
 from typing_extensions import TypedDict
 
 RedactionStrategy = Literal["block", "redact", "mask", "hash"]
@@ -26,7 +27,7 @@ class PIIMatch(TypedDict):
     end: int
 
 
-class PIIDetectionError(Exception):
+class PIIDetectionError(ModelError):
     """Raised when configured to block on detected sensitive values."""
 
     is_retryable = False
