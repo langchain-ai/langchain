@@ -51,6 +51,7 @@ from langchain_core.language_models.base import (
 )
 from langchain_core.load import dumpd
 from langchain_core.messages import (
+    BaseMessage,
     convert_to_messages,
 )
 from langchain_core.outputs import Generation, GenerationChunk, LLMResult, RunInfo
@@ -323,11 +324,13 @@ class BaseLLM(BaseLanguageModel[str], ABC):
             return model_input
         if isinstance(model_input, str):
             return StringPromptValue(text=model_input)
+        if isinstance(model_input, BaseMessage):
+            return ChatPromptValue(messages=[model_input])
         if isinstance(model_input, Sequence):
             return ChatPromptValue(messages=convert_to_messages(model_input))
         msg = (  # type: ignore[unreachable]
             f"Invalid input type {type(model_input)}. "
-            "Must be a PromptValue, str, or list of BaseMessages."
+            "Must be a PromptValue, str, BaseMessage, or list of BaseMessages."
         )
         raise ValueError(msg)
 

@@ -11,9 +11,8 @@ resolution-markers = [
 
 [manifest]
 constraints = [
-    { name = "dnspython", marker = "python_full_version >= '3.11'", specifier = ">=2.9.0" },
-    { name = "filelock", marker = "python_full_version < '3.11'", specifier = "==3.20.3" },
-    { name = "filelock", marker = "python_full_version >= '3.11'", specifier = ">=4.2.1" },
+    { name = "dnspython", specifier = ">=2.9.0" },
+    { name = "filelock", specifier = ">=4.2.1" },
     { name = "pygments", specifier = ">=2.20.0" },
     { name = "urllib3", specifier = ">=2.6.3" },
 ]
@@ -1124,11 +1123,11 @@ server = [
 
 [[package]]
 name = "filelock"
-version = "4.2.5"
+version = "4.3.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/aa/4b/2320d9fa03b65b4beb43b521fe1b12b7f87ab91ee42de3a286075016d205/filelock-4.2.5.tar.gz", hash = "sha256:37d8fa4f8b5e9233612e68ab23bf64cae41771322c8797361088ae2895b12894", size = 659943, upload-time = "2026-10-30T19:27:22.237Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6c/bf/a895b0b8e83d0a64d134f658e393e83998abfc22bbb8b58181ce55268706/filelock-4.3.0.tar.gz", hash = "sha256:143407310acf479e82d88068e3b9a6486f45fb410c0ed8729fe7359eaabeb6f1", size = 742199, upload-time = "2026-11-22T02:15:03.187Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/14/2d/2cf36eca330b7a97c0e9076e8fc4272127c29398fa2bb7b24d4321b8b476/filelock-4.2.5-py3-none-any.whl", hash = "sha256:46ce42d27e5cdde09ee7197349663e97cb106679bd9e75db3a09679fbc7aa1a8", size = 163877, upload-time = "2026-10-30T19:27:20.409Z" },
+    { url = "https://files.pythonhosted.org/packages/68/66/870b527908a06c7ec0e91239bd2c4d0bb22921efd4f915428b4e47d461a6/filelock-4.3.0-py3-none-any.whl", hash = "sha256:f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979", size = 244553, upload-time = "2026-11-22T02:15:01.667Z" },
 ]
 
 [[package]]
@@ -2285,7 +2284,7 @@ typing = [
 
 [[package]]
 name = "langchain-anthropic"
-version = "1.8.0"
+version = "1.9.0"
 source = { editable = "../partners/anthropic" }
 dependencies = [
     { name = "anthropic" },
@@ -2420,7 +2419,7 @@ wheels = [
 
 [[package]]
 name = "langchain-core"
-version = "1.9.0"
+version = "1.9.2"
 source = { editable = "../core" }
 dependencies = [
     { name = "certifi" },
@@ -2628,7 +2627,7 @@ wheels = [
 
 [[package]]
 name = "langchain-openai"
-version = "1.8.6"
+version = "1.8.8"
 source = { editable = "../partners/openai" }
 dependencies = [
     { name = "certifi" },
@@ -2669,10 +2668,10 @@ test = [
     { name = "vcrpy", specifier = ">=8.2.0,<9.0.0" },
 ]
 test-integration = [
-    { name = "httpx", marker = "python_full_version >= '3.11'", specifier = ">=0.27.0,<1.0.0" },
-    { name = "numpy", marker = "python_full_version >= '3.11' and python_full_version < '3.13'", specifier = ">=1.26.4" },
+    { name = "httpx", specifier = ">=0.27.0,<1.0.0" },
+    { name = "numpy", marker = "python_full_version < '3.13'", specifier = ">=1.26.4" },
     { name = "numpy", marker = "python_full_version >= '3.13'", specifier = ">=2.1.0" },
-    { name = "pillow", marker = "python_full_version >= '3.11'", specifier = ">=13.0.0,<14.0.0" },
+    { name = "pillow", specifier = ">=13.0.0,<14.0.0" },
 ]
 typing = [
     { name = "mypy", specifier = ">=2.1.0,<2.2.0" },
@@ -2739,11 +2738,11 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-lint = [{ name = "ruff", specifier = ">=0.15.0,<0.18.0" }]
+lint = [{ name = "ruff", specifier = ">=0.17.3,<0.18.0" }]
 test = []
 test-integration = []
 typing = [
-    { name = "mypy", specifier = ">=2.1.0,<2.5.0" },
+    { name = "ty", specifier = ">=1.1.0" },
     { name = "types-pyyaml", specifier = ">=6.0.12.2,<7.0.0.0" },
 ]
 
@@ -2760,7 +2759,7 @@ requires-dist = [{ name = "langchain-core", editable = "../core" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "jupyter", marker = "python_full_version >= '3.11.5'", specifier = ">=1.0.0,<2.0.0" }]
-lint = [{ name = "ruff", specifier = ">=0.15.0,<0.17.0" }]
+lint = [{ name = "ruff", specifier = ">=0.17.6,<0.18.0" }]
 test = [
     { name = "freezegun", specifier = ">=1.2.2,<2.0.0" },
     { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
@@ -2785,7 +2784,7 @@ typing = [
     { name = "spacy", specifier = ">=3.8.13,<4.0.0" },
     { name = "tiktoken", specifier = ">=0.8.0,<1.0.0" },
     { name = "transformers", specifier = ">=4.51.3,<6.0.0" },
-    { name = "ty", specifier = ">=0.0.56,<0.1.0" },
+    { name = "ty", specifier = ">=1.1.0" },
     { name = "types-requests", specifier = ">=2.31.0.20240218,<3.0.0.0" },
 ]
 

@@ -2160,3 +2160,22 @@ async def test_astream_events_v3_invocation_params_passed_to_tracer_metadata() -
     assert metadata["_type"] == "fake-chat-model-with-invocation-params"
     assert metadata["stop"] == ["done"]
     assert metadata["temperature"] == 0.7
+
+
+def test_invoke_accepts_single_message() -> None:
+    model = ParrotFakeChatModel()
+    message = HumanMessage(content="hello")
+
+    assert model.invoke(message).content == "hello"
+    assert [chunk.content for chunk in model.stream(message)] == ["hello"]
+    assert [r.content for r in model.batch([message, "world"])] == ["hello", "world"]
+
+
+async def test_ainvoke_accepts_single_message() -> None:
+    model = ParrotFakeChatModel()
+    message = HumanMessage(content="hello")
+
+    assert (await model.ainvoke(message)).content == "hello"
+    assert [chunk.content async for chunk in model.astream(message)] == ["hello"]
+    results = await model.abatch([message, "world"])
+    assert [r.content for r in results] == ["hello", "world"]

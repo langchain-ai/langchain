@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1f9177a2e62293501c75a25dbd5d6f7b15bb55f0279ef4e9b4e060a114ea40b8",
+  "pageVersion": "sha256:d77a3b129c3438d7ef1f0426b8871abff9f3530882d5b6f7393bf3e83c2aaf66",
   "claims": [
     {
       "id": "claim_f1104a8334664647842619daa7f61e83",
@@ -87,16 +87,16 @@
       "statement": "_stream() and _astream() set stream=True in payload and iterate over Server-Sent Events; each delta is converted to ChatGenerationChunk via _convert_chunk_to_generation_chunk(), which extracts role, content, tool_calls, and finish_reason; chunks are dispatched to run_manager.on_llm_new_token() callbacks; stream_usage enables token usage in streaming output (via stream_options={'include_usage': True}); async streams apply per-chunk timeout (stream_chunk_timeout, default 120s) to detect stalled connections.",
       "evidence": [
         {
-          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/base.py#L1665-L1740",
-          "version": "repo-lines-v1:sha256:f7899d0a81ed13ff56fc9a591e0f0d8c61a7e19f97a9ed42983ce7027315e0a4:eyJzZWxlY3RlZExpbmVDb3VudCI6NzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlNjVkODdjMGY3MDc5ZGRmZTlkODZiZDI0Y2VjOTQ5NTQ3YzdkYzM4MzcxNTYxNmY3MjY0ZGI0ZWUwNzBkYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmMWIxNjkzNjRhODE5YTA3ZDFiMGM2NDczZjQ0ZDM5YzAwZWY1ZWVlZDc4YzJkODlkYjQ3YmQzYTkwOTI4Y2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwNTkzNjg1ZTA2Y2M1ZjYyYmEyOTUxOWJkZGNkNDQxOThjYTJhMjNhMWQ1MjRmYTU3ODJmNTljOGM4NjBiOGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwZGQ0MmZjN2ZkY2M0MTIyMjYzYjU3YzE4NWRkMWQxMjVhMTg2ZTk2M2FjYzRiMTNlMTcwYWFkOGMzNzVhM2YifQ"
+          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/base.py#L1678-L1748",
+          "version": "repo-lines-v1:sha256:175e4591ea98b09e7978715c7ee30d1d648b170870f52730972f38d3f8d9a638:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlNjVkODdjMGY3MDc5ZGRmZTlkODZiZDI0Y2VjOTQ5NTQ3YzdkYzM4MzcxNTYxNmY3MjY0ZGI0ZWUwNzBkYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwNTkzNjg1ZTA2Y2M1ZjYyYmEyOTUxOWJkZGNkNDQxOThjYTJhMjNhMWQ1MjRmYTU3ODJmNTljOGM4NjBiOGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmNDY1YjcwMjRlZDY1NjE5NjNlMmY2NjdmNmFhMzIwMjBkMmM0NDk3NDQ3NWFkNzVmMmU3ZjcwOGRkZDg3ZDAifQ"
         },
         {
-          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/base.py#L1919-L1996",
+          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/base.py#L1936-L2013",
           "version": "repo-lines-v1:sha256:a1ecfa9e0164b153df91f3d0c5ce3148d49d81fad45f9b1ad269837b1e168414:eyJzZWxlY3RlZExpbmVDb3VudCI6NzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzN2Q4Mzk0YzBjZjdhYWJiZTRhODg1YjA1NGE4ODI5YWQ3NGRhYmU1MGVmYzQ5NDg3NWJjZGVmNDQyMTA5YjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzODA4NTA2MDAzY2JkYzI0NGZlOWMwY2RlMzQ3NWMyOTVjNmEwNDEwZTk5NzAzYjY2OWQyMzVhMjYzMjM3OTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg0ZDBiMzQ4Zjg0OWUzMmM1NTZkYTBlNWNhYTE4ZDQ4NWYzMjZkYWY2ZGViOGM3Zjk3NThmMzhkMWI0NTAzY2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3MzQ3MDE3MTJiMjczMWVjYjg4NTk1N2Q3Y2NjOTU0YWFmZWRiN2Y2MTBiYzU5ZmJkZmJmYTYwNTI0ZDgxYTMifQ"
         },
         {
-          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/base.py#L2236-L2318",
-          "version": "repo-lines-v1:sha256:e62729ec114435d07b22347159da76b1d04671d45bd160d74aefc6703291cfae:eyJzZWxlY3RlZExpbmVDb3VudCI6ODMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0MzU5ZjRmODUxN2YxMGE5ZWEwMDk3OWI4ZjIzZDcwZGUyOTc5MjE1YWI3NDYzY2FkNTRkNmZkYzg1OWY0YTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzODA4NTA2MDAzY2JkYzI0NGZlOWMwY2RlMzQ3NWMyOTVjNmEwNDEwZTk5NzAzYjY2OWQyMzVhMjYzMjM3OTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwODk1ODUxZTIxMjZhNjY3M2Q2MWJmNjk3NjgzZjQwNmUxN2M5ZmMzZTJhMjFiYzQ5NzlhZmMxNTVkOTFjZDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYwNTRjYTQ4MTRkOTViNjg2MDI0ZTZiM2I5YzRjOWU5MmM0NWNhZDdlMzJjMDk0Y2I5MTM4ZTQ2ODA5MmVkYjgifQ"
+          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/base.py#L2253-L2336",
+          "version": "repo-lines-v1:sha256:296d9a80824f17d28900bb003cb2b8377b986ea091954cf1be9db14c3258f5cc:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0MzU5ZjRmODUxN2YxMGE5ZWEwMDk3OWI4ZjIzZDcwZGUyOTc5MjE1YWI3NDYzY2FkNTRkNmZkYzg1OWY0YTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0Yjk4MDBhYzdmMjFhYzdmMzVhNzdkOThhY2UyZTQ3ZWUzZmVhZDJkMDYxMGYwZDFiNzQxYTk5MzY2NmZjYTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwODk1ODUxZTIxMjZhNjY3M2Q2MWJmNjk3NjgzZjQwNmUxN2M5ZmMzZTJhMjFiYzQ5NzlhZmMxNTVkOTFjZDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4OTUxNWE4ZTYxNmE3NjExYzhlMzc3Zjc2OTU4OGQ1ZTg0ZThlMTUxOWI0OWQzMTBhMGFkZDI0MmMwNGExMTEifQ"
         }
       ]
     },
@@ -185,18 +185,40 @@
       "statement": "with_structured_output() supports three methods: (1) 'function_calling' (default, uses tool-calling API, less strict, works with older models including GPT-3.5), (2) 'json_schema' (uses OpenAI's Structured Output API for guaranteed schema conformance, requires models supporting structured output like GPT-4 Turbo+, GPT-4o, gpt-5.x), (3) 'json_mode' (ensures JSON format output, no schema validation guarantee); supports include_raw to return both raw AIMessage and parsed output; strict parameter controls schema validation (True guarantees conformance when supported by method); tools parameter (json_schema only with strict=True and include_raw=True) allows tool invocation alongside structured output.",
       "evidence": [
         {
-          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/base.py#L2616-L2878",
-          "version": "repo-lines-v1:sha256:c2dd1fb5ca5d7b673ab7977eafdcbb04f0c78d80238376a058f192803f7de1d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiOTk3OTkzN2Q3ZGUxOTkyNzZjM2I3YzVkMTJkZWM2ODJhZTBmOTVjNTliZjA2OTlhNGI2OTRhZDg1ZWQxMTVhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJiZjc3ZTQ4NzBiM2UyMGQ3YTg4MDk2M2Y5NTc2NmIxYmJkOTc2YWIzNGU0OTE3Y2U4MzgyNGZjMTZjY2FlODBhIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0ZTk3OWE3YzIxZjY0OWE3YWRhZTkyM2I0ZmJmYjQyZDY2N2FkMGU2MGMzOTgyMTU5MWM4MjY2YzFkYzVlNjUxIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlYWYzZTViMjlhNzMzZGY1OWNlNGFjYjM0MDdlZDYwZTUzMjllODgyNGU5NDdlZmRmZTI3MWVhMzI2OTlkZDdkIn0"
+          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/base.py#L2722-L2990",
+          "version": "repo-lines-v1:sha256:1a7bb247abf2c5d2c2773bd4f494a977ac64a1e06fe006052ea5edae15fcdcf7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjY5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiOTk3OTkzN2Q3ZGUxOTkyNzZjM2I3YzVkMTJkZWM2ODJhZTBmOTVjNTliZjA2OTlhNGI2OTRhZDg1ZWQxMTVhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzZGE2YWMxMDNhYzM0ZjQ3ZDU4YWY5NjEyZDIxN2EwN2FhOWMwMGY3ZGU4MWY1NTU5NzdkYmU4MDg3ODllM2Y0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0ZTk3OWE3YzIxZjY0OWE3YWRhZTkyM2I0ZmJmYjQyZDY2N2FkMGU2MGMzOTgyMTU5MWM4MjY2YzFkYzVlNjUxIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiMGM4ZTkxMzU4MTFjMTE2NGJlMjAzMmMxNDMzYjc3NDFjMjc3NzQyNjFhMDc3ZWU0ZTcxYjQxMTI2MzgzMjlmIn0"
         },
         {
-          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/base.py#L2753-L2790",
-          "version": "repo-lines-v1:sha256:6a2bc0acf9c7ab8c84f8d42d61f51b58cf5dc7885fc30031d191b03731b43965:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5YWU1NTg2NWMyNjg4Yzk5ZGE3NDE3N2M0M2Q1NTIyNzQ2Mjg3NzRiMjNiN2VhN2ZiNjRhZmE1YmRiYzk1MTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlMjMxMTc2NmRmNWU3NjliZWU1MTE0YjI0MzIzYzFhMjhkMWY0ZWQxNDE0Y2FhOGJjMjAwZDllNjM0MTQwMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBkOWU5OGFkZWMxZGIyMjQxMGRjYTA1NGNmY2UwNmFjOGEwYzA2NDgyMzBjOWU1YmE5MWE2MGU3NzNmZjc3MTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhZjlkMzcwNmEyMzBmOWRjMWQwMjk0Mjc5ODY0ZmQzYTRmMzNmMWVmYmU4Njc2MmI0Njk2MGI2MzFhODBhZWEifQ"
+          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/base.py#L2753-L2800",
+          "version": "repo-lines-v1:sha256:f75b9994e3eb28dddd50fd0d6678319bd2996c37256c38e573a4ee2fb1a78824:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlMTU5ZWQ1OWVlZDNhNjg0MzM2ZjA0NDg5ZGMxY2EyMjk4ZjllNjdkNGI0ZDVkMTNjZWQ0NzNlZGVhMzY4M2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3N2ZhMjk1NTE1ZWJiMGZmMjQ1ZTkyZDhmNmFkMTdlMzczNGI4OGYwMDAwYWQxMWZjNTBjYTNiOTIyMGRlMDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNhMWMyMzZhOWU2NjA3NmJkOGI1ZTM5MTRkZmFjZGE2NWM5ZjJjNDRhY2E2M2YxNDE1YzhlMjhkNDFjZWYyMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI1YmI2OGQwNGUzNjFmYjc5N2Y1M2ZkNzQ1YTAxYmMzZTg5NjY3NThiMGM2NjFjNmIxYzFjMzliNGJkYWY3NjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1224b10457dd4e3390f93761a0ba354b",
+      "statement": "Refusal detection and error handling: when using with_structured_output() with structured output methods, OpenAI refusals (finish_reason='end_turn' with refusal content block) are detected and raise OpenAIRefusalError; refusals appear as content blocks with type='refusal' and are stored in additional_kwargs['refusal']; with include_raw=True, refusal is caught and returned in parsing_error dict key; streaming chunks with refusals trigger OpenAIRefusalError; refusals from other providers with empty refusal text are filtered when converting to OpenAI format.",
+      "evidence": [
+        {
+          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/base.py#L4705-L4717",
+          "version": "repo-lines-v1:sha256:e0304cbf504811e08f10e0e5fe4c90ec11b32e31f8ed575b97f0ade0ec52892a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmNTI4OTU0MWRiMDE5YjU4Y2RhOTllN2YzZDAxNGY4NDRhNjIwOTNlYzI3M2I3NjE4ZTRiMDMxNTI1YzY3MzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YTcxNTI1NzJlZTg0ZjEwOTA2Yzc0YjlmMmE5MjQzNGRkYWIwZTNjNDI4MTNiMDRlNTk3ZWZjZWM5NTFiMjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5M2ZkZGE0YzUyNzBkMmE3MzVmZjdlMmI3ZDVjZTkyMzNiYjQ5OTM1M2FkMjc0OTM1YzE0NjQwNTMxNDA4ZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3N2Y4YjhlNjEwZDc2ZTAxZmFhOTI3Mjk2ZDgzY2VkMzg4NTA4NjQ3NzYzYjQ1NDU2MzQ3YWViMDIwOGI1MzUifQ"
+        },
+        {
+          "resource": "repo://libs/partners/openai/tests/unit_tests/chat_models/test_refusal.py#L111-L119",
+          "version": "repo-lines-v1:sha256:fd124ed885e5a319eca91ebeefe546e7227103399bb107386e6f665f0d566ecd:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjIyYWM1ZDNmMzZmM2FkYmQ4MWVjZDk5MTJlZThjOTIzNWU3NTQ1OGYyZTA0MWZlNWZlNmE3NDNkMTdjMjBkZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzk1YjQ2MWI5NjBiYTU2Y2EyYjMzZDJiZjdiZDkyMGFhYmJmODEwNzYwYzQ0YWYyMzZiNjNhYzg2YmU4YzUzMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWE4MmViZTllZDQwN2MzYTZiYTRiMDAzNDI5MmJhYTUyYzExY2U1YWUyODYxMDc0MDJkZTQ3OTJlZWVjYWNmYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODdhMmVhZGI3OGNiYzZmMTRiYWI3ZjQ5ZTk0ZTczZDBkNDQxODg5Y2Y1YTNhNmNlN2UwZDQxN2YxZTk2YjU2ZCJ9"
+        },
+        {
+          "resource": "repo://libs/partners/openai/tests/unit_tests/chat_models/test_refusal.py#L80-L87",
+          "version": "repo-lines-v1:sha256:f38cb2e95542f1f7d64891aca234239112bc0056cd4f9ff910a1ca163ab80af6:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODg3YTg3YzZiNDBkNDQ2N2IyZjJjMmQ2NjEzYTVmMTY4NjY4OTY1YjAwNTRmMzgzNGFkZjdiYTY4MzQwMTcxZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ5ZDk4YzBlN2Q0OGM0MWEwNmU4ZTA2NmIzZmM5NTRjNjQ3Y2RlODZkYzJhY2ZlMWY1MzBlZDQxOTRiZDA2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODJiOGNiMjQyOWIzNzViMDMwZTAwODIzNGE5ZTJhNzUwYzk4ZjFlYjQ3NWU4ZjAwYjUxZTE5MGU0MTlkNWQ4MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODZkZTIwMDIxNWZmOGZhZjQ3ZTRhNjliMGUwYjRmYWM3ZmUzYmY1NmEyMzNjM2I5MTU1MzVjNWZmYTMyMDBkMSJ9"
+        },
+        {
+          "resource": "repo://libs/partners/openai/tests/unit_tests/chat_models/test_refusal.py#L90-L97",
+          "version": "repo-lines-v1:sha256:d838f1b357977908f4d4f5875342a69de7182a09593320b77cdf9e17fe7b393f:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTNiNWVjOGRhNDVjNDk3NDBmNWFlMjBhNjI5NDdjZTY4NzI2MTc1MmY5MTIzNjM0NGI3NmRjNTFkOWUwZjUxOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYThkNWQ1ZDFhYmFkNzJkZjE1OWFkY2I5MGVkOGMxZjM5Y2Q4NzI5MGU1NzllYjE5YmY2MDZjOTI5NjBiZTYzYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTRlN2NjODQ0MTBiMjUzNzAyYzUwM2M3OWQ3MzhjNzMwMjcwODRkYTVmYTQ4OTZkOWYzODIxMzg0ZDVmMTIzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODNhM2NmMDlkYzA4M2NhYTZiNjQ5ZjgxZTU4YTVlNjBhYzdkYjdkZWQ2MDMxMWE5ZTQwM2FkODk1NTY5ODFmMCJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-02T08:22:09.653Z"
+    "at": "2026-12-07T08:19:44.984Z"
   }
 }
