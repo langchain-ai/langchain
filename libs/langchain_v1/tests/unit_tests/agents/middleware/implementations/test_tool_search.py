@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from typing import TYPE_CHECKING, Any, Literal
 
 import pytest
@@ -633,6 +634,8 @@ def test_dispatch_checks_json_schema_tools() -> None:
 
     replies = [m.content for m in result["messages"] if isinstance(m, ToolMessage)][1:]
     assert "Missing required argument(s) for lookup_ticket: ticket_id" in replies[0]
+    parameters = str(replies[0]).partition("Its parameters: ")[2]
+    assert json.loads(parameters) == lookup.args_schema
     assert replies[1] == "got {'ticket_id': '7'}"
 
 

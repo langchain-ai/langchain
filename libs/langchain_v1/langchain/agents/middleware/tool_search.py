@@ -671,7 +671,10 @@ def _schema_problem(tool: BaseTool, arguments: dict[str, Any]) -> str | None:
         return None
     missing = [key for key in schema.get("required", ()) if key not in arguments]
     if missing:
-        return f"Missing required argument(s) for {tool.name}: {', '.join(missing)}."
+        return (
+            f"Missing required argument(s) for {tool.name}: {', '.join(missing)}. "
+            f"Its parameters: {json.dumps(schema)}"
+        )
     properties = schema.get("properties", {})
     unknown = [key for key in arguments if key not in properties]
     if unknown and schema.get("additionalProperties") is False:
