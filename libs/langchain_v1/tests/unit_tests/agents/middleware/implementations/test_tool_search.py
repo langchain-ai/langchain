@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
+import json
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -10,6 +12,7 @@ import pytest
 from langchain_core.embeddings import Embeddings
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool, tool
+from langchain_core.tracers.run_collector import RunCollectorCallbackHandler
 from langchain_core.vectorstores import InMemoryVectorStore
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.runtime import Runtime, get_runtime
@@ -40,6 +43,7 @@ if TYPE_CHECKING:
     from langchain_core.runnables import RunnableConfig
     from pytest_mock import MockerFixture
 
+    from langchain.agents.middleware.types import InputAgentState
     from langchain.tools import ToolRuntime
 
 
@@ -608,6 +612,16 @@ def test_dispatch_rejects_an_unknown_tool() -> None:
     assert "No tool named 'delete_everything'" in reply.content
 
 
+@pytest.mark.parametrize("args", [{}, {"name": None}, {"name": ""}, {"name": "  "}])
+def test_dispatch_requires_a_tool_name(args: dict[str, str | None]) -> None:
+    agent, _ = _dispatch_agent([[{**_call("call_tool", "c1"), "args": args}]])
+    result = agent.invoke({"messages": [HumanMessage("x")]})
+
+    reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert reply.status == "error"
+    assert "Pass the exact `name` tool_search returned." in reply.content
+
+
 def test_dispatch_checks_json_schema_tools() -> None:
     lookup = StructuredTool.from_function(
         func=lambda **kwargs: f"got {kwargs}",
@@ -637,6 +651,8 @@ def test_dispatch_checks_json_schema_tools() -> None:
 
     replies = [m.content for m in result["messages"] if isinstance(m, ToolMessage)][1:]
     assert "Missing required argument(s) for lookup_ticket: ticket_id" in replies[0]
+    parameters = str(replies[0]).partition("Its parameters: ")[2]
+    assert json.loads(parameters) == lookup.args_schema
     assert replies[1] == "got {'ticket_id': '7'}"
 
 
@@ -888,6 +904,50 @@ def test_search_never_returns_another_users_tool() -> None:
     assert "No matching tools" in replies["tool_search"].content
     assert replies["call_tool"].status == "error"
     assert "No tool named 'book_time_off'" in replies["call_tool"].content
+
+
+@pytest.mark.parametrize("dynamic", [False, True], ids=["registered", "dynamic"])
+@pytest.mark.parametrize("async_api", [False, True], ids=["sync", "async"])
+async def test_dispatch_marks_only_the_dispatched_tool_span(
+    *, dynamic: bool, async_api: bool
+) -> None:
+    tool = refund_order.model_copy(update={"metadata": {"existing": "kept"}})
+    collector = RunCollectorCallbackHandler()
+    search = ToolSearchMiddleware(
+        retriever=BM25ToolRetriever(), loading="dispatch", searchable_tools=user_tools
+    )
+    agent = create_agent(
+        FakeToolCallingModel(
+            tool_calls=[
+                [
+                    _dispatch(tool.name, "dispatched", order_id="1"),
+                    _call(tool.name, "direct", order_id="2"),
+                ],
+                [],
+            ]
+        ),
+        tools=[] if dynamic else [tool],
+        middleware=_stack(UserTools(), search) if dynamic else _stack(search),
+        context_schema=User,
+    )
+    inputs: InputAgentState = {"messages": [HumanMessage("refund both orders")]}
+    config: RunnableConfig = {"callbacks": [collector]}
+    context = User(tools=[tool])
+    if async_api:
+        await agent.ainvoke(inputs, config, context=context)
+    else:
+        await asyncio.to_thread(agent.invoke, inputs, config, context=context)
+
+    runs = list(collector.traced_runs)
+    metadata = {}
+    while runs:
+        run = runs.pop()
+        runs.extend(run.child_runs)
+        if run.run_type == "tool":
+            metadata[run.inputs["order_id"]] = run.extra["metadata"]
+    assert metadata["1"]["ls_dispatched_via"] == "call_tool"
+    assert "ls_dispatched_via" not in metadata["2"]
+    assert metadata["1"]["existing"] == metadata["2"]["existing"] == "kept"
 
 
 def test_an_unregistered_tool_is_searchable_through_a_callable() -> None:

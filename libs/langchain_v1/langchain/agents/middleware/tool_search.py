@@ -51,6 +51,7 @@ from langchain.agents.middleware.types import (
     ModelResponse,
     PrivateStateAttr,
     ResponseT,
+    ToolCallRequest,
 )
 from langchain.tools import ToolRuntime  # noqa: TC001  # resolved at runtime for tool injection
 
@@ -619,7 +620,9 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         Any searchable tool can run, found or not: the model may have learned its
         name and schema elsewhere, and hiding a tool does not block it.
         """
-        if not isinstance(name, str) or name not in catalog:
+        if not isinstance(name, str) or not name.strip():
+            return f"Pass the exact `name` {self.search_tool_name} returned."
+        if name not in catalog:
             return f"No tool named {name!r}. Use {self.search_tool_name} to find tools."
         if not isinstance(arguments, dict):
             return "`arguments` must be an object of the tool's arguments."
@@ -627,7 +630,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
 
     def _dispatch_tool(self) -> BaseTool:
         def reject(
-            name: str,
+            name: str | None,
             runtime: ToolRuntime[Any, Any],
             arguments: dict[str, Any] | None,
             supplied: Sequence[BaseTool],
@@ -640,12 +643,16 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             raise ToolException(msg)
 
         def call_tool(
-            name: str, runtime: ToolRuntime[Any, Any], arguments: dict[str, Any] | None = None
+            runtime: ToolRuntime[Any, Any],
+            name: str | None = None,
+            arguments: dict[str, Any] | None = None,
         ) -> str:
             return reject(name, runtime, arguments, self._supplied(runtime.state, get_runtime()))
 
         async def acall_tool(
-            name: str, runtime: ToolRuntime[Any, Any], arguments: dict[str, Any] | None = None
+            runtime: ToolRuntime[Any, Any],
+            name: str | None = None,
+            arguments: dict[str, Any] | None = None,
         ) -> str:
             return reject(
                 name, runtime, arguments, await self._asupplied(runtime.state, get_runtime())
@@ -862,6 +869,34 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             return response
         return self._record_calls(response, catalog)
 
+    def _mark_dispatch(self, request: ToolCallRequest) -> ToolCallRequest:
+        tool = request.tool
+        if (
+            self.loading != "dispatch"
+            or tool is None
+            or request.tool_call["id"]
+            not in _calling_message_metadata(request.runtime).get(_DISPATCH_KEY, ())
+        ):
+            return request
+        metadata = {**(tool.metadata or {}), "ls_dispatched_via": DISPATCH_TOOL_NAME}
+        return request.override(tool=tool.model_copy(update={"metadata": metadata}))
+
+    def wrap_tool_call(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[[ToolCallRequest], ToolMessage | Command[Any]],
+    ) -> ToolMessage | Command[Any]:
+        """Mark the executed tool's trace when the call came through dispatch."""
+        return handler(self._mark_dispatch(request))
+
+    async def awrap_tool_call(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]],
+    ) -> ToolMessage | Command[Any]:
+        """Mark the executed tool's trace when the call came through dispatch."""
+        return await handler(self._mark_dispatch(request))
+
 
 def _calling_message_metadata(runtime: ToolRuntime[Any, Any]) -> dict[str, Any]:
     for message in reversed(runtime.state.get("messages", ())):
@@ -899,7 +934,10 @@ def _schema_problem(tool: BaseTool, arguments: dict[str, Any]) -> str | None:
         return None
     missing = [key for key in schema.get("required", ()) if key not in arguments]
     if missing:
-        return f"Missing required argument(s) for {tool.name}: {', '.join(missing)}."
+        return (
+            f"Missing required argument(s) for {tool.name}: {', '.join(missing)}. "
+            f"Its parameters: {json.dumps(schema)}"
+        )
     properties = schema.get("properties", {})
     unknown = [key for key in arguments if key not in properties]
     if unknown and schema.get("additionalProperties") is False:
