@@ -15,15 +15,14 @@ import ast
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, NamedTuple, TypedDict
+from typing import TYPE_CHECKING, Any, NamedTuple, TypedDict, cast
+
+from langchain_core.language_models.model_profile import ModelProfileRegistry
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from langchain_core.language_models.model_profile import (
-        ModelProfile,
-        ModelProfileRegistry,
-    )
+    from langchain_core.language_models.model_profile import ModelProfile
 
 # Maximum number of bullet rows rendered per section before truncating.
 _MAX_ROWS = 25
@@ -164,8 +163,8 @@ def extract_profiles(source: str) -> ModelProfileRegistry:
             if not isinstance(value, dict):
                 msg = f"`_PROFILES` is not a dict (got {type(value).__name__})"
                 raise ProfileParseError(msg)
-            return value
-    return {}
+            return cast("ModelProfileRegistry", value)
+    return ModelProfileRegistry()
 
 
 def diff_profiles(old: ModelProfileRegistry, new: ModelProfileRegistry) -> ProfileDiff:
@@ -237,10 +236,10 @@ def _describe_new_model(profile: ModelProfile) -> str:
     """Produce a short descriptor for a newly added model."""
     parts: list[str] = []
     context = profile.get("max_input_tokens")
-    if context:
+    if context is not None:
         parts.append(f"{context:,} ctx")
     output = profile.get("max_output_tokens")
-    if output:
+    if output is not None:
         parts.append(f"{output:,} out")
     modalities = [
         name
@@ -250,13 +249,13 @@ def _describe_new_model(profile: ModelProfile) -> str:
             ("video_inputs", "video"),
             ("pdf_inputs", "pdf"),
         )
-        if profile.get(key)
+        if profile.get(key) is not None
     ]
     if modalities:
         parts.append("text+" + "+".join(modalities) + " in")
-    if profile.get("reasoning_output"):
+    if profile.get("reasoning_output") is not None:
         parts.append("reasoning")
-    if profile.get("tool_calling"):
+    if profile.get("tool_calling") is not None:
         parts.append("tools")
     return ", ".join(parts)
 
@@ -327,6 +326,7 @@ def build_summary(provider_diffs: dict[str, ProfileDiff]) -> str:
         (provider, section)
         for provider in sorted(provider_diffs)
         if (section := render_provider_section(provider, provider_diffs[provider]))
+        is not None
     ]
     if not provider_sections:
         return "No model profile data changed."

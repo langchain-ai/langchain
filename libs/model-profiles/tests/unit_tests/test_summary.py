@@ -421,7 +421,10 @@ def test_summarize_malformed_entry(tmp_path: Path) -> None:
     _git(repo, "commit", "-q", "-m", "init")
 
     with pytest.raises(ValueError, match="Invalid provider entry"):
-        summarize([{"provider": "openai"}], repo_root=repo)  # type: ignore[typeddict-item]
+        summarize(
+            [{"provider": "openai"}],  # ty: ignore[invalid-argument-type, missing-typed-dict-key]
+            repo_root=repo,
+        )
 
 
 def test_summarize_non_string_entry(tmp_path: Path) -> None:
@@ -439,7 +442,7 @@ def test_summarize_non_string_entry(tmp_path: Path) -> None:
 
     with pytest.raises(TypeError, match="must be strings"):
         summarize(
-            [{"provider": 5, "data_dir": 7}],  # type: ignore[typeddict-item]
+            [{"provider": 5, "data_dir": 7}],  # ty: ignore[invalid-argument-type]
             repo_root=repo,
         )
 
