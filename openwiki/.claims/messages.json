@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d5519ebeda06b678113fe5a07041ce6b3be7905131df304343d5992aded4c55a",
+  "pageVersion": "sha256:7d5286078d51bf00dfced88c482426d5476d29b26b20b7f2340f0ce113f98be9",
   "claims": [
     {
       "id": "claim_cd426b48afb54e54a30a82b280ab266d",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://libs/core/langchain_core/messages/base.py#L93-L180",
-          "version": "repo-lines-v1:sha256:e6be22558dc63e5340eb68ee9c6fd5e038ce8e73a744032231edf160bf532c1f:eyJzZWxlY3RlZExpbmVDb3VudCI6ODgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YWFlYjBkNzJlNzU4NDhiYWVmMDliMGJiMzU0MDY4MjJhZmFmYTQ4YzEwMWU2NDc5OTE4Yjg3YWFiOTU2YjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyOGVlZTRhYzUwYzgwY2I3ZTU5ZGUxNmEwZWM4MjllZGViYjRmNTJhZDkzMjk2NzNmN2JiMTA4NDBjODlkMTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiMTc0NWI5NTA3OTM2ZTRiMDAxNGUxZDg2ODJjYTEyNzZkZWM3NTVkMjgzNDI0MTE2MTM1ZDcyNzVhMjVjOTEifQ"
+          "version": "repo-lines-v1:sha256:bff211d598152909d0749122a25e12ae106bdc6304e0bdc398b23aaa18a3d077:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhNmFhZWIwZDcyZTc1ODQ4YmFlZjA5YjBiYjM1NDA2ODIyYWZhZmE0OGMxMDFlNjQ3OTkxOGI4N2FhYjk1NmIzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0MjhlZWU0YWM1MGM4MGNiN2U1OWRlMTZhMGVjODI5ZWRlYmI0ZjUyYWQ5MzI5NjczZjdiYjEwODQwYzg5ZDE1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0YjE3NDViOTUwNzkzNmU0YjAwMTRlMWQ4NjgyY2ExMjc2ZGVjNzU1ZDI4MzQyNDExNjEzNWQ3Mjc1YTI1YzkxIn0"
         }
       ]
     },
@@ -101,16 +101,12 @@
       "statement": "Block translators are provider-specific converter functions registered in PROVIDER_TRANSLATORS. They convert between standard LangChain content blocks and provider-specific formats. Each provider module (openai.py, anthropic.py, bedrock_converse.py, google_genai.py, etc.) registers translate_content and translate_content_chunk functions that are invoked when accessing content_blocks if the provider is set.",
       "evidence": [
         {
-          "resource": "repo://libs/core/langchain_core/messages/block_translators/__init__.py#L1-L112",
-          "version": "repo-lines-v1:sha256:a30ffde00a2a75c01989e165a633bbe65f997270705f39d3321aeaaee5eff20c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzYjQxNTA0NzA2NzdiODlmYTNmYTkzZmFhNWQ1NTYzYjQxZDE4ODM1ZDMwMzQxMjM5NTZjMDVlYjljNTUzNzhkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIxODQ5OTk1NzkzNmVlZjAyNTczNDgyMGRmNGQ4MTA2ZDM5YTIxMDU5MTdjZDI3MTc3NTYxZWU5OGQ1N2FlNjliIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://libs/core/langchain_core/messages/block_translators/__init__.py#L23-L77",
+          "version": "repo-lines-v1:sha256:b5c09c39ef3fe99dbb4007f28e5e2c8d17a1a985bbc9ee3dda6f264ce99c6a55:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzYjBhODM3M2U2NGFmNjVjYTU0MjcwMWU1NDYzMDgxNjViNzcyODI2YjAyNGVlZGFjYmNjM2JjMzk4N2JkOGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1ODhlZTgwMDM0OWVmZGQ3ZmQ0ZjcyMTA4MjhiNjQwNzMzZjYyMDUyMDIyN2Q5NmFlZmE1YzJmNTcwY2Q1YjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczMTJjNzAxZWY0YTFiYzVjOWQ0MjYyZTAxOWVmNjE3NTkxMGE1MGRkNmRiZjZiZDg5NzA0MjA0YTQyMzJkY2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwZWVkOTMyOTg3MmIwMWNiMWVlYTVhMjYxMjQyMzE3YTZjNTYzODBjNjJjNTU5ZGFmMTU2OWM4NDZmZWQwMWMifQ"
         },
         {
-          "resource": "repo://libs/core/langchain_core/messages/block_translators/anthropic.py#L1-L150",
-          "version": "repo-lines-v1:sha256:0ac55cc08f4c892b3e967c3fc1e1f6a6693028ea80185d4e9c28c802ffb4c800:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyZjUzMzQzNTVmYWE3MWVhMDdjMzExMzEwYTI2NWMzMjA4NjA0OGEzYjIyYTJkODAzN2I2YjM3M2IwMTc4YTA2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4ZGIzMzljMTdkNGNjNTRlNzBjNGZjZmVjYjYxMWJiOWU3ZDM2M2YyNWIxOGUwOTIzYTFkMzA2Y2M5NTkyNGU1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiODNlZTBiOWFmYzBmZjBjYWQ5MTBmMjcwODM3MzAwN2M0ZGUxNDAxOWZhZWE1MTM2MmZmZjJhMDQ0Zjk5MDhiIn0"
-        },
-        {
-          "resource": "repo://libs/core/langchain_core/messages/block_translators/openai.py#L1-L80",
-          "version": "repo-lines-v1:sha256:12744af16ab250c9147d46a230ca0620e52c9082f346314510133235b563f09e:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2N2FhNDdmZjgyZmNhYTIwZjBiNzU0NTkzYzNhNTE4ZWY0Y2U2ZDNlNGFkNzkwNzI3NmVmNWY5NTIzZGQ2ZTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyMmVmZTdmMTBlZTI2ZTE0MWQ2MzAxNWVlOTBhNTZjZDViMTE0YTc3NjMxYzA4ZTQyZTI1MGEwZGUwMTg3NGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE1N2Y5MmVjMjA5Nzg3NWM2ZGE5NzYyOTQyMTExYjg0ZWEzMjU5ODhmYTM1YTVkNDAwMTIwYTljYzZhNjNiNmMifQ"
+          "resource": "repo://libs/core/langchain_core/messages/block_translators/anthropic.py#L543-L579",
+          "version": "repo-lines-v1:sha256:53ca829d5fb4fb2eeb7a6260cebd0f6549ef5ba95c780d288110d3ccd7a66c45:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhMzU3ZjcxYTcwZWRiMDljNmRmY2M4NjJlMzQ5YWRjNTBkOGMxYTZmYWVmMjU3NTA4YTNkMDlhYTE4NmNjMjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMGE1ODVjMmRjMjU4YzdmNDVhYTRkMDg1NDY5MWM4NzVmNzI1NGVmZWVkNjQ5YzYzZWNmYTczMDMxNzZiMGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBhNGMzZmMxOTNhNjMzNmJlMTVlYzUyNzFmYTcyYWZhNThhOGM5NTk1MWUxOWQxYzM1OGQwNGQyZjliNTJhMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -188,7 +184,7 @@
         },
         {
           "resource": "repo://libs/core/langchain_core/messages/block_translators/langchain_v0.py",
-          "version": "repo-file-v1:sha256:6885eec50990ce1bad12062313d0025ec6699dfe496234d897e8dd7f55a15d98"
+          "version": "repo-file-v1:sha256:bb7c625d65bb9aff036e24c0f1b46f47749612c8c77721782304627a8ee68bca"
         }
       ]
     },
@@ -229,6 +225,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-24T08:17:18.845Z"
+    "at": "2026-12-07T08:19:44.984Z"
   }
 }

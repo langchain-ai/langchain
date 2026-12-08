@@ -39,10 +39,10 @@ Reddit = "https://www.reddit.com/r/LangChain/"
 
 [dependency-groups]
 lint = [
-    "ruff>=0.15.0,<0.17.0",
+    "ruff>=0.17.6,<0.18.0",
 ]
 typing = [
-    "ty>=0.0.56,<0.1.0",
+    "ty>=1.1.0",
     "lxml-stubs>=0.5.1,<1.0.0",
     "types-requests>=2.31.0.20240218,<3.0.0.0",
     "spacy>=3.8.13,<4.0.0",
@@ -76,7 +76,7 @@ test_integration = [
 constraint-dependencies = [
     "pygments>=2.20.0",  # CVE-2026-4539
     "setuptools>=84.1.0",
-    "filelock>=4.2.1",
+    "filelock>=4.3.0",
     "soupsieve>=4.0.0",
     "tornado>=6.6.1",
 ]

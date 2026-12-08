@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:3b74dfc11a7b9f602d6a4d07f00220af05b3cd92947cd55a1d363c0350695889",
+  "pageVersion": "sha256:baddf5278eee8dce18c7ca7574dd41896437f6037edb370c72b9e726a8956ee5",
   "claims": [
     {
       "id": "claim_d872799ce6874d76b63667fe912b7616",
@@ -26,7 +26,7 @@
     },
     {
       "id": "claim_bf4afec1395b4acbbf413fe2928daab6",
-      "statement": "langchain-core (v1.8.6) provides the stable base abstractions including Runnable protocol, BaseChatModel, message types, tools, prompts, and callbacks.",
+      "statement": "langchain-core (v1.9.2) provides the stable base abstractions including Runnable protocol, BaseChatModel, message types, tools, prompts, and callbacks.",
       "evidence": [
         {
           "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L1-L80",
@@ -34,11 +34,11 @@
         },
         {
           "resource": "repo://libs/core/langchain_core/runnables/base.py#L1-L80",
-          "version": "repo-lines-v1:sha256:086f0304938b2be1ecc5f1a9d9e655c3c7a6534f5deb5ff9614c59a85fb6d3dd:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjY2UwMTU4YzI1NmU5OGViMGU2MDE2YmQ0NjFmMTY1NmRkNmNmOGM0NDg2MWYzMGQ1NzdlMGU0M2Q4OGJiYzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzMTBkMmQyNDc2OGM0MjgyNGFlZjhjZGE3MWE5ZGY0NjQyZjkyNTAyZDA2YjU1MzlhNTliYzdiMWJjZWQxMDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ3NzZiYTZhZDY5MDRiOTQ5YTVkOTZmNGUxNTRlYzVjMTAyMmY2OTk4YWUwMTIyZDdmYTMwZmUwNzFjZjlmNmQifQ"
+          "version": "repo-lines-v1:sha256:a927d13c732a69351ea493e2de75a1bf063a027633ea9a0641c36c67eaf135da:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjY2UwMTU4YzI1NmU5OGViMGU2MDE2YmQ0NjFmMTY1NmRkNmNmOGM0NDg2MWYzMGQ1NzdlMGU0M2Q4OGJiYzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzMTBkMmQyNDc2OGM0MjgyNGFlZjhjZGE3MWE5ZGY0NjQyZjkyNTAyZDA2YjU1MzlhNTliYzdiMWJjZWQxMDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ3NzZiYTZhZDY5MDRiOTQ5YTVkOTZmNGUxNTRlYzVjMTAyMmY2OTk4YWUwMTIyZDdmYTMwZmUwNzFjZjlmNmQifQ"
         },
         {
           "resource": "repo://libs/core/pyproject.toml#L23-L23",
-          "version": "repo-lines-v1:sha256:d348dbc793bb4d871043c31e31e62cff61b7601d7cac15c6bf5d1d873cb8342c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDM0OGRiYzc5M2JiNGQ4NzEwNDNjMzFlMzFlNjJjZmY2MWI3NjAxZDdjYWMxNWM2YmY1ZDFkODczY2I4MzQyYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDM0OGRiYzc5M2JiNGQ4NzEwNDNjMzFlMzFlNjJjZmY2MWI3NjAxZDdjYWMxNWM2YmY1ZDFkODczY2I4MzQyYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmRmYWFiMzNiMmUzYTUwMTM3NmZlODIxNDNkNzBmNmVkYjMyNWI4YWMzYWI5MDUwYTg0OTgwN2ZmM2FhZGI3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQyNGE4M2M2NzViYjUwMTAwMmFkN2YxZmNmYTA4OGFiM2FmZjUwNTQyZjBjNjI2Mzg3NDE4NGQ4YjQ2OTA3NCJ9"
+          "version": "repo-lines-v1:sha256:79d0dd730e4028206765884c650e3cc9e0382a465882056334c7f51a9900a9fa:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzlkMGRkNzMwZTQwMjgyMDY3NjU4ODRjNjUwZTNjYzllMDM4MmE0NjU4ODIwNTYzMzRjN2Y1MWE5OTAwYTlmYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzlkMGRkNzMwZTQwMjgyMDY3NjU4ODRjNjUwZTNjYzllMDM4MmE0NjU4ODIwNTYzMzRjN2Y1MWE5OTAwYTlmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmRmYWFiMzNiMmUzYTUwMTM3NmZlODIxNDNkNzBmNmVkYjMyNWI4YWMzYWI5MDUwYTg0OTgwN2ZmM2FhZGI3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQyNGE4M2M2NzViYjUwMTAwMmFkN2YxZmNmYTA4OGFiM2FmZjUwNTQyZjBjNjI2Mzg3NDE4NGQ4YjQ2OTA3NCJ9"
         }
       ]
     },
@@ -80,11 +80,11 @@
     },
     {
       "id": "claim_76087920b42a4f648602e9ba38bc7257",
-      "statement": "init_chat_model() dynamically loads and instantiates chat models by provider name and model identifier (e.g., 'openai:gpt-4o'), implementing lazy provider discovery and on-demand import.",
+      "statement": "init_chat_model() dynamically loads and instantiates chat models by provider name and model identifier (e.g., 'openai:gpt-4o'), implementing lazy provider discovery and on-demand import using a provider registry.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/chat_models/base.py#L40-L100",
-          "version": "repo-lines-v1:sha256:cf9f080b9df2c4d34b1f9b148fb95ad38fa5e82d9f81436d454eda5b39279b32:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRhZThiZWVkZDRkNzFkMTk1MDM2NTk3YjQxNTY0OTFhYjA3MTYyNGQzNWFiYWJlZDBiYjc5YzIyZWZkNWU0ZGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhNWM3YzdlOTc3NDFmYzU0NWViODQ4YzY1MGEwZWE0NTI1Y2VhYWU0ZTgxOWJkNjQ3NzgzZjA5NzlmYzJhMmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmN2Q5MTY0Mzc2YzZkMThkZDZkMTNiN2U2MTZlNzdjMTc2MDBjZTQ4YWVlNTA0MGJlZTJjNmRiOWUxMmM1NzUifQ"
+          "resource": "repo://libs/langchain_v1/langchain/chat_models/base.py#L40-L121",
+          "version": "repo-lines-v1:sha256:30549dc2e68bdb5f6a3a69933265aa411e509bd9f9176589c18112758eecb78b:eyJzZWxlY3RlZExpbmVDb3VudCI6ODIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhNWM3YzdlOTc3NDFmYzU0NWViODQ4YzY1MGEwZWE0NTI1Y2VhYWU0ZTgxOWJkNjQ3NzgzZjA5NzlmYzJhMmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgxOTY2MDgyOTFhZjY5NzQ1YzViMmVhZDliM2ZhYjRkMjVkZjQ2MjZkNDNhMzQyYTA3ZjkyMGRiYzhiMmJiYWMifQ"
         }
       ]
     },
@@ -149,6 +149,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-02T08:22:09.653Z"
+    "at": "2026-12-07T08:19:44.984Z"
   }
 }
