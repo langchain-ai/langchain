@@ -260,24 +260,36 @@ def test_unbound_tool_check_precedes_provider_check() -> None:
         _invoke(middleware, request)
 
 
-def test_passes_through_unsupported_provider_when_nothing_deferred() -> None:
+def test_passes_through_unsupported_provider_when_nothing_deferred(search_mode: Mode) -> None:
     """An unsupported provider must not raise when no tool is actually deferred."""
     request = _request("mistralai", [get_weather])
-    middleware = ProviderToolSearchMiddleware()
+    middleware = _middleware(search_mode)
 
     modified_request = _invoke(middleware, request)
 
-    assert modified_request is request
+    assert modified_request.tools == [get_weather]
+    if search_mode == "provider":
+        assert modified_request is request
 
 
-def test_passes_through_unsupported_provider_with_empty_tools() -> None:
+def test_passes_through_unsupported_provider_with_empty_tools(search_mode: Mode) -> None:
     """Empty tool list is a clean no-op and never trips the provider guard."""
     request = _request("mistralai", [])
-    middleware = ProviderToolSearchMiddleware()
+    middleware = _middleware(search_mode)
 
     modified_request = _invoke(middleware, request)
 
-    assert modified_request is request
+    assert modified_request.tools == []
+    if search_mode == "provider":
+        assert modified_request is request
+
+
+def test_native_search_passes_through_unsupported_provider_for_absent_static_names() -> None:
+    """Static names missing from the request leave nothing to search on any provider."""
+    request = _request("mistralai", [get_weather])
+    middleware = ToolSearchMiddleware(loading="native", searchable_tools=["send_email"])
+
+    assert _invoke(middleware, request).tools == [get_weather]
 
 
 def test_raises_for_unsupported_provider_when_tool_deferred(

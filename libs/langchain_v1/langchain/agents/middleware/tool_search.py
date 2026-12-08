@@ -407,7 +407,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
     List the middleware that runs them before this one, so it sees the hidden tools.
 
     With `loading="native"`, Anthropic or OpenAI searches the catalog on the server.
-    No client search tools are registered.
+    No client search tools are registered. A step with an empty catalog adds no
+    search tool, so it runs on any provider.
 
     Changing providers mid-thread does not convert native tool search history:
     `server_tool_use`, `tool_search_tool_result`, and `tool_search_call` blocks
@@ -758,9 +759,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             messages = self._to_dispatch_calls(messages)
         return [_without_search_metadata(m) for m in messages]
 
-    def _native_provider(self, request: ModelRequest[ContextT]) -> str | None:
-        if self.loading != "native":
-            return None
+    def _native_provider(self, request: ModelRequest[ContextT]) -> str:
         provider = _get_model_provider(request.model, request.runtime)
         if provider is None or provider not in _SERVER_TOOL_SEARCH_TOOLS:
             supported = ", ".join(sorted(_SERVER_TOOL_SEARCH_TOOLS))
@@ -772,7 +771,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         return provider
 
     def _prepare_native(
-        self, request: ModelRequest[ContextT], catalog: dict[str, BaseTool], provider: str
+        self, request: ModelRequest[ContextT], catalog: dict[str, BaseTool]
     ) -> ModelRequest[ContextT]:
         self._validate(request.tools)
         names = set(catalog)
@@ -790,7 +789,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             _defer_tool_if_needed(t, names) for name, t in catalog.items() if name not in present
         )
         if catalog:
-            tools.append(dict(_SERVER_TOOL_SEARCH_TOOLS[provider]))
+            tools.append(dict(_SERVER_TOOL_SEARCH_TOOLS[self._native_provider(request)]))
         return request.override(tools=tools, messages=self._model_messages(request.messages))
 
     def before_agent(
@@ -821,8 +820,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         """Hide unloaded searchable tools and show loaded ones."""
         supplied = self._supplied(request.state, request.runtime)
         catalog = self._catalog(request.tools, supplied)
-        if provider := self._native_provider(request):
-            return handler(self._prepare_native(request, catalog, provider))
+        if self.loading == "native":
+            return handler(self._prepare_native(request, catalog))
         return self._record_calls(handler(self._prepare(request, catalog)), catalog)
 
     async def awrap_model_call(
@@ -833,8 +832,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         """Hide unloaded searchable tools and show loaded ones."""
         supplied = await self._asupplied(request.state, request.runtime)
         catalog = self._catalog(request.tools, supplied)
-        if provider := self._native_provider(request):
-            return await handler(self._prepare_native(request, catalog, provider))
+        if self.loading == "native":
+            return await handler(self._prepare_native(request, catalog))
         return self._record_calls(await handler(self._prepare(request, catalog)), catalog)
 
 
