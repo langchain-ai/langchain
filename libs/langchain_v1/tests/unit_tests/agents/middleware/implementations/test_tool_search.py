@@ -1220,3 +1220,53 @@ async def test_native_search_binds_deferred_and_unregistered_tools() -> None:
 def test_native_search_rejects_a_retriever() -> None:
     with pytest.raises(ValueError, match="search is server-side"):
         ToolSearchMiddleware(loading="native", retriever=BM25ToolRetriever())
+
+
+class SearchSwitch(ToolSearchMiddleware):
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.enabled = True
+        self.prepared: list[ModelRequest] = []
+        self.catalogs: list[list[str]] = []
+
+    def prepare_request(
+        self, request: ModelRequest, catalog: Mapping[str, BaseTool]
+    ) -> ModelRequest:
+        self.prepared.append(request)
+        self.catalogs.append(list(catalog))
+        return super().prepare_request(request, catalog if self.enabled else {})
+
+
+@pytest.mark.parametrize("api", ["sync", "async"])
+async def test_prepare_request_override_can_turn_native_search_off(api: str) -> None:
+    seen = RequestsSeen()
+    search = SearchSwitch(loading="native", searchable_tools=["refund_order"])
+    search.enabled = False
+    agent = create_agent(
+        ProviderModel(provider="anthropic", tool_calls=[[]]),
+        tools=[get_weather, refund_order],
+        middleware=_stack(search, seen),
+    )
+    if api == "async":
+        await agent.ainvoke({"messages": [HumanMessage("refund order 7")]})
+    else:
+        agent.invoke({"messages": [HumanMessage("refund order 7")]})
+    assert len(search.prepared) == 1
+    bound = seen.requests[0].tools
+    assert [t.name for t in bound if isinstance(t, BaseTool)] == ["get_weather", "refund_order"]
+    assert all("defer_loading" not in (t.extras or {}) for t in bound if isinstance(t, BaseTool))
+    assert all(isinstance(t, BaseTool) for t in bound)
+
+
+def test_prepare_request_receives_the_step_catalog() -> None:
+    seen = ToolsSeen()
+    search = SearchSwitch(searchable_tools=["refund_order"])
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[[]]),
+        tools=[get_weather, refund_order],
+        middleware=_stack(search, seen),
+    )
+    agent.invoke({"messages": [HumanMessage("hi")]})
+    assert search.catalogs == [["refund_order"]]
+    assert "refund_order" in [t.name for t in search.prepared[0].tools if isinstance(t, BaseTool)]
+    assert seen.calls == [["tool_search", "get_weather"]]

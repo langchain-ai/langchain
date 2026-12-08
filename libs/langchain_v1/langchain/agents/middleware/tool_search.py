@@ -740,7 +740,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             raise ValueError(msg)
 
     def _prepare(
-        self, request: ModelRequest[ContextT], catalog: dict[str, BaseTool]
+        self, request: ModelRequest[ContextT], catalog: Mapping[str, BaseTool]
     ) -> ModelRequest[ContextT]:
         self._validate([*request.tools, *catalog.values()])
         kept = [
@@ -771,7 +771,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         return provider
 
     def _prepare_native(
-        self, request: ModelRequest[ContextT], catalog: dict[str, BaseTool]
+        self, request: ModelRequest[ContextT], catalog: Mapping[str, BaseTool]
     ) -> ModelRequest[ContextT]:
         self._validate(request.tools)
         names = set(catalog)
@@ -791,6 +791,28 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         if catalog:
             tools.append(dict(_SERVER_TOOL_SEARCH_TOOLS[self._native_provider(request)]))
         return request.override(tools=tools, messages=self._model_messages(request.messages))
+
+    def prepare_request(
+        self, request: ModelRequest[ContextT], catalog: Mapping[str, BaseTool]
+    ) -> ModelRequest[ContextT]:
+        """Shape a model request for this step's searchable catalog.
+
+        Override to adjust the request or the catalog before tool search shapes
+        the request, then call `super().prepare_request`. An empty catalog defers
+        nothing, makes every tool on the request visible, and adds no provider
+        search tool. The `tool_search` tool computes its own catalog, so changing
+        the catalog here changes only the model request.
+
+        Args:
+            request: The model request before tool search changes it.
+            catalog: The searchable tools for this step, by name.
+
+        Returns:
+            The request to send to the model.
+        """
+        if self.loading == "native":
+            return self._prepare_native(request, catalog)
+        return self._prepare(request, catalog)
 
     def before_agent(
         self,
@@ -820,9 +842,10 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         """Hide unloaded searchable tools and show loaded ones."""
         supplied = self._supplied(request.state, request.runtime)
         catalog = self._catalog(request.tools, supplied)
+        response = handler(self.prepare_request(request, catalog))
         if self.loading == "native":
-            return handler(self._prepare_native(request, catalog))
-        return self._record_calls(handler(self._prepare(request, catalog)), catalog)
+            return response
+        return self._record_calls(response, catalog)
 
     async def awrap_model_call(
         self,
@@ -832,9 +855,10 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         """Hide unloaded searchable tools and show loaded ones."""
         supplied = await self._asupplied(request.state, request.runtime)
         catalog = self._catalog(request.tools, supplied)
+        response = await handler(self.prepare_request(request, catalog))
         if self.loading == "native":
-            return await handler(self._prepare_native(request, catalog))
-        return self._record_calls(await handler(self._prepare(request, catalog)), catalog)
+            return response
+        return self._record_calls(response, catalog)
 
 
 def _calling_message_metadata(runtime: ToolRuntime[Any, Any]) -> dict[str, Any]:
