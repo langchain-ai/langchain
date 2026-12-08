@@ -76,7 +76,7 @@ test_integration = [
 constraint-dependencies = [
     "pygments>=2.20.0",  # CVE-2026-4539
     "setuptools>=84.1.0",
-    "filelock>=4.2.1",
+    "filelock>=4.3.0",
     "soupsieve>=4.0.0",
     "tornado>=6.6.1",
 ]
