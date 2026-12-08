@@ -178,6 +178,7 @@ def test_error_is_retryable_and_keeps_partial_message() -> None:
     assert exc_info.value.is_retryable
     assert exc_info.value.raw_message is not None
     assert exc_info.value.raw_message.content == "Hello"
+    assert "set `require_finish_signal=False`" in str(exc_info.value)
 
 
 def test_incomplete_stream_is_not_cached() -> None:

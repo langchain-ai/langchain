@@ -434,8 +434,8 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         APIs always end a stream with a finish signal enable the check;
         others leave it off.
 
-    Only set it to `True` for models that always send a finish reason. On a
-    model that never sends one, every stream raises.
+    Only set it to `True` for models that always send a finish reason. When set
+    to `True`, if a model doesn't send one, every stream raises.
 
     Set it to `False` for servers that do not send a finish reason, such as
     some OpenAI-compatible endpoints.
@@ -643,8 +643,9 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         self, raw_message: BaseMessage | None = None
     ) -> IncompleteStreamError:
         return IncompleteStreamError(
-            f"{type(self).__name__} stream ended without a finish signal; "
-            "the response is incomplete.",
+            f"{type(self).__name__} stream ended without a finish signal, so "
+            "the response may be incomplete. If this model doesn't send a "
+            "finish reason, set `require_finish_signal=False`.",
             raw_message=raw_message,
         )
 
