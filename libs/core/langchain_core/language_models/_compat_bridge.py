@@ -486,8 +486,8 @@ def _isolate_usage(usage: UsageInfo | None) -> UsageInfo | None:
     The replay path (`message_to_events`) feeds the live `msg.usage_metadata`,
     so the emitted event must not share its dicts: copy the top level plus the
     nested `input_token_details` / `output_token_details` to de-alias it. The
-    streaming accumulator already owns the dicts it builds, so the copy is a
-    harmless no-op on that path.
+    streaming accumulator may hold the first chunk's own dict (`add_usage(None, x)`
+    returns `x`), so the copy is needed on that path too.
     """
     if not usage:
         return None
