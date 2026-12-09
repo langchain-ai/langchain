@@ -13,6 +13,7 @@ from langchain_core.embeddings import Embeddings
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool, tool
 from langchain_core.tracers.run_collector import RunCollectorCallbackHandler
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_core.vectorstores import InMemoryVectorStore
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.runtime import Runtime, get_runtime
@@ -611,14 +612,31 @@ def test_dispatch_rejects_an_unknown_tool() -> None:
     assert "No tool named 'delete_everything'" in reply.content
 
 
-@pytest.mark.parametrize("args", [{}, {"name": None}, {"name": ""}, {"name": "  "}])
-def test_dispatch_requires_a_tool_name(args: dict[str, str | None]) -> None:
+def test_dispatch_schema_requires_a_string_name() -> None:
+    middleware = ToolSearchMiddleware(retriever=BM25ToolRetriever(), loading="dispatch")
+    dispatch = next(tool for tool in middleware.tools if tool.name == "call_tool")
+    schema = convert_to_openai_tool(dispatch)["function"]["parameters"]
+
+    assert "name" in schema["required"]
+    assert schema["properties"]["name"]["type"] == "string"
+
+
+@pytest.mark.parametrize(
+    ("args", "error"),
+    [
+        ({}, "Field required"),
+        ({"name": None}, "Input should be a valid string"),
+        ({"name": ""}, "tool_search returned"),
+        ({"name": "  "}, "tool_search returned"),
+    ],
+)
+def test_dispatch_requires_a_tool_name(args: dict[str, str | None], error: str) -> None:
     agent, _ = _dispatch_agent([[{**_call("call_tool", "c1"), "args": args}]])
     result = agent.invoke({"messages": [HumanMessage("x")]})
 
     reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
     assert reply.status == "error"
-    assert "Pass the exact `name` tool_search returned." in reply.content
+    assert error in reply.content
 
 
 def test_dispatch_checks_json_schema_tools() -> None:
