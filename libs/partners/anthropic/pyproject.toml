@@ -23,7 +23,7 @@ version = "1.9.0"
 requires-python = ">=3.11.0,<4.0.0"
 dependencies = [
     "anthropic>=0.120.0",
-    "langchain-core>=1.9.0,<2.0.0",
+    "langchain-core>=1.9.3,<2.0.0",
     "pydantic>=2.7.4",
 ]
 
