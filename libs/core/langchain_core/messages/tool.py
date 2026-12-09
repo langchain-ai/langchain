@@ -127,7 +127,10 @@ class ToolMessage(BaseMessage, ToolOutputMixin):
                 else:
                     values["content"].append(x)
 
-        tool_call_id = values["tool_call_id"]
+        # A missing tool_call_id must surface as the standard required-field
+        # ValidationError, not a KeyError raised from inside this validator
+        # (issue #42362); coercion below only applies when it is present.
+        tool_call_id = values.get("tool_call_id")
         if isinstance(tool_call_id, (UUID, int, float)):
             values["tool_call_id"] = str(tool_call_id)
         return values
