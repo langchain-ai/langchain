@@ -440,7 +440,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
     Set it to `False` for servers that do not send a finish reason, such as
     some OpenAI-compatible endpoints.
 
-    !!! version-added "Added in `langchain-core` 1.10.0"
+    !!! version-added "Added in `langchain-core` 1.9.3"
     """
 
     output_version: str | None = Field(
