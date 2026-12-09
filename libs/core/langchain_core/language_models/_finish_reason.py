@@ -43,3 +43,17 @@ def _finish_fields(
     elif normalized == "stop" and has_tool_calls:
         fields["normalized_finish_reason"] = "tool_call"
     return fields
+
+
+def _has_finish_signal(response_metadata: dict[str, Any] | None) -> bool:
+    """Return whether a provider set any finish field.
+
+    Args:
+        response_metadata: Response metadata of a message or stream chunk, or
+            the data of a `message-finish` event.
+
+    Returns:
+        `True` when at least one finish field is set.
+    """
+    metadata = response_metadata or {}
+    return any(metadata.get(key) for key in _FINISH_KEYS)

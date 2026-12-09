@@ -305,6 +305,7 @@ def test_configurable() -> None:
         "bound": {
             "name": None,
             "disable_streaming": False,
+            "require_finish_signal": None,
             "disabled_params": None,
             "model_name": OPENAI_TEST_MODEL,
             "temperature": None,
@@ -433,6 +434,7 @@ def test_configurable_with_default() -> None:
         "bound": {
             "name": None,
             "disable_streaming": False,
+            "require_finish_signal": None,
             "reasoning_effort": None,
             "model": "claude-sonnet-5-5",
             "mcp_servers": None,
