@@ -2,6 +2,7 @@ import uuid
 from typing import Any, get_args
 
 import pytest
+from pydantic import ValidationError
 
 from langchain_core._api import LangChainDeprecationWarning
 from langchain_core.documents import Document
@@ -1153,6 +1154,14 @@ def test_tool_message_content() -> None:
     assert (
         ToolMessage(Document("foo"), tool_call_id="1").content == "page_content='foo'"  # type: ignore[call-overload]
     )
+
+
+def test_tool_message_missing_tool_call_id() -> None:
+    with pytest.raises(ValidationError) as exc_info:
+        ToolMessage(content="foo")
+
+    assert exc_info.value.errors()[0]["loc"] == ("tool_call_id",)
+    assert exc_info.value.errors()[0]["type"] == "missing"
 
 
 def test_tool_message_tool_call_id() -> None:
