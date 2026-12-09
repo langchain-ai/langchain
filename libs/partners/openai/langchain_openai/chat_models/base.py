@@ -1062,6 +1062,9 @@ class BaseChatOpenAI(BaseChatModel):
     _langsmith_gateway_headers: dict[str, str] | None = PrivateAttr(default=None)
     """Headers from `langsmith_gateway`, sent by the client but never serialized."""
 
+    _openai_api_default: bool = PrivateAttr(default=False)
+    """Whether requests go to OpenAI's own API with the default client."""
+
     default_query: Mapping[str, object] | None = None
 
     # Configure a custom httpx client. See the
@@ -1486,13 +1489,13 @@ class BaseChatOpenAI(BaseChatModel):
         if self._langsmith_gateway_headers is None:
             self._langsmith_gateway_headers = _gateway_headers()
 
-        # Enable stream_usage by default if using default base URL and client,
-        # or when the base URL was set by the LangSmith gateway (which proxies
-        # to OpenAI and supports streaming token usage).
-        if all(
+        # Treat the endpoint as OpenAI's own API if using default base URL and
+        # client, or when the base URL was set by the LangSmith gateway (which
+        # proxies to OpenAI). There, enable streaming token usage and require a
+        # finish signal by default.
+        self._openai_api_default = all(
             getattr(self, key, None) is None
             for key in (
-                "stream_usage",
                 "openai_proxy",
                 "client",
                 "root_client",
@@ -1504,7 +1507,8 @@ class BaseChatOpenAI(BaseChatModel):
         ) and (
             _base_url_from_gateway
             or (self.openai_api_base is None and "OPENAI_BASE_URL" not in os.environ)
-        ):
+        )
+        if self.stream_usage is None and self._openai_api_default:
             self.stream_usage = True
 
         # Resolve API key from SecretStr or Callable
@@ -2083,6 +2087,17 @@ class BaseChatOpenAI(BaseChatModel):
         generation_info = generation_info or {}
         _add_gateway_metadata(generation_info, raw_response)
         return self._create_chat_result(response, generation_info)
+
+    def _requires_finish_signal(self) -> bool:
+        """Require a finish signal by default only on OpenAI's own API.
+
+        OpenAI always ends a stream with a `finish_reason` (Chat Completions) or
+        a `response.completed` / `response.incomplete` event (Responses API).
+        OpenAI-compatible servers behind a custom `base_url` or client may not.
+        """
+        if self.require_finish_signal is not None:
+            return self.require_finish_signal
+        return self._openai_api_default
 
     def _use_responses_api(self, payload: dict) -> bool:
         if isinstance(self.use_responses_api, bool):
