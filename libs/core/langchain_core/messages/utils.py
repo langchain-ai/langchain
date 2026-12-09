@@ -2454,7 +2454,13 @@ def count_tokens_approximately(
 
         if use_usage_metadata_scaling and isinstance(message, AIMessage):
             model_provider = message.response_metadata.get("model_provider")
-            if ai_model_provider is None:
+            if model_provider is None:
+                # An AI message without provider info cannot conflict with the
+                # pinned provider, so it stays neutral in the consistency
+                # check instead of invalidating scaling order-dependently
+                # (issue #42342).
+                pass
+            elif ai_model_provider is None:
                 ai_model_provider = model_provider
             elif model_provider != ai_model_provider:
                 invalid_model_provider = True
