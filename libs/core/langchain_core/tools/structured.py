@@ -276,7 +276,13 @@ class StructuredTool(BaseTool):
                 ):
                     description_ = ""
                 elif not description_:
-                    description_ = None
+                    # A class-based tool with no docstring of its own keeps an
+                    # empty description instead of inheriting the parent's
+                    # docstring or raising (issue #32066); plain functions
+                    # without a docstring still raise.
+                    description_ = (
+                        "" if isinstance(source_function, type) else None
+                    )
             elif isinstance(args_schema, dict):
                 description_ = args_schema.get("description")
             else:
