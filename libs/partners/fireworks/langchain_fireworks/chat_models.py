@@ -1272,6 +1272,14 @@ class ChatFireworks(BaseChatModel):
             self.async_client = self._async_sdk_client.chat.completions
         return self
 
+    def _requires_finish_signal(self) -> bool:
+        """Require a finish signal by default.
+
+        Fireworks ends every complete chat stream with a chunk that carries a
+        `finish_reason`, so a stream without one was cut off.
+        """
+        return self.require_finish_signal is not False
+
     def close(self) -> None:
         """Close the underlying sync HTTP client.
 
