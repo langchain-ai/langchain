@@ -531,7 +531,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
 
     def _dispatch_tool(self) -> BaseTool:
         def call_tool(
-            runtime: ToolRuntime, name: str | None = None, arguments: dict[str, Any] | None = None
+            runtime: ToolRuntime, name: str, arguments: dict[str, Any] | None = None
         ) -> str:
             catalog = {tool.name: tool for tool in self._catalog(runtime)}
             problem = self._dispatch_problem(name, _as_object(arguments or {}), catalog)
