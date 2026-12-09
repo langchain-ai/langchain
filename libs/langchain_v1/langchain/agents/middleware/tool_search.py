@@ -630,7 +630,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
 
     def _dispatch_tool(self) -> BaseTool:
         def reject(
-            name: str | None,
+            name: str,
             runtime: ToolRuntime[Any, Any],
             arguments: dict[str, Any] | None,
             supplied: Sequence[BaseTool],
@@ -644,14 +644,14 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
 
         def call_tool(
             runtime: ToolRuntime[Any, Any],
-            name: str | None = None,
+            name: str,
             arguments: dict[str, Any] | None = None,
         ) -> str:
             return reject(name, runtime, arguments, self._supplied(runtime.state, get_runtime()))
 
         async def acall_tool(
             runtime: ToolRuntime[Any, Any],
-            name: str | None = None,
+            name: str,
             arguments: dict[str, Any] | None = None,
         ) -> str:
             return reject(
