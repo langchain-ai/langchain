@@ -190,7 +190,13 @@ def _infer_arg_descriptions(
             fn, annotations, error_on_invalid_docstring=error_on_invalid_docstring
         )
     else:
-        description = inspect.getdoc(fn) or ""
+        if isinstance(fn, type) and "__doc__" not in vars(fn):
+            # A tool class with no docstring of its own must not inherit the
+            # parent class's docstring as its description (issue #32066).
+            # "__doc__" resolves via the MRO, so check the class's own __dict__.
+            description = ""
+        else:
+            description = inspect.getdoc(fn) or ""
         arg_descriptions = {}
     if parse_docstring:
         _validate_docstring_args_against_annotations(arg_descriptions, annotations)
