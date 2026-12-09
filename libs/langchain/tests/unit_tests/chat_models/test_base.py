@@ -217,6 +217,7 @@ def test_configurable_with_default() -> None:
         "bound": {
             "name": None,
             "disable_streaming": False,
+            "require_finish_signal": None,
             "model": "claude-sonnet-5-5",
             "mcp_servers": None,
             "max_tokens": 64000,

@@ -285,6 +285,53 @@ async def test_model_fallback_async_reraises_graph_bubble_up(interrupt_stage: st
     assert calls == (2 if interrupt_stage == "fallback" else 1)
 
 
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("use_predicate", [False, True])
+@pytest.mark.parametrize(
+    "errors", [(TimeoutError(),), (ValueError("primary"),), (TimeoutError(), ValueError("backup"))]
+)
+async def test_fallback_on_filters_each_attempt(
+    *, is_async: bool, use_predicate: bool, errors: tuple[Exception, ...]
+) -> None:
+    """Matching failures advance and non-matching failures propagate unchanged."""
+    request = _make_request()
+    backup = GenericFakeChatModel(messages=iter([]))
+    final_backup = GenericFakeChatModel(messages=iter([]))
+    attempts: list[BaseChatModel] = []
+
+    def should_fallback(exc: Exception) -> bool:
+        return isinstance(exc, TimeoutError)
+
+    middleware = ModelFallbackMiddleware(
+        backup, final_backup, fallback_on=should_fallback if use_predicate else (TimeoutError,)
+    )
+
+    def handler(req: ModelRequest) -> ModelResponse:
+        attempts.append(req.model)
+        if len(attempts) <= len(errors):
+            raise errors[len(attempts) - 1]
+        return ModelResponse(result=[AIMessage(content="backup response")])
+
+    async def ahandler(req: ModelRequest) -> ModelResponse:
+        return handler(req)
+
+    async def call() -> ModelResponse | AIMessage:
+        if is_async:
+            return await middleware.awrap_model_call(request, ahandler)
+        return middleware.wrap_model_call(request, handler)
+
+    if isinstance(errors[-1], ValueError):
+        with pytest.raises(ValueError, match=str(errors[-1])) as captured:
+            await call()
+        assert captured.value is errors[-1]
+        assert attempts == [request.model, backup][: len(errors)]
+    else:
+        response = await call()
+        assert isinstance(response, ModelResponse)
+        assert response.result[0].content == "backup response"
+        assert attempts == [request.model, backup]
+
+
 def test_fallback_sanitizes_cache_markers_sync() -> None:
     """Fallback attempts should strip Anthropic cache markers in sync path."""
     primary_model = GenericFakeChatModel(messages=iter([AIMessage(content="primary response")]))
