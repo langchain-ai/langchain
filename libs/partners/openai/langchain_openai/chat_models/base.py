@@ -705,6 +705,12 @@ class OpenAIPolicyBlockedError(OpenAIInvalidRequestError, ModelRefusalError):
     """
 
 
+class OpenAIPermissionPolicyBlockedError(
+    OpenAIPermissionDeniedError, ModelRefusalError
+):
+    """Policy block reported as an HTTP 403."""
+
+
 class OpenAIStreamPolicyBlockedError(openai.APIError, ModelRefusalError):
     """Policy block OpenAI reported inside a stream it had already accepted.
 
@@ -722,7 +728,7 @@ class OpenAIResponsesServerError(ValueError, ModelAPIError):
 _TRANSIENT_STREAM_ERROR_CODES = frozenset({"server_error"})
 """In-band stream error codes/types that indicate a transient backend failure."""
 
-_POLICY_BLOCK_CODES = frozenset({"cyber_policy", "content_policy_violation"})
+_POLICY_BLOCK_CODES = ("cyber_policy", "content_policy_violation", "content_filter")
 """Error codes OpenAI returns when it blocks a request under its usage policies."""
 
 _POLICY_BLOCK_MESSAGES = (
@@ -733,8 +739,14 @@ _POLICY_BLOCK_MESSAGES = (
 
 
 def _is_policy_block(e: openai.APIError) -> bool:
-    if e.code in _POLICY_BLOCK_CODES:
+    code, error_type = e.code, e.type
+    if isinstance(e.body, dict) and isinstance(nested := e.body.get("error"), dict):
+        code = code or nested.get("code")
+        error_type = error_type or nested.get("type")
+    if code in _POLICY_BLOCK_CODES or error_type in _POLICY_BLOCK_CODES:
         return True
+    if code:
+        return False
     message = e.message.lower()
     return any(phrase in message for phrase in _POLICY_BLOCK_MESSAGES)
 
@@ -791,9 +803,12 @@ def _handle_openai_api_error(e: openai.APIError) -> None:
             message=e.message, response=e.response, body=e.body
         ) from e
     if isinstance(e, openai.PermissionDeniedError):
-        raise OpenAIPermissionDeniedError(
-            message=e.message, response=e.response, body=e.body
-        ) from e
+        error_cls = (
+            OpenAIPermissionPolicyBlockedError
+            if _is_policy_block(e)
+            else OpenAIPermissionDeniedError
+        )
+        raise error_cls(message=e.message, response=e.response, body=e.body) from e
     if isinstance(e, openai.NotFoundError):
         raise OpenAIModelNotFoundError(
             message=e.message, response=e.response, body=e.body
