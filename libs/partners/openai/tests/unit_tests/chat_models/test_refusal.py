@@ -251,9 +251,10 @@ def test_structured_output_still_streams_partial_results() -> None:
         ChatGenerationChunk(message=AIMessageChunk(content=part))
         for part in ['{"answer": "hel', "lo", '"}']
     ]
-    structured = ChatOpenAI(model="gpt-5").with_structured_output(
-        _ANSWER_SCHEMA, method="json_mode"
-    )
+    # The patched stream sends no finish reason.
+    structured = ChatOpenAI(
+        model="gpt-5", require_finish_signal=False
+    ).with_structured_output(_ANSWER_SCHEMA, method="json_mode")
     with patch.object(ChatOpenAI, "_stream", return_value=iter(chunks)):
         outputs = list(structured.stream("hi"))
     assert outputs == [{"answer": "hel"}, {"answer": "hello"}]
@@ -264,9 +265,10 @@ async def test_structured_output_still_streams_partial_results_async() -> None:
         for part in ['{"answer": "hel', "lo", '"}']:
             yield ChatGenerationChunk(message=AIMessageChunk(content=part))
 
-    structured = ChatOpenAI(model="gpt-5").with_structured_output(
-        _ANSWER_SCHEMA, method="json_mode"
-    )
+    # The patched stream sends no finish reason.
+    structured = ChatOpenAI(
+        model="gpt-5", require_finish_signal=False
+    ).with_structured_output(_ANSWER_SCHEMA, method="json_mode")
     with patch.object(ChatOpenAI, "_astream", _astream):
         outputs = [chunk async for chunk in structured.astream("hi")]
     assert outputs == [{"answer": "hel"}, {"answer": "hello"}]
