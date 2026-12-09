@@ -9,8 +9,10 @@ serving server's identity under `mcp.server`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Protocol, TypedDict
+from typing import TYPE_CHECKING, Any, Final, Protocol, TypedDict
 
+import anyio
+import httpx2
 from fastmcp.client.group import ClientGroup
 from langchain_core.messages.content import (
     FileContentBlock,
@@ -21,7 +23,11 @@ from langchain_core.messages.content import (
     create_text_block,
 )
 from langchain_core.tools import BaseTool, StructuredTool, ToolException
+from mcp import MCPError
 from mcp.types import (
+    CONNECTION_CLOSED,
+    REQUEST_TIMEOUT,
+    URL_ELICITATION_REQUIRED,
     AudioContent,
     BlobResourceContents,
     ContentBlock,
@@ -37,6 +43,24 @@ from langchain.mcp.elicitation import _call_tool_with_interrupts, _drives_interr
 if TYPE_CHECKING:
     from fastmcp.client import Client
     from mcp.types import Tool
+
+
+_TRANSPORT_FAILURES: Final = (
+    httpx2.HTTPError,
+    anyio.ClosedResourceError,
+    anyio.BrokenResourceError,
+    anyio.EndOfStream,
+    ConnectionError,
+    TimeoutError,
+)
+"""Failures to reach the server or keep the connection to it.
+
+Other `OSError`s, such as a stdio server command that does not exist, are
+configuration errors and propagate.
+"""
+
+_ACCESS_REFUSED: Final = frozenset({401, 403})
+"""HTTP statuses for credentials the server rejects, which a retry cannot fix."""
 
 
 class _ToolCallResult(Protocol):
@@ -86,34 +110,67 @@ def _summarize_tool_error(tool_content: list[ToolMessageContentBlock]) -> str:
     return "The MCP tool reported an error with empty content."
 
 
-class _MCPToolExecutionError(ToolException):
-    """An MCP tool that ran and reported failure, as `isError=True`.
+class _MCPToolError(ToolException):
+    """An MCP tool call whose failure the model should see.
 
-    Carries the converted content blocks so `_handle_mcp_tool_error` can hand the
-    server's own error detail to the model instead of ending the run.
-
-    Deliberately narrow: only `isError=True` results raise this. Transport and
-    conversion failures are not `ToolException`s, so they bypass error handling.
+    Raised for a result with `isError=True` and for a call that failed in
+    transport or protocol. Carries the content blocks that become the error
+    `ToolMessage`; an empty result gets a text placeholder, since an empty
+    `ToolMessage` is a fragile shape for some providers. Conversion failures are
+    not `ToolException`s, so they bypass error handling.
     """
 
     def __init__(self, tool_content: list[ToolMessageContentBlock]) -> None:
         super().__init__(_summarize_tool_error(tool_content))
-        self.tool_content = tool_content
+        self.tool_content = tool_content or [create_text_block(text=str(self))]
+
+
+def _call_failure_message(tool_name: str, error: Exception) -> str | None:
+    """Describe a failed MCP call for the model, or return `None` to re-raise.
+
+    A `RuntimeError` raised from a transport failure is classified by that
+    cause, mirroring how FastMCP's `_connection_failure` wraps a server it cannot
+    reach. Only the failure's type or JSON-RPC code is named, since its text can
+    carry URLs or credentials. A URL elicitation request propagates, since only
+    a human can complete it.
+    """
+    failure = error
+    if isinstance(error, RuntimeError) and isinstance(error.__cause__, _TRANSPORT_FAILURES):
+        failure = error.__cause__
+    if isinstance(failure, MCPError):
+        if failure.code == URL_ELICITATION_REQUIRED:
+            return None
+        if failure.code == REQUEST_TIMEOUT:
+            return (
+                f"MCP tool '{tool_name}' timed out. It may still be running on the "
+                "server, so retrying may repeat its work."
+            )
+        if failure.code != CONNECTION_CLOSED:
+            return f"MCP tool '{tool_name}' failed with JSON-RPC error {failure.code}."
+    elif (
+        isinstance(failure, httpx2.HTTPStatusError)
+        and failure.response.status_code in _ACCESS_REFUSED
+    ):
+        return (
+            f"MCP tool '{tool_name}' was refused access by the server "
+            f"(HTTP {failure.response.status_code}). Retrying will not help."
+        )
+    elif not isinstance(failure, _TRANSPORT_FAILURES):
+        return None
+    return (
+        f"MCP tool '{tool_name}' failed with {type(failure).__name__}. The server "
+        "may be unavailable; retry or continue without it."
+    )
 
 
 def _handle_mcp_tool_error(error: ToolException) -> list[ToolMessageContentBlock]:
-    """Surface an MCP execution error to the model as failed tool output.
+    """Return an MCP failure as error tool output; re-raise any other.
 
     Wired as `handle_tool_error`, so what this returns becomes a `ToolMessage`
-    with `status="error"` carrying the server's own detail. Any other
-    `ToolException` is re-raised.
+    with `status="error"`.
     """
-    if isinstance(error, _MCPToolExecutionError):
-        if error.tool_content:
-            return error.tool_content
-        # An empty `ToolMessage` is a fragile shape for some providers, so
-        # substitute a placeholder rather than pass no content at all.
-        return [create_text_block(text=str(error))]
+    if isinstance(error, _MCPToolError):
+        return error.tool_content
     raise error
 
 
@@ -172,7 +229,7 @@ def _convert_call_tool_result(
     tool_content = [_convert_content_block(block) for block in result.content]
 
     if result.is_error:
-        raise _MCPToolExecutionError(tool_content)
+        raise _MCPToolError(tool_content)
 
     artifact: MCPToolArtifact | None = None
     if result.structured_content is not None:
@@ -251,8 +308,11 @@ async def as_langchain_tool(
 
     An MCP tool that runs and reports failure reaches the model as a
     `ToolMessage` with `status="error"`, carrying the server's own error
-    content, so an agent can correct itself and retry. Transport failures and
-    unconvertible content propagate instead, since a model cannot act on them.
+    content, so an agent can correct itself and retry. A call that times out
+    against the client's limit, loses its connection, or gets a JSON-RPC error
+    also becomes an error `ToolMessage`, naming only the timeout, the failure's
+    type, or the error code. A URL elicitation request, a configuration error
+    such as a missing stdio command, and unconvertible content propagate.
 
     Args:
         tool: An MCP tool, as returned by `fastmcp.Client.list_tools`.
@@ -285,12 +345,18 @@ async def as_langchain_tool(
     ) -> tuple[list[ToolMessageContentBlock], MCPToolArtifact | None]:
         """Call the captured MCP tool and convert its result."""
         result: _ToolCallResult
-        async with client:
-            if drives_interrupts:
-                result = await _call_tool_with_interrupts(client, tool.name, arguments)
-            else:
-                # Preserve MCP error results for conversion into failed tool messages.
-                result = await client.call_tool(tool.name, arguments, raise_on_error=False)
+        try:
+            async with client:
+                if drives_interrupts:
+                    result = await _call_tool_with_interrupts(client, tool.name, arguments)
+                else:
+                    # Preserve MCP error results for conversion into failed tool messages.
+                    result = await client.call_tool(tool.name, arguments, raise_on_error=False)
+        except Exception as error:
+            msg = _call_failure_message(tool.name, error)
+            if msg is None:
+                raise
+            raise _MCPToolError([create_text_block(text=msg)]) from error
         return _convert_call_tool_result(result)
 
     return StructuredTool(
