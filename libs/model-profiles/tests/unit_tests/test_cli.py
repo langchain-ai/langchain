@@ -526,6 +526,49 @@ def test_refresh_supplements_v1_with_v2_cache(
     assert "v2-only" not in module._PROFILES
 
 
+def test_refresh_supplements_v1_with_v2_reasoning_display(
+    tmp_path: Path, mock_models_dev_response: dict[str, Any]
+) -> None:
+    """Reasoning display comes from v2 and stays absent where v2 has none."""
+    v1 = Mock()
+    v1.json.return_value = mock_models_dev_response
+    v2 = Mock()
+    v2.json.return_value = {
+        "anthropic": {
+            "models": {
+                "claude-3-opus": {
+                    "capabilities": {
+                        "reasoning": {
+                            "supported": True,
+                            "display": {
+                                "values": ["summarized", "omitted"],
+                                "default": "omitted",
+                            },
+                        }
+                    }
+                },
+                "claude-3-sonnet": {"capabilities": {"reasoning": {"supported": True}}},
+            }
+        }
+    }
+    with (
+        patch("langchain_model_profiles.cli.httpx.get", side_effect=[v1, v2]),
+        patch("builtins.input", return_value="y"),
+    ):
+        refresh("anthropic", tmp_path)
+    spec = importlib.util.spec_from_file_location(
+        "display_profiles", tmp_path / "_profiles.py"
+    )
+    assert spec
+    assert spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    profile = module._PROFILES["claude-3-opus"]
+    assert profile["reasoning_display_values"] == ["summarized", "omitted"]
+    assert profile["reasoning_display_default"] == "omitted"
+    assert "reasoning_display_values" not in module._PROFILES["claude-3-sonnet"]
+
+
 def test_refresh_cache_override_precedence(
     tmp_path: Path, mock_models_dev_response: dict[str, Any]
 ) -> None:

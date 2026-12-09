@@ -141,6 +141,22 @@ class ModelProfile(TypedDict, total=False):
     behavior distinct from any explicit level).
     """
 
+    reasoning_display_values: list[str]
+    """Reasoning display values a request may set (e.g. `['summarized', 'omitted']`).
+
+    From models.dev v2 `reasoning.display`; Anthropic's `thinking.display`.
+    Absent when the provider documents no display control.
+    """
+
+    reasoning_display_default: str
+    """What a response carries of the model's reasoning when the request sets
+    no display.
+
+    `'summarized'` returns readable reasoning text; `'omitted'` returns
+    reasoning blocks with empty text, so callers that show or log reasoning
+    must request `'summarized'`. Absent when unknown.
+    """
+
     text_outputs: bool
     """Whether text outputs are supported."""
 

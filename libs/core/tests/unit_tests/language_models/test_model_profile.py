@@ -121,3 +121,17 @@ def test_cache_policy_rejects_unsupported_mechanism() -> None:
     """An unsupported cache is represented by top-level False, not True."""
     with pytest.raises(ValidationError):
         TypeAdapter(ModelProfile).validate_python({"cache": True})
+
+
+def test_reasoning_display_survives_model_validation() -> None:
+    """Chat models keep reasoning display metadata without unknown-key warnings."""
+    profile: ModelProfile = {
+        "reasoning_output": True,
+        "reasoning_display_values": ["summarized", "omitted"],
+        "reasoning_display_default": "omitted",
+    }
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = FakeListChatModel(responses=["ok"], profile=profile)
+    assert model.profile == profile
+    assert not caught

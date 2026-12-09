@@ -13,6 +13,7 @@ from typing import Any, get_type_hints
 import httpx
 
 from langchain_model_profiles._cache import _normalize_cache
+from langchain_model_profiles._reasoning import _reasoning_display_profile
 
 
 def _validate_data_dir(data_dir: Path) -> Path:
@@ -134,6 +135,30 @@ def _model_data_to_profile(model_data: dict[str, Any]) -> dict[str, Any]:
     }
 
     return {k: v for k, v in profile.items() if v is not None}
+
+
+def _v2_model_data_to_profile(
+    model_id: str, model_data: dict[str, Any]
+) -> dict[str, Any]:
+    """Take the fields only models.dev v2 carries: cache and reasoning display.
+
+    Args:
+        model_id: Model ID, for warnings about malformed metadata.
+        model_data: The model's entry in the models.dev v2 catalog.
+
+    Returns:
+        Profile keys to merge under the local overrides.
+    """
+    capabilities = model_data.get("capabilities", {})
+    profile: dict[str, Any] = {}
+    if capabilities.get("cache") is not None:
+        profile["cache"] = capabilities["cache"]
+    reasoning = capabilities.get("reasoning")
+    if isinstance(reasoning, dict):
+        profile.update(
+            _reasoning_display_profile(reasoning.get("display"), model_id=model_id)
+        )
+    return profile
 
 
 def _apply_overrides(
@@ -316,10 +341,9 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: PLR0915
 
     v2_data = _download_data("https://models.dev/experimental/v2.0/api.json")
     v2_models = v2_data.get(provider, {}).get("models", {})
-    cache_profiles = {
-        model_id: {"cache": model_data["capabilities"]["cache"]}
+    v2_profiles = {
+        model_id: _v2_model_data_to_profile(model_id, model_data)
         for model_id, model_data in v2_models.items()
-        if model_data.get("capabilities", {}).get("cache") is not None
     }
 
     # Load augmentations
@@ -332,7 +356,7 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: PLR0915
         base_profile = _model_data_to_profile(model_data)
         profiles[model_id] = _apply_overrides(
             base_profile,
-            cache_profiles.get(model_id),
+            v2_profiles.get(model_id),
             provider_aug,
             model_augs.get(model_id),
         )
@@ -343,7 +367,7 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: PLR0915
         print(f"Adding {len(extra_models)} models from augmentations only...")
     for model_id in sorted(extra_models):
         profiles[model_id] = _apply_overrides(
-            cache_profiles.get(model_id, {}), provider_aug, model_augs[model_id]
+            v2_profiles.get(model_id, {}), provider_aug, model_augs[model_id]
         )
 
     for model_id, profile in profiles.items():
