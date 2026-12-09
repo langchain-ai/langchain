@@ -880,6 +880,8 @@ def test_openai_stream_surfaces_gateway_metadata(
         model=OPENAI_TEST_MODEL,
         api_key="lsv2_pt_example",  # type: ignore[arg-type]
         use_responses_api=use_responses_api,
+        # `_RESPONSES_API_STREAM` stops without `response.completed`.
+        require_finish_signal=False,
     )
     mock_client = MagicMock()
     mock_resp = MagicMock()
@@ -914,6 +916,8 @@ async def test_openai_astream_surfaces_gateway_metadata(
         model=OPENAI_TEST_MODEL,
         api_key="lsv2_pt_example",  # type: ignore[arg-type]
         use_responses_api=use_responses_api,
+        # `_RESPONSES_API_STREAM` stops without `response.completed`.
+        require_finish_signal=False,
     )
     mock_client = AsyncMock()
     mock_resp = MagicMock()

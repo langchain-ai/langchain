@@ -215,7 +215,7 @@ class IncompleteStreamError(ModelError):
     Chat models raise this when `require_finish_signal` is enabled and no
     chunk carried a finish reason. Retrying the same request may succeed.
 
-    !!! version-added "Added in `langchain-core` 1.10.0"
+    !!! version-added "Added in `langchain-core` 1.9.3"
     """
 
     is_retryable = True

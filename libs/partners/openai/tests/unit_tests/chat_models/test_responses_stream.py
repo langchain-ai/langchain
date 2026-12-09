@@ -906,7 +906,13 @@ _output_index_drift_stream = [
 
 
 def test_responses_stream_output_index_drift() -> None:
-    llm = ChatOpenAI(model=MODEL, use_responses_api=True, output_version="responses/v1")
+    llm = ChatOpenAI(
+        model=MODEL,
+        use_responses_api=True,
+        output_version="responses/v1",
+        # The stream fixture stops without `response.completed`.
+        require_finish_signal=False,
+    )
     mock_client = MagicMock()
 
     def mock_create(*args: Any, **kwargs: Any) -> MockSyncContextManager:
@@ -927,7 +933,13 @@ def test_responses_stream_output_index_drift() -> None:
 
 
 async def test_responses_astream_output_index_drift() -> None:
-    llm = ChatOpenAI(model=MODEL, use_responses_api=True, output_version="responses/v1")
+    llm = ChatOpenAI(
+        model=MODEL,
+        use_responses_api=True,
+        output_version="responses/v1",
+        # The stream fixture stops without `response.completed`.
+        require_finish_signal=False,
+    )
     mock_client = MagicMock()
 
     async def mock_create(*args: Any, **kwargs: Any) -> MockAsyncContextManager:
@@ -1418,7 +1430,13 @@ def test_responses_stream_function_call_arguments_done(
     stream = _function_call_stream(
         deltas, final_event=final_event, interleaved=interleaved
     )
-    llm = ChatOpenAI(model=MODEL, use_responses_api=True, output_version=output_version)
+    llm = ChatOpenAI(
+        model=MODEL,
+        use_responses_api=True,
+        output_version=output_version,
+        # The stream fixture stops without `response.completed`.
+        require_finish_signal=False,
+    )
     mock_client = MagicMock()
 
     def mock_create(*args: Any, **kwargs: Any) -> MockSyncContextManager:
@@ -1449,7 +1467,13 @@ async def test_responses_astream_function_call_arguments_done(
     stream = _function_call_stream(
         deltas, final_event=final_event, interleaved=interleaved
     )
-    llm = ChatOpenAI(model=MODEL, use_responses_api=True, output_version="responses/v1")
+    llm = ChatOpenAI(
+        model=MODEL,
+        use_responses_api=True,
+        output_version="responses/v1",
+        # The stream fixture stops without `response.completed`.
+        require_finish_signal=False,
+    )
     mock_client = MagicMock()
 
     async def mock_create(*args: Any, **kwargs: Any) -> MockAsyncContextManager:
