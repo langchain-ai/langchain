@@ -89,7 +89,7 @@ class ModelProfile(TypedDict, total=False):
     """Whether text inputs are supported."""
 
     image_inputs: bool
-    """Whether image inputs are supported (e.g., as base64 strings or raw bytes)."""
+    """Whether image inputs are supported (e.g., as inline base64-encoded data)."""
 
     image_url_inputs: bool
     """Whether [image URL inputs](https://docs.langchain.com/oss/python/langchain/models#multimodal)
