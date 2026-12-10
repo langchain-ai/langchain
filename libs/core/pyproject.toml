@@ -20,7 +20,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 
-version = "1.9.3"
+version = "1.9.4"
 requires-python = ">=3.11.0,<4.0.0"
 dependencies = [
     "langsmith>=0.16.12,<1.0.0",
