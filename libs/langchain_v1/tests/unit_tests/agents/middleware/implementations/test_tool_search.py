@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import inspect
 import json
+import runpy
+import warnings
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
 import pytest
+from langchain_core._api import LangChainBetaWarning
 from langchain_core.embeddings import Embeddings
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool, tool
@@ -1229,3 +1233,16 @@ def test_custom_search_formats_search_only_content_blocks() -> None:
     assert reply.artifact == ["refund_order"]
     assert isinstance(reply.content, list)
     assert reply.content[0] == {"type": "text", "text": "tools.refundOrder"}
+
+
+def test_beta_warning_is_emitted_once() -> None:
+    namespace = runpy.run_path(inspect.getfile(ToolSearchMiddleware))
+    search_class = namespace["ToolSearchMiddleware"]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", LangChainBetaWarning)
+        for _ in range(2):
+            search_class(retriever=BM25ToolRetriever())
+
+    beta_warnings = [warning for warning in caught if warning.category is LangChainBetaWarning]
+    assert len(beta_warnings) == 1
+    assert "ToolSearchMiddleware" in str(beta_warnings[0].message)
