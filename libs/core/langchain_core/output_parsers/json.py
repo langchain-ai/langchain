@@ -6,7 +6,7 @@ import json
 from json import JSONDecodeError
 from typing import Annotated, Any, TypeVar
 
-import jsonpatch  # type: ignore[import-untyped]
+import jsonpatch
 import pydantic
 from pydantic import SkipValidation
 from pydantic.v1 import BaseModel

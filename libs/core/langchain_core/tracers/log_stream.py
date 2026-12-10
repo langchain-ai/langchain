@@ -17,7 +17,7 @@ from typing import (
     overload,
 )
 
-import jsonpatch  # type: ignore[import-untyped]
+import jsonpatch
 from typing_extensions import TypedDict, override
 
 from langchain_core.callbacks.base import BaseCallbackManager

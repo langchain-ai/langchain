@@ -46,7 +46,9 @@ _RUN_STATUS_ATTR = "ls_run_status"
 _EXPLICIT_RUN_STATUSES = frozenset({"cancelled", "interrupted"})
 
 
-def _run_status_from_error(error: BaseException | None) -> str | None:
+def _run_status_from_error(
+    error: BaseException | None,
+) -> Literal["cancelled", "interrupted"] | None:
     """Return the explicit run status an error asks to be traced with.
 
     - The `ls_run_status` attribute of the error, when it is `cancelled` or
@@ -57,7 +59,9 @@ def _run_status_from_error(error: BaseException | None) -> str | None:
     """
     if error is None:
         return None
-    status = getattr(error, _RUN_STATUS_ATTR, None)
+    status: Literal["cancelled", "interrupted"] | None = getattr(
+        error, _RUN_STATUS_ATTR, None
+    )
     if isinstance(status, str) and status in _EXPLICIT_RUN_STATUSES:
         return status
     # The cancel message survives task boundaries, so a bare cancel raised during
@@ -71,7 +75,9 @@ def _run_status_from_error(error: BaseException | None) -> str | None:
     return None
 
 
-def _set_run_status(run: Run, status: str | None) -> None:
+def _set_run_status(
+    run: Run, status: Literal["cancelled", "interrupted"] | None
+) -> None:
     """Set the explicit status on the run if the installed langsmith supports it.
 
     Older `langsmith` versions have no `status` field on `RunTree`: the run then
