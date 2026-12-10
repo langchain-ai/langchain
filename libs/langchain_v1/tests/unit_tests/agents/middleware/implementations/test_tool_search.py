@@ -27,7 +27,7 @@ from langchain.agents.middleware.tool_search import (
     SearchableToolsFn,
     SearchHit,
     ToolSearchMiddleware,
-    format_tool_search_results,
+    _format_tool_search_results,
 )
 from langchain.agents.middleware.types import (
     AgentMiddleware,
@@ -1145,7 +1145,7 @@ def test_custom_search_name_description_and_result_format() -> None:
     def formatter(hits: Sequence[SearchHit], mode: Literal["bind", "dispatch"] | None) -> str:
         assert hits[0].score is not None
         assert mode == "bind"
-        return "tools.refundOrder\n" + format_tool_search_results(hits, mode)
+        return "tools.refundOrder\n" + _format_tool_search_results(hits, mode)
 
     search = ToolSearchMiddleware(
         retriever=BM25ToolRetriever(),
@@ -1175,7 +1175,7 @@ def test_custom_search_name_description_and_result_format() -> None:
 def test_custom_search_name_in_dispatch_mode() -> None:
     def formatter(hits: Sequence[SearchHit], mode: Literal["bind", "dispatch"] | None) -> str:
         assert mode == "dispatch"
-        return format_tool_search_results(hits, mode)
+        return _format_tool_search_results(hits, mode)
 
     agent, seen = _agent(
         [[_call("search_tools", "s1", query="refund")], [_dispatch("missing", "c1")]],
@@ -1215,7 +1215,7 @@ def test_custom_search_formats_search_only_content_blocks() -> None:
         assert mode is None
         return [
             {"type": "text", "text": "tools.refundOrder"},
-            format_tool_search_results(hits, mode),
+            _format_tool_search_results(hits, mode),
         ]
 
     agent, _ = _agent(
