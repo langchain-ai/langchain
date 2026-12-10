@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import importlib.util
 import math
 import re
 from collections import Counter
@@ -18,9 +20,11 @@ from typing import (
 )
 
 from langchain_core._api import beta
+from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from langchain_core.runnables.config import run_in_executor
 from langchain_core.tools import BaseTool, StructuredTool
+from langchain_core.vectorstores import InMemoryVectorStore
 from langgraph.types import Command
 
 from langchain.agents.middleware.types import (
@@ -37,6 +41,8 @@ from langchain.tools import ToolRuntime  # noqa: TC001  # resolved at runtime fo
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
 
+    from langchain_core.embeddings import Embeddings
+    from langchain_core.vectorstores import VectorStore
     from langgraph.runtime import Runtime
 
 DEFER_LOADING = "defer_loading"
@@ -186,6 +192,157 @@ class BM25ToolRetriever:
             if score > 0 or tool.name == exact
         )
         return [SearchHit(tools[index], scores[index]) for *_, index in ranked[: self.k]]
+
+
+@beta()
+class EmbeddingToolRetriever:
+    """Semantic search over tool names and descriptions.
+
+    Tool text is indexed by content, so different tools with the same name can
+    coexist. Shared stores must support lookup by ID and scored similarity search.
+    Results are filtered to the current catalog on the client. A shared store may
+    need repeated, increasingly large searches if many indexed tools aren't in
+    that catalog, so use separate stores for very large or disjoint catalogs.
+    """
+
+    def __init__(
+        self,
+        embeddings: Embeddings | None = None,
+        *,
+        vectorstore: VectorStore | None = None,
+        k: int = 5,
+        score_threshold: float | None = None,
+    ) -> None:
+        """Initialize the retriever.
+
+        Args:
+            embeddings: Model for the default in-memory vector store. Provide
+                exactly one of `embeddings` or `vectorstore`.
+            vectorstore: A store configured to embed tool text and queries.
+            k: Maximum number of tools to return.
+            score_threshold: Minimum score to return a tool. Use a store that
+                returns higher scores for better matches when setting a threshold.
+        """
+        self._indexed: set[str] | None = None
+        if vectorstore is None:
+            if embeddings is None:
+                msg = "Provide exactly one of embeddings or vectorstore."
+                raise ValueError(msg)
+            if importlib.util.find_spec("numpy") is None:
+                msg = (
+                    "EmbeddingToolRetriever needs numpy for its in-memory store. "
+                    "Install it with `pip install numpy`."
+                )
+                raise ImportError(msg)
+            vectorstore = InMemoryVectorStore(embeddings)
+            self._indexed = set()
+        elif embeddings is not None:
+            msg = "Provide exactly one of embeddings or vectorstore."
+            raise ValueError(msg)
+        self.k = k
+        self.score_threshold = score_threshold
+        self._store = vectorstore
+
+    def _ranked(
+        self, scored: Sequence[tuple[Document, float]], by_id: Mapping[str, BaseTool]
+    ) -> list[SearchHit]:
+        hits: dict[str, SearchHit] = {}
+        for document, score in scored:
+            if self.score_threshold is not None and score < self.score_threshold:
+                continue
+            key = _embedding_id(document.page_content)
+            if key in by_id:
+                hits.setdefault(key, SearchHit(by_id[key], score))
+        return list(hits.values())[: self.k]
+
+    def _fetch(self, target: int, catalog_size: int) -> int:
+        return (
+            target + max(0, len(self._indexed) - catalog_size)
+            if self._indexed is not None
+            else target
+        )
+
+    def _exhausted(self, scored: Sequence[tuple[Document, float]], fetch: int) -> bool:
+        """Whether a larger search can't add hits: the store ran out or fell below the threshold."""
+        if len(scored) < fetch:
+            return True
+        return self.score_threshold is not None and scored[-1][1] < self.score_threshold
+
+    def retrieve(
+        self,
+        query: str,
+        tools: Sequence[BaseTool],
+        runtime: ToolRuntime,  # noqa: ARG002  # protocol signature
+    ) -> list[SearchHit]:
+        """Return up to `k` scored tools closest in meaning to `query`, best first."""
+        if not tools or self.k <= 0:
+            return []
+        by_id, documents = _embedding_documents(tools)
+        indexed = (
+            self._indexed
+            if self._indexed is not None
+            else {d.id for d in self._store.get_by_ids(list(by_id))}
+        )
+        if pending := {id_: doc for id_, doc in documents.items() if id_ not in indexed}:
+            self._store.add_documents(list(pending.values()), ids=list(pending))
+            if self._indexed is not None:
+                self._indexed.update(documents)
+        target = min(self.k, len(by_id))
+        fetch = self._fetch(target, len(by_id))
+        while True:
+            scored = self._store.similarity_search_with_score(query, k=fetch)
+            hits = self._ranked(scored, by_id)
+            if self._indexed is not None or len(hits) >= target or self._exhausted(scored, fetch):
+                return hits
+            fetch *= 2
+
+    async def aretrieve(
+        self,
+        query: str,
+        tools: Sequence[BaseTool],
+        runtime: ToolRuntime,  # noqa: ARG002  # protocol signature
+    ) -> list[SearchHit]:
+        """Asynchronously index tools and return up to `k` scored matches."""
+        if not tools or self.k <= 0:
+            return []
+        by_id, documents = _embedding_documents(tools)
+        indexed = (
+            self._indexed
+            if self._indexed is not None
+            else {d.id for d in await self._store.aget_by_ids(list(by_id))}
+        )
+        if pending := {id_: doc for id_, doc in documents.items() if id_ not in indexed}:
+            await self._store.aadd_documents(list(pending.values()), ids=list(pending))
+            if self._indexed is not None:
+                self._indexed.update(documents)
+        target = min(self.k, len(by_id))
+        fetch = self._fetch(target, len(by_id))
+        while True:
+            scored = await self._store.asimilarity_search_with_score(query, k=fetch)
+            hits = self._ranked(scored, by_id)
+            if self._indexed is not None or len(hits) >= target or self._exhausted(scored, fetch):
+                return hits
+            fetch *= 2
+
+
+def _embedding_id(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _embedding_documents(
+    tools: Sequence[BaseTool],
+) -> tuple[dict[str, BaseTool], dict[str, Document]]:
+    by_id: dict[str, BaseTool] = {}
+    documents: dict[str, Document] = {}
+    for tool in tools:
+        server = _server_name(tool)
+        prefix = f"[{server}] " if server else ""
+        tokens = " ".join(_tokens(tool.name))
+        text = f"{prefix}{tool.name} ({tokens}): {tool.description}"
+        key = _embedding_id(text)
+        by_id[key] = tool
+        documents[key] = Document(text, id=key, metadata={"name": tool.name})
+    return by_id, documents
 
 
 def _format_tool_search_results(hits: Sequence[SearchHit], loading: Literal["bind"]) -> str:
