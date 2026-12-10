@@ -16,6 +16,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
@@ -80,10 +81,10 @@ test = [
     "fastmcp>=4.0.11,<5.0.0",
 ]
 lint = [
-    "ruff>=0.15.0,<0.18.0",
+    "ruff>=0.17.7,<0.18.0",
 ]
 typing = [
-    "mypy>=2.1.0,<2.5.0",
+    "mypy>=2.4.1,<2.5.0",
     "types-toml>=0.10.8.20240310,<1.0.0.0",
     "fastmcp>=4.0.11,<5.0.0",
 ]
