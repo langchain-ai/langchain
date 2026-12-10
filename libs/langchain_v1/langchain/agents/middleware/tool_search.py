@@ -351,7 +351,7 @@ def _embedding_documents(
     return by_id, documents
 
 
-def format_tool_search_results(
+def _format_tool_search_results(
     hits: Sequence[SearchHit], loading: Literal["bind", "dispatch"]
 ) -> str:
     """Format search results for the model using the default tool search layout.
@@ -425,9 +425,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
                 ordinary tool. `"dispatch"` keeps the tool list fixed and runs it
                 through `call_tool`.
             format_results: Customize model-visible search content from the ranked
-                hits and loading mode. Defaults to `format_tool_search_results`,
-                which can also be called by custom formatters. The message artifact
-                always contains tool names.
+                hits and loading mode. Defaults to the built-in layout. The message
+                artifact always contains tool names.
             search_tool_name: Name the model calls to search.
             search_tool_description: Description shown to the model. `None` uses
                 the built-in description for the loading mode.
@@ -440,7 +439,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             raise ValueError(msg)
         self.search_tool_name = search_tool_name
         self._format_results = (
-            format_results if format_results is not None else format_tool_search_results
+            format_results if format_results is not None else _format_tool_search_results
         )
         self._search_tool_description = search_tool_description
         self.searchable_names = {
