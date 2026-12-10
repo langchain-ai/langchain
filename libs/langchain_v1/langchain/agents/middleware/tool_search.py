@@ -21,6 +21,7 @@ from typing import (
     runtime_checkable,
 )
 
+from langchain_core._api import beta
 from langchain_core.documents import Document
 from langchain_core.messages import (
     AIMessage,
@@ -373,6 +374,7 @@ def _format_tool_search_results(
     return f"Found tools{run}:\n" + json.dumps(specs, indent=1) + _SEARCH_AGAIN
 
 
+@beta(obj_type="middleware")
 class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT, ResponseT]):
     """Let the model search a tool catalog and load only the tools it finds.
 
