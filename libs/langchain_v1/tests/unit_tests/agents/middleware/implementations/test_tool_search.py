@@ -547,6 +547,9 @@ def test_beta_warnings_are_emitted_once() -> None:
         warnings.simplefilter("always", LangChainBetaWarning)
         for _ in range(2):
             namespace["ToolSearchMiddleware"](retriever=namespace["BM25ToolRetriever"]())
+            namespace["EmbeddingToolRetriever"](
+                vectorstore=InMemoryVectorStore(ConceptEmbeddings())
+            )
 
     warned = [str(w.message).split("`")[1] for w in caught if w.category is LangChainBetaWarning]
-    assert sorted(warned) == ["BM25ToolRetriever", "ToolSearchMiddleware"]
+    assert sorted(warned) == ["BM25ToolRetriever", "EmbeddingToolRetriever", "ToolSearchMiddleware"]

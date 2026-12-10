@@ -194,6 +194,7 @@ class BM25ToolRetriever:
         return [SearchHit(tools[index], scores[index]) for *_, index in ranked[: self.k]]
 
 
+@beta()
 class EmbeddingToolRetriever:
     """Semantic search over tool names and descriptions.
 
