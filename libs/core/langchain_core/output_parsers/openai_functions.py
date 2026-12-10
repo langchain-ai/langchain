@@ -4,7 +4,7 @@ import copy
 import json
 from typing import Any
 
-import jsonpatch  # type: ignore[import-untyped]
+import jsonpatch
 from pydantic import BaseModel, model_validator
 from pydantic.v1 import BaseModel as BaseModelV1
 from typing_extensions import override

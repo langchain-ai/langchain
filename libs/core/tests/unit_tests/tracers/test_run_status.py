@@ -3,7 +3,7 @@
 import asyncio
 import unittest.mock
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from langsmith import Client
@@ -16,7 +16,7 @@ from langchain_core.tracers.langchain import LangChainTracer
 class _StatusRun(RunTree):
     """Stand-in for a `RunTree` from a langsmith version that supports `status`."""
 
-    status: str | None = None
+    status: Literal["cancelled", "interrupted"] | None = None
 
 
 class _OldRun:
