@@ -11,6 +11,7 @@ from langchain.agents.middleware.human_in_the_loop import (
     InterruptOnConfig,
 )
 from langchain.agents.middleware.model_call_limit import ModelCallLimitMiddleware
+from langchain.agents.middleware.model_error import ModelErrorMiddleware
 from langchain.agents.middleware.model_fallback import ModelFallbackMiddleware
 from langchain.agents.middleware.model_refusal import ModelRefusalMiddleware
 from langchain.agents.middleware.model_retry import ModelRetryMiddleware
@@ -79,6 +80,7 @@ __all__ = [
     "ModelCallLimitMiddleware",
     "ModelCallResult",
     "ModelChoice",
+    "ModelErrorMiddleware",
     "ModelFallbackMiddleware",
     "ModelRefusalMiddleware",
     "ModelRequest",
