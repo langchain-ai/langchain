@@ -44,6 +44,7 @@ from tests.unit_tests.agents.model import FakeToolCallingModel
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
 
+    from langchain_core.language_models.base import LangSmithParams
     from langchain_core.runnables import RunnableConfig
     from pytest_mock import MockerFixture
 
@@ -1233,6 +1234,124 @@ def test_custom_search_formats_search_only_content_blocks() -> None:
     assert reply.artifact == ["refund_order"]
     assert isinstance(reply.content, list)
     assert reply.content[0] == {"type": "text", "text": "tools.refundOrder"}
+
+
+class ProviderModel(FakeToolCallingModel):
+    provider: str
+
+    def _get_ls_params(self, stop: list[str] | None = None, **kwargs: Any) -> LangSmithParams:
+        params = super()._get_ls_params(stop=stop, **kwargs)
+        params["ls_provider"] = self.provider
+        return params
+
+
+class RequestsSeen(AgentMiddleware):
+    def __init__(self) -> None:
+        super().__init__()
+        self.requests: list[ModelRequest] = []
+
+    def wrap_model_call(
+        self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
+    ) -> ModelResponse:
+        self.requests.append(request)
+        return handler(request)
+
+    async def awrap_model_call(
+        self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]
+    ) -> ModelResponse:
+        self.requests.append(request)
+        return await handler(request)
+
+
+async def test_native_search_binds_deferred_and_unregistered_tools() -> None:
+    seen = RequestsSeen()
+    search = ToolSearchMiddleware(loading="native", searchable_tools=async_user_tools)
+    model = ProviderModel(
+        provider="openai", tool_calls=[[_call("book_time_off", "c1", days=2)], []]
+    )
+    agent = create_agent(
+        model,
+        tools=[get_weather, refund_order, get_compensation],
+        middleware=_stack(UserTools(), search, seen),
+        context_schema=User,
+        checkpointer=InMemorySaver(),
+    )
+    config: RunnableConfig = {"configurable": {"thread_id": "native"}}
+    result = await agent.ainvoke(
+        {"messages": [HumanMessage("two days off")]},
+        config,
+        context=User(
+            tools=[
+                book_time_off.model_copy(update={"extras": {"category": "hr"}}),
+                get_compensation,
+            ],
+            blocked=frozenset({"get_compensation"}),
+        ),
+    )
+    assert search.tools == []
+    bound = seen.requests[0].tools
+    by_name = {t.name: t for t in bound if isinstance(t, BaseTool)}
+    assert set(by_name) == {"get_weather", "refund_order", "book_time_off"}
+    assert by_name["book_time_off"].extras == {"defer_loading": True, "category": "hr"}
+    assert "defer_loading" not in (by_name["refund_order"].extras or {})
+    assert bound[-1] == {"type": "tool_search"}
+    assert _replies(result)["book_time_off"].content == "Booked 2 days"
+    assert "tool_search_loaded" not in (await agent.aget_state(config)).values
+
+
+def test_native_search_rejects_a_retriever() -> None:
+    with pytest.raises(ValueError, match="search is server-side"):
+        ToolSearchMiddleware(loading="native", retriever=BM25ToolRetriever())
+
+
+class SearchSwitch(ToolSearchMiddleware):
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.enabled = True
+        self.prepared: list[ModelRequest] = []
+        self.catalogs: list[list[str]] = []
+
+    def prepare_request(
+        self, request: ModelRequest, catalog: Mapping[str, BaseTool]
+    ) -> ModelRequest:
+        self.prepared.append(request)
+        self.catalogs.append(list(catalog))
+        return super().prepare_request(request, catalog if self.enabled else {})
+
+
+@pytest.mark.parametrize("api", ["sync", "async"])
+async def test_prepare_request_override_can_turn_native_search_off(api: str) -> None:
+    seen = RequestsSeen()
+    search = SearchSwitch(loading="native", searchable_tools=["refund_order"])
+    search.enabled = False
+    agent = create_agent(
+        ProviderModel(provider="anthropic", tool_calls=[[]]),
+        tools=[get_weather, refund_order],
+        middleware=_stack(search, seen),
+    )
+    if api == "async":
+        await agent.ainvoke({"messages": [HumanMessage("refund order 7")]})
+    else:
+        agent.invoke({"messages": [HumanMessage("refund order 7")]})
+    assert len(search.prepared) == 1
+    bound = seen.requests[0].tools
+    assert [t.name for t in bound if isinstance(t, BaseTool)] == ["get_weather", "refund_order"]
+    assert all("defer_loading" not in (t.extras or {}) for t in bound if isinstance(t, BaseTool))
+    assert all(isinstance(t, BaseTool) for t in bound)
+
+
+def test_prepare_request_receives_the_step_catalog() -> None:
+    seen = ToolsSeen()
+    search = SearchSwitch(searchable_tools=["refund_order"])
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[[]]),
+        tools=[get_weather, refund_order],
+        middleware=_stack(search, seen),
+    )
+    agent.invoke({"messages": [HumanMessage("hi")]})
+    assert search.catalogs == [["refund_order"]]
+    assert "refund_order" in [t.name for t in search.prepared[0].tools if isinstance(t, BaseTool)]
+    assert seen.calls == [["tool_search", "get_weather"]]
 
 
 def test_beta_warnings_are_emitted_once() -> None:
