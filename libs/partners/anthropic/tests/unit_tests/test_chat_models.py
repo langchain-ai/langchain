@@ -58,6 +58,7 @@ from langchain_anthropic.chat_models import (
     _TOOL_CALL_ID_PATTERN,
     _create_usage_metadata,
     _drop_unsupported_root_composition_tools,
+    _finish_reason_fields,
     _format_image,
     _format_messages,
     _is_builtin_tool,
@@ -6895,10 +6896,15 @@ def _stream_chunks(*, refuse: bool) -> list[ChatGenerationChunk]:
             **provider,
             "stop_reason": "refusal",
             "stop_details": {"type": "refusal", "category": "bio"},
+            **_finish_reason_fields("refusal"),
         }
         texts: list[str] = []
     else:
-        final_metadata = {**provider, "stop_reason": "end_turn"}
+        final_metadata = {
+            **provider,
+            "stop_reason": "end_turn",
+            **_finish_reason_fields("end_turn"),
+        }
         texts = ['{"ans', 'wer": "4', '2"}']
     chunks = [
         ChatGenerationChunk(
