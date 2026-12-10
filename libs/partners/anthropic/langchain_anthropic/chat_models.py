@@ -3545,10 +3545,8 @@ def convert_to_anthropic_tool(
         # Pass through built-in tool definitions
         return tool.extras["provider_tool_definition"]  # type: ignore[return-value]
 
-    if isinstance(tool, dict) and all(
-        k in tool for k in ("name", "description", "input_schema")
-    ):
-        # Anthropic tool format
+    if isinstance(tool, dict) and all(k in tool for k in ("name", "input_schema")):
+        # Anthropic tool format (description is optional on AnthropicTool)
         anthropic_formatted = AnthropicTool(tool)  # type: ignore[misc]
     else:
         oai_formatted = convert_to_openai_tool(tool, strict=strict)["function"]

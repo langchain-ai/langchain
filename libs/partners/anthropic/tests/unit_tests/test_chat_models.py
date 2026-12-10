@@ -1150,6 +1150,23 @@ def test_convert_to_anthropic_tool(
         assert actual == expected
 
 
+def test_convert_to_anthropic_tool_without_description_preserves_extra_fields() -> None:
+    tool_dict = {
+        "name": "get_weather",
+        "input_schema": {
+            "type": "object",
+            "properties": {"city": {"type": "string"}},
+            "required": ["city"],
+        },
+        "strict": True,
+        "cache_control": {"type": "ephemeral"},
+        "defer_loading": True,
+        "allowed_callers": ["direct"],
+    }
+    actual = convert_to_anthropic_tool(tool_dict)
+    assert actual == tool_dict
+
+
 def test__format_messages_with_tool_calls() -> None:
     system = SystemMessage("fuzz")  # type: ignore[misc]
     human = HumanMessage("foo")  # type: ignore[misc]
