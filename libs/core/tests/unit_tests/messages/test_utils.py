@@ -1674,6 +1674,26 @@ def test_count_tokens_approximately_usage_metadata_scaling_model_provider() -> N
     assert scaled == unscaled
 
 
+def test_count_tokens_approximately_usage_metadata_scaling_ignores_messages_without_provider() -> None:
+    # An AIMessage with no model_provider must not disable scaling regardless
+    # of where it appears relative to a message that has one.
+    reply = AIMessage(
+        "text",
+        response_metadata={"model_provider": "openai"},
+        usage_metadata={"input_tokens": 0, "output_tokens": 0, "total_tokens": 200},
+    )
+    by_hand = AIMessage("text")
+
+    before = [HumanMessage("text"), by_hand, HumanMessage("text"), reply]
+    after = [HumanMessage("text"), reply, HumanMessage("text"), by_hand]
+
+    # Scaling is applied in both orders (result differs from the unscaled count).
+    scaled_before = count_tokens_approximately(before, use_usage_metadata_scaling=True)
+    scaled_after = count_tokens_approximately(after, use_usage_metadata_scaling=True)
+    assert scaled_before == scaled_after
+    assert scaled_before > count_tokens_approximately(before)
+
+
 def test_count_tokens_approximately_usage_metadata_scaling_total_tokens() -> None:
     messages = [
         HumanMessage("Hello"),

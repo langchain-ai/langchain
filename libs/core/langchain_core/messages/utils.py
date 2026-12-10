@@ -2454,10 +2454,17 @@ def count_tokens_approximately(
 
         if use_usage_metadata_scaling and isinstance(message, AIMessage):
             model_provider = message.response_metadata.get("model_provider")
-            if ai_model_provider is None:
-                ai_model_provider = model_provider
-            elif model_provider != ai_model_provider:
-                invalid_model_provider = True
+            # An AI message without a model_provider (e.g. one written by
+            # hand or injected by middleware) must not take part in the
+            # provider-consistency check. Otherwise it either establishes a
+            # `None` baseline that later masks a real mismatch, or counts as
+            # a mismatch itself when it follows a known provider — making the
+            # result depend on message order rather than the providers.
+            if model_provider is not None:
+                if ai_model_provider is None:
+                    ai_model_provider = model_provider
+                elif model_provider != ai_model_provider:
+                    invalid_model_provider = True
 
             if message.usage_metadata and isinstance(
                 (total_tokens := message.usage_metadata.get("total_tokens")), int
