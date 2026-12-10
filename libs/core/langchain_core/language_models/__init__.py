@@ -56,6 +56,7 @@ if TYPE_CHECKING:
     )
     from langchain_core.language_models.llms import LLM, BaseLLM
     from langchain_core.language_models.model_profile import (
+        ModelDeprecationWarning,
         ModelProfile,
         ModelProfileRegistry,
     )
@@ -74,6 +75,7 @@ __all__ = (
     "LanguageModelInput",
     "LanguageModelLike",
     "LanguageModelOutput",
+    "ModelDeprecationWarning",
     "ModelProfile",
     "ModelProfileRegistry",
     "ParrotFakeChatModel",
@@ -98,6 +100,7 @@ _dynamic_imports = {
     "GenericFakeChatModel": "fake_chat_models",
     "ParrotFakeChatModel": "fake_chat_models",
     "LLM": "llms",
+    "ModelDeprecationWarning": "model_profile",
     "ModelProfile": "model_profile",
     "ModelProfileRegistry": "model_profile",
     "BaseLLM": "llms",

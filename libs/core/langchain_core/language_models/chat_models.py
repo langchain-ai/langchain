@@ -6,6 +6,7 @@ import asyncio
 import builtins  # noqa: TC003  # runtime-evaluated; subclass `dict()` shadows the builtin
 import contextlib
 import json
+import logging
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from functools import cached_property
@@ -50,6 +51,8 @@ from langchain_core.language_models.chat_model_stream import (
 )
 from langchain_core.language_models.model_profile import (
     ModelProfile,
+    _is_deprecated_profile,
+    _warn_if_deprecated_profile,
     _warn_unknown_profile_keys,
 )
 from langchain_core.load import dumpd, dumps
@@ -114,6 +117,8 @@ if TYPE_CHECKING:
     from langchain_core.runnables import Runnable, RunnableConfig
     from langchain_core.runnables.schema import StreamEvent
     from langchain_core.tools import BaseTool
+
+logger = logging.getLogger(__name__)
 
 
 def _provider_message_id(message_id: str | None) -> str | None:
@@ -527,12 +532,31 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
     # Pydantic v2 runs mode="after" validators in definition order.
     @model_validator(mode="after")
     def _check_profile_keys(self) -> Self:
-        """Warn on unrecognized profile keys."""
+        """Warn on unrecognized profile keys and on deprecated models."""
         # isinstance guard: ModelProfile is a TypedDict (always a dict), but
         # protects against unexpected types from partner overrides.
         if self.profile and isinstance(self.profile, dict):
             _warn_unknown_profile_keys(self.profile)
+            # Resolve the model name only when needed, so current models pay
+            # nothing for this check.
+            if _is_deprecated_profile(self.profile):
+                _warn_if_deprecated_profile(
+                    self.profile, self._get_profile_model_name()
+                )
         return self
+
+    def _get_profile_model_name(self) -> str | None:
+        """Return the model name to report in profile warnings, if available."""
+        try:
+            model_name = self._get_ls_params().get("ls_model_name")
+        except Exception:
+            # Partner overrides may depend on state that isn't ready yet; model
+            # construction must never fail over a warning.
+            logger.debug(
+                "Could not resolve model name for profile checks.", exc_info=True
+            )
+            return None
+        return model_name if isinstance(model_name, str) and model_name else None
 
     @cached_property
     def _serialized(self) -> builtins.dict[str, Any]:

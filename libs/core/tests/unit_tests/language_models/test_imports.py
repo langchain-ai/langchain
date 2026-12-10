@@ -23,6 +23,7 @@ EXPECTED_ALL = [
     "FakeStreamingListLLM",
     "FakeListLLM",
     "ParrotFakeChatModel",
+    "ModelDeprecationWarning",
     "ModelProfile",
     "ModelProfileRegistry",
     "is_openai_data_block",

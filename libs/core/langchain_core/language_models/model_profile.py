@@ -1,6 +1,7 @@
 """Model profile types and utilities."""
 
 import logging
+import threading
 import warnings
 from typing import Literal, get_type_hints
 
@@ -8,6 +9,36 @@ from pydantic import ConfigDict
 from typing_extensions import TypedDict
 
 logger = logging.getLogger(__name__)
+
+
+class ModelDeprecationWarning(UserWarning):
+    """Warning emitted when a chat model's profile marks it as deprecated.
+
+    Providers retire models on a schedule. Once a model is retired, requests
+    may fail or be silently served by a different model. This warning is raised
+    (once per model name per process) when a chat model is created with a
+    profile whose `status` is `'deprecated'`.
+
+    It subclasses `UserWarning` rather than `DeprecationWarning` so that it is
+    shown by default, and so it can be filtered separately from
+    `LangChainDeprecationWarning`, which covers LangChain's own APIs.
+
+    The check uses the profile resolved when the model is created. A per-call
+    model override, such as `model.bind(model="...")`, is not re-checked.
+
+    Example:
+        ```python
+        import warnings
+
+        from langchain_core.language_models import ModelDeprecationWarning
+
+        # Silence it
+        warnings.filterwarnings("ignore", category=ModelDeprecationWarning)
+
+        # Or fail fast, e.g. in CI
+        warnings.filterwarnings("error", category=ModelDeprecationWarning)
+        ```
+    """
 
 
 class ImplicitCachePolicy(TypedDict, total=False):
@@ -250,3 +281,80 @@ def _warn_unknown_profile_keys(profile: ModelProfile) -> None:
             f"and your provider package. Consider upgrading langchain-core.",
             stacklevel=2,
         )
+
+
+_DEPRECATED_STATUS = "deprecated"
+
+_warned_deprecated_models: set[str] = set()
+"""Model names that have already emitted a `ModelDeprecationWarning`."""
+
+_warned_deprecated_models_lock = threading.Lock()
+
+
+def _is_deprecated_profile(profile: ModelProfile) -> bool:
+    """Return whether `profile` marks its model as deprecated.
+
+    Args:
+        profile: The model profile to inspect.
+
+    Returns:
+        `True` if the profile's `status` is `'deprecated'`, `False` otherwise.
+    """
+    return isinstance(profile, dict) and profile.get("status") == _DEPRECATED_STATUS
+
+
+def _deprecated_model_warning_message(
+    profile: ModelProfile, model_name: str | None
+) -> tuple[str, str]:
+    """Build the `ModelDeprecationWarning` message and its dedup key.
+
+    Args:
+        profile: The deprecated model profile.
+        model_name: The model identifier used to call the provider, if known.
+
+    Returns:
+        A `(message, dedup_key)` tuple. Nameless models share an empty key, so
+        together they warn at most once.
+    """
+    raw_name = model_name or profile.get("name")
+    name = str(raw_name) if raw_name else ""
+    subject = f"Model {name!r}" if name else "This model"
+    message = (
+        f"{subject} is marked as deprecated in its model profile and may be "
+        "retired by the provider. Consider migrating to a newer model."
+    )
+    return message, name
+
+
+def _warn_if_deprecated_profile(
+    profile: ModelProfile, model_name: str | None = None
+) -> None:
+    """Warn once per model name if `profile` marks the model as deprecated.
+
+    Errors while building the message are logged at debug level, so model
+    construction never fails because of this check. The warning itself is not
+    suppressed: a `warnings` filter set to `"error"` still raises.
+
+    Args:
+        profile: The resolved model profile.
+        model_name: The model identifier used to call the provider. Falls back
+            to `profile["name"]` when not given.
+    """
+    if not _is_deprecated_profile(profile):
+        return
+
+    try:
+        message, dedup_key = _deprecated_model_warning_message(profile, model_name)
+    except Exception:
+        logger.debug(
+            "Could not build deprecated model warning; skipping.", exc_info=True
+        )
+        return
+
+    with _warned_deprecated_models_lock:
+        if dedup_key in _warned_deprecated_models:
+            return
+        # Warn before recording, so an "error" filter raises on every creation
+        # instead of only the first.
+        warnings.warn(message, ModelDeprecationWarning, stacklevel=2)
+        _warned_deprecated_models.add(dedup_key)
