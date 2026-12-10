@@ -696,6 +696,49 @@ def test_dispatch_call_triggers_approval_for_the_real_tool() -> None:
     ]
 
 
+def _search_only_agent(tool_calls: list[list[dict[str, Any]]]) -> tuple[Any, MessagesSeen]:
+    seen = MessagesSeen()
+    search = ToolSearchMiddleware(retriever=BM25ToolRetriever(), loading=None)
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[*tool_calls, []]),
+        tools=[get_weather, refund_order, get_compensation],
+        middleware=_stack(search, seen),
+        checkpointer=InMemorySaver(),
+    )
+    return agent, seen
+
+
+def test_search_only_never_changes_the_tool_list() -> None:
+    agent, seen = _search_only_agent(
+        [
+            [_call("tool_search", "s1", query="refund")],
+            [_call("tool_search", "s2", query="annual pay")],
+        ]
+    )
+    config = {"configurable": {"thread_id": "t"}}
+    agent.invoke({"messages": [HumanMessage("refund 42")]}, config)
+
+    # A second run on the thread starts from history that holds search results.
+    agent.invoke({"messages": [HumanMessage("and again")]}, config)
+
+    first = seen.tool_names[0]
+    assert all(names == first for names in seen.tool_names)
+    assert sorted(first) == ["get_weather", "tool_search"]
+    assert not agent.get_state(config).values.get("tool_search_loaded")
+
+
+def test_search_only_result_carries_schemas_and_no_way_to_run_them() -> None:
+    agent, _ = _search_only_agent([[_call("tool_search", "s1", query="refund")]])
+    result = agent.invoke(
+        {"messages": [HumanMessage("refund")]}, {"configurable": {"thread_id": "t"}}
+    )
+
+    search = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert '"name": "refund_order"' in search.content
+    assert '"order_id"' in search.content
+    assert "call_tool" not in search.content
+
+
 async def test_async_search_prefers_aretrieve_and_keeps_tool_names_in_artifact() -> None:
     class Retriever:
         def retrieve(
@@ -721,7 +764,7 @@ async def test_async_search_prefers_aretrieve_and_keeps_tool_names_in_artifact()
 
 
 def test_custom_search_name_description_and_result_format() -> None:
-    def formatter(hits: Sequence[SearchHit], mode: Literal["bind", "dispatch"]) -> str:
+    def formatter(hits: Sequence[SearchHit], mode: Literal["bind", "dispatch"] | None) -> str:
         assert hits[0].score is not None
         assert mode == "bind"
         return "tools.refundOrder\n" + _format_tool_search_results(hits, mode)
@@ -752,7 +795,7 @@ def test_custom_search_name_description_and_result_format() -> None:
 
 
 def test_custom_search_name_in_dispatch_mode() -> None:
-    def formatter(hits: Sequence[SearchHit], mode: Literal["bind", "dispatch"]) -> str:
+    def formatter(hits: Sequence[SearchHit], mode: Literal["bind", "dispatch"] | None) -> str:
         assert mode == "dispatch"
         return _format_tool_search_results(hits, mode)
 
@@ -785,6 +828,29 @@ def test_custom_search_tool_name_is_reserved() -> None:
     )
     with pytest.raises(ValueError, match=r"reserves the tool name.*search_tools"):
         agent.invoke({"messages": [HumanMessage("hi")]})
+
+
+def test_custom_search_formats_search_only_content_blocks() -> None:
+    def formatter(
+        hits: Sequence[SearchHit], mode: Literal["bind", "dispatch"] | None
+    ) -> list[str | dict[str, Any]]:
+        assert mode is None
+        return [
+            {"type": "text", "text": "tools.refundOrder"},
+            _format_tool_search_results(hits, mode),
+        ]
+
+    agent, _ = _agent(
+        [[_call("search_tools", "s1", query="refund")]],
+        loading=None,
+        format_results=formatter,
+        search_tool_name="search_tools",
+    )
+    result = agent.invoke({"messages": [HumanMessage("refund")]})
+    reply = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+    assert reply.artifact == ["refund_order"]
+    assert isinstance(reply.content, list)
+    assert reply.content[0] == {"type": "text", "text": "tools.refundOrder"}
 
 
 def test_beta_warnings_are_emitted_once() -> None:
