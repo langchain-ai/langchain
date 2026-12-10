@@ -42,11 +42,12 @@ SCHEMA_FORMAT_TYPE = Literal["original", "streaming_events"]
 _GATEWAY_RUN_METADATA_KEY = "ls_gateway_info"
 
 
+_RunStatus = Literal["cancelled", "interrupted"]
 _RUN_STATUS_ATTR = "ls_run_status"
 _EXPLICIT_RUN_STATUSES = frozenset({"cancelled", "interrupted"})
 
 
-def _run_status_from_error(error: BaseException | None) -> str | None:
+def _run_status_from_error(error: BaseException | None) -> _RunStatus | None:
     """Return the explicit run status an error asks to be traced with.
 
     - The `ls_run_status` attribute of the error, when it is `cancelled` or
@@ -59,7 +60,7 @@ def _run_status_from_error(error: BaseException | None) -> str | None:
         return None
     status = getattr(error, _RUN_STATUS_ATTR, None)
     if isinstance(status, str) and status in _EXPLICIT_RUN_STATUSES:
-        return status
+        return cast("_RunStatus", status)
     # The cancel message survives task boundaries, so a bare cancel raised during
     # a marked cancel's cleanup is a separate cancel and stays an error.
     if (
@@ -71,7 +72,7 @@ def _run_status_from_error(error: BaseException | None) -> str | None:
     return None
 
 
-def _set_run_status(run: Run, status: str | None) -> None:
+def _set_run_status(run: Run, status: _RunStatus | None) -> None:
     """Set the explicit status on the run if the installed langsmith supports it.
 
     Older `langsmith` versions have no `status` field on `RunTree`: the run then
