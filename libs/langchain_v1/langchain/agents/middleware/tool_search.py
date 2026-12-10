@@ -144,6 +144,7 @@ class _Bm25:
         return scores
 
 
+@beta()
 class BM25ToolRetriever:
     """Keyword search over tool names, descriptions, argument names and MCP server names.
 
