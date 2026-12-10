@@ -32,8 +32,6 @@ from langchain.agents.middleware.tool_error import ToolErrorMiddleware
 from langchain.agents.middleware.tool_retry import ToolRetryMiddleware
 from langchain.agents.middleware.tool_search import (
     BM25ToolRetriever,
-    SearchHit,
-    ToolRetriever,
     ToolSearchMiddleware,
 )
 from langchain.agents.middleware.tool_selection import LLMToolSelectorMiddleware
@@ -92,14 +90,12 @@ __all__ = [
     "ProviderToolSearchMiddleware",
     "RedactionRule",
     "Runtime",
-    "SearchHit",
     "ShellToolMiddleware",
     "SummarizationMiddleware",
     "TodoListMiddleware",
     "ToolCallLimitMiddleware",
     "ToolCallRequest",
     "ToolErrorMiddleware",
-    "ToolRetriever",
     "ToolRetryMiddleware",
     "ToolSearchMiddleware",
     "TracePolicy",
