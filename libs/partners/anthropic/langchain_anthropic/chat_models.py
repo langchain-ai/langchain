@@ -70,6 +70,7 @@ from langchain_core.utils._gateway import (
     _gateway_headers,
     _langsmith_gateway_active,
     _parse_gateway_metadata,
+    _resolve_gateway_base_url,
     _with_gateway_headers,
 )
 from langchain_core.utils.function_calling import (
@@ -122,6 +123,7 @@ _message_type_lookups = {
 _MODEL_PROFILES = cast(ModelProfileRegistry, _PROFILES)
 
 _USER_AGENT: Final[str] = f"langchain-anthropic/{__version__}"
+_ANTHROPIC_API_URL: Final[str] = "https://api.anthropic.com"
 
 
 def _add_gateway_metadata(generation_info: dict[str, Any], raw_response: Any) -> None:
@@ -1621,6 +1623,9 @@ class ChatAnthropic(BaseChatModel):
     _langsmith_gateway_headers: dict[str, str] | None = PrivateAttr(default=None)
     """Headers from `langsmith_gateway`, sent by the client but never serialized."""
 
+    _base_url_from_gateway: bool = PrivateAttr(default=False)
+    """Whether the base URL was set by the LangSmith gateway at construction."""
+
     betas: list[str] | None = None
     """List of beta features to enable. If specified, invocations will be routed
     through `client.beta.messages.create`.
@@ -1814,6 +1819,29 @@ class ChatAnthropic(BaseChatModel):
         """Whether requests are routed through the LangSmith gateway."""
         return self.anthropic_api_key.get_secret_value().startswith("lsv2_")
 
+    def _requires_finish_signal(self) -> bool:
+        """Require a finish signal by default only on Anthropic's own API.
+
+        The Claude API always ends a complete stream with a `message_delta`
+        event that carries a `stop_reason`. Servers behind a custom `base_url`,
+        a custom SDK client or a subclass with its own client may not.
+        """
+        if self.require_finish_signal is not None:
+            return self.require_finish_signal
+        return self._uses_anthropic_api()
+
+    def _uses_anthropic_api(self) -> bool:
+        """Whether requests go to Anthropic's own API, directly or via the gateway."""
+        if self.client is not None or self.async_client is not None:
+            return False
+        if any(
+            getattr(type(self), name) is not getattr(ChatAnthropic, name)
+            for name in ("_client", "_async_client", "_client_params")
+        ):
+            return False
+        url = (self.anthropic_api_url or _ANTHROPIC_API_URL).rstrip("/")
+        return url == _ANTHROPIC_API_URL or self._base_url_from_gateway
+
     @property
     def lc_secrets(self) -> dict[str, str]:
         """Return a mapping of secret keys to environment variables."""
@@ -1941,9 +1969,13 @@ class ChatAnthropic(BaseChatModel):
 
     @model_validator(mode="after")
     def _set_langsmith_gateway_headers(self) -> Self:
-        """Keep `langsmith_gateway` headers for the lazily built clients."""
+        """Keep `langsmith_gateway` settings for the lazily built clients."""
         if self._langsmith_gateway_headers is None:
             self._langsmith_gateway_headers = _gateway_headers()
+        gateway_url = _resolve_gateway_base_url("anthropic")
+        self._base_url_from_gateway = gateway_url is not None and (
+            (self.anthropic_api_url or "").rstrip("/") == gateway_url.rstrip("/")
+        )
         return self
 
     @model_validator(mode="before")
@@ -1969,7 +2001,7 @@ class ChatAnthropic(BaseChatModel):
                 provider_path="anthropic",
                 base_url_env=["ANTHROPIC_API_URL", "ANTHROPIC_BASE_URL"],
                 api_key_env="ANTHROPIC_API_KEY",
-                default_base_url="https://api.anthropic.com",
+                default_base_url=_ANTHROPIC_API_URL,
             )
         return values
 
