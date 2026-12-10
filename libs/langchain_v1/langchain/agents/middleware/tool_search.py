@@ -186,7 +186,7 @@ class BM25ToolRetriever:
         return [SearchHit(tools[index], scores[index]) for *_, index in ranked[: self.k]]
 
 
-def format_tool_search_results(hits: Sequence[SearchHit], loading: Literal["bind"]) -> str:
+def _format_tool_search_results(hits: Sequence[SearchHit], loading: Literal["bind"]) -> str:
     """Format search results for the model using the default tool search layout.
 
     Args:
@@ -243,9 +243,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
             searchable_tools: Tools or tool names to make searchable, in addition to
                 tools whose `extras` set `defer_loading`.
             format_results: Customize model-visible search content from the ranked
-                hits and loading mode. Defaults to `format_tool_search_results`,
-                which can also be called by custom formatters. The message artifact
-                always contains tool names.
+                hits and loading mode. Defaults to the built-in layout. The message
+                artifact always contains tool names.
             search_tool_name: Name the model calls to search.
             search_tool_description: Description shown to the model. `None` uses
                 the built-in description.
@@ -254,7 +253,7 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         self.retriever = retriever
         self.search_tool_name = search_tool_name
         self._format_results = (
-            format_results if format_results is not None else format_tool_search_results
+            format_results if format_results is not None else _format_tool_search_results
         )
         self._search_tool_description = search_tool_description
         self.searchable_names = {
