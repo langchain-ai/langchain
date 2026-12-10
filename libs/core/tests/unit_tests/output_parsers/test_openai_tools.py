@@ -1452,3 +1452,79 @@ def test_pydantic_tools_parser_unknown_tool_raises_output_parser_exception(
     msg = str(excinfo.value)
     assert "Unknown tool type" in msg
     assert "UnknownTool" in msg
+
+
+def test_tools_parser_stream_non_chunk_ai_message() -> None:
+    """Streaming a non-chunk AIMessage should not drop its tool calls.
+
+    Regression test: when a chat model falls back to invoke() during
+    stream(), it yields an AIMessage rather than an AIMessageChunk.
+    """
+    message = AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "name": "NameCollector",
+                "args": {
+                    "names": ["suzy"],
+                    "person": {"age": 39, "hair_color": "brown", "job": "concierge"},
+                },
+                "id": "call_1",
+            }
+        ],
+    )
+
+    def input_iter(_: Any) -> Iterator[BaseMessage]:
+        yield message
+
+    pydantic_chain = input_iter | PydanticToolsParser(
+        tools=[NameCollector], first_tool_only=True
+    )
+    assert list(pydantic_chain.stream(None)) == [
+        NameCollector(
+            names=["suzy"],
+            person=Person(age=39, hair_color="brown", job="concierge"),
+        )
+    ]
+
+    json_chain = input_iter | JsonOutputToolsParser()
+    assert list(json_chain.stream(None)) == [
+        [
+            {
+                "type": "NameCollector",
+                "args": {
+                    "names": ["suzy"],
+                    "person": {"age": 39, "hair_color": "brown", "job": "concierge"},
+                },
+            }
+        ]
+    ]
+
+
+async def test_tools_parser_astream_non_chunk_ai_message() -> None:
+    message = AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "name": "NameCollector",
+                "args": {
+                    "names": ["suzy"],
+                    "person": {"age": 39, "hair_color": "brown", "job": "concierge"},
+                },
+                "id": "call_1",
+            }
+        ],
+    )
+
+    async def input_iter(_: Any) -> AsyncIterator[BaseMessage]:
+        yield message
+
+    chain = input_iter | PydanticToolsParser(
+        tools=[NameCollector], first_tool_only=True
+    )
+    assert [p async for p in chain.astream(None)] == [
+        NameCollector(
+            names=["suzy"],
+            person=Person(age=39, hair_color="brown", job="concierge"),
+        )
+    ]
