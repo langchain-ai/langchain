@@ -1483,6 +1483,18 @@ class TestMessageConversion:
         result = _convert_message_to_dict(msg)
         assert result == {"role": "assistant", "content": "Hi there!"}
 
+    def test_ai_message_list_of_strings_to_dict(self) -> None:
+        """Test converting AIMessage with a list of strings preserves text blocks."""
+        msg = AIMessage(content=["The answer is ", "42."])
+        result = _convert_message_to_dict(msg)
+        assert result == {
+            "role": "assistant",
+            "content": [
+                {"type": "text", "text": "The answer is "},
+                {"type": "text", "text": "42."},
+            ],
+        }
+
     def test_ai_message_with_reasoning_content_to_dict(self) -> None:
         """Test that reasoning_content is preserved when converting back to dict."""
         msg = AIMessage(

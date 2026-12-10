@@ -1290,13 +1290,14 @@ def _convert_message_to_dict(message: BaseMessage) -> dict[str, Any]:  # noqa: C
         }
     elif isinstance(message, AIMessage):
         message_dict = {"role": "assistant", "content": message.content}
-        # Filter out non-text blocks from list content
+        # Filter out non-text blocks from list content while preserving plain strings
         if isinstance(message.content, list):
-            text_blocks = [
-                block
-                for block in message.content
-                if isinstance(block, dict) and block.get("type") == "text"
-            ]
+            text_blocks: list[dict[str, Any]] = []
+            for block in message.content:
+                if isinstance(block, str):
+                    text_blocks.append({"type": "text", "text": block})
+                elif isinstance(block, dict) and block.get("type") == "text":
+                    text_blocks.append(block)
             message_dict["content"] = text_blocks or ""
         if message.tool_calls or message.invalid_tool_calls:
             message_dict["tool_calls"] = [
