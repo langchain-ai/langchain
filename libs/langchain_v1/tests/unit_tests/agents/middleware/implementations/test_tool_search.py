@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import importlib.util
+import inspect
+import runpy
+import warnings
 from typing import TYPE_CHECKING, Any, Literal
 
 import pytest
+from langchain_core._api import LangChainBetaWarning
 from langchain_core.embeddings import Embeddings
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool, tool
@@ -535,3 +539,16 @@ def test_custom_search_name_description_and_result_format() -> None:
     fork, seen = _agent([], search_tool_name="search_tools")
     fork.invoke({"messages": result["messages"]})
     assert "refund_order" in seen.calls[0]
+
+
+def test_beta_warning_is_emitted_once() -> None:
+    namespace = runpy.run_path(inspect.getfile(ToolSearchMiddleware))
+    search_class = namespace["ToolSearchMiddleware"]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", LangChainBetaWarning)
+        for _ in range(2):
+            search_class(retriever=BM25ToolRetriever())
+
+    beta_warnings = [warning for warning in caught if warning.category is LangChainBetaWarning]
+    assert len(beta_warnings) == 1
+    assert "ToolSearchMiddleware" in str(beta_warnings[0].message)

@@ -19,6 +19,7 @@ from typing import (
     runtime_checkable,
 )
 
+from langchain_core._api import beta
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from langchain_core.runnables.config import run_in_executor
@@ -359,6 +360,7 @@ def _format_tool_search_results(hits: Sequence[SearchHit], loading: Literal["bin
     return header + "\n".join(lines) + _SEARCH_AGAIN
 
 
+@beta(obj_type="middleware")
 class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT, ResponseT]):
     """Let the model search a tool catalog and load only the tools it finds.
 
