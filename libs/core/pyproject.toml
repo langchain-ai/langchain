@@ -23,7 +23,7 @@ classifiers = [
 version = "1.9.3"
 requires-python = ">=3.11.0,<4.0.0"
 dependencies = [
-    "langsmith>=0.14.9,<1.0.0",
+    "langsmith>=0.16.12,<1.0.0",
     "httpx>=0.23.0",
     # Remove once our minimum httpx version requires certifi>=2026.10.19.
     "certifi>=2026.10.19",
