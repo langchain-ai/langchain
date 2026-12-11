@@ -2512,6 +2512,29 @@ def test_experimental_markdown_syntax_text_splitter_header_config_on_multi_files
     assert output == expected_output
 
 
+def test_experimental_markdown_syntax_splitter_crlf_matches_lf() -> None:
+    """CRLF inputs should produce the same chunk boundaries and metadata as LF."""
+    lf_text = (
+        "# Setup\n"
+        "First paragraph.\n"
+        "---\n"
+        "Second paragraph.\n"
+        "```python\n"
+        "print('hi')\n"
+        "```\n"
+    )
+    crlf_text = lf_text.replace("\n", "\r\n")
+
+    lf_chunks = ExperimentalMarkdownSyntaxTextSplitter().split_text(lf_text)
+    crlf_chunks = ExperimentalMarkdownSyntaxTextSplitter().split_text(crlf_text)
+
+    assert len(crlf_chunks) == len(lf_chunks) == 3
+    assert [c.metadata for c in crlf_chunks] == [c.metadata for c in lf_chunks]
+    assert [c.page_content for c in crlf_chunks] == [
+        c.page_content.replace("\n", "\r\n") for c in lf_chunks
+    ]
+
+
 def test_solidity_code_splitter() -> None:
     splitter = RecursiveCharacterTextSplitter.from_language(
         Language.SOL, chunk_size=CHUNK_SIZE, chunk_overlap=0
