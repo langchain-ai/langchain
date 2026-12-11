@@ -943,7 +943,7 @@ wheels = [
 
 [[package]]
 name = "langchain"
-version = "1.5.3"
+version = "1.6.0"
 source = { editable = "../../langchain_v1" }
 dependencies = [
     { name = "langchain-core" },
@@ -1011,7 +1011,7 @@ typing = [
 
 [[package]]
 name = "langchain-core"
-version = "1.9.3"
+version = "1.9.4"
 source = { editable = "../../core" }
 dependencies = [
     { name = "certifi" },
@@ -1079,7 +1079,7 @@ typing = [
 
 [[package]]
 name = "langchain-openai"
-version = "1.8.8"
+version = "1.8.9"
 source = { editable = "." }
 dependencies = [
     { name = "certifi" },
