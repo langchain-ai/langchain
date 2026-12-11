@@ -53,28 +53,37 @@ def _expand_include_patterns(pattern: str) -> list[str] | None:
     current = [""]
     # One entry per open `{`: the expansions before it and its finished alternatives.
     stack: list[tuple[list[str], list[str]]] = []
+    literal = ""
     for char in pattern:
+        if char not in "{,}" or (char == "," and not stack):
+            literal += char
+            continue
+
+        if literal:
+            current = [prefix + literal for prefix in current]
+            literal = ""
+
         if char == "{":
             stack.append((current, []))
             current = [""]
-        elif char == "," and stack:
+        elif char == ",":
             stack[-1][1].extend(current)
             current = [""]
-        elif char == "}":
+        else:
             if not stack or (current == [""] and not stack[-1][1]):
                 return None
             prefixes, alternatives = stack.pop()
             alternatives.extend(current)
             current = [prefix + option for prefix in prefixes for option in alternatives]
-        else:
-            current = [prefix + char for prefix in current]
 
         if len(current) > _MAX_EXPANDED_PATTERNS or (
             stack and len(stack[-1][1]) > _MAX_EXPANDED_PATTERNS
         ):
             return None
 
-    return None if stack else current
+    if stack:
+        return None
+    return [prefix + literal for prefix in current]
 
 
 def _is_valid_include_pattern(pattern: str) -> bool:

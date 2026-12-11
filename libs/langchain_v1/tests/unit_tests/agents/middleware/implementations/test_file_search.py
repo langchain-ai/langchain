@@ -528,6 +528,7 @@ class TestExpandIncludePatterns:
             "*.py}",  # closing brace without opening
             "*.{}",  # empty braces
             "*.{py",  # unclosed brace
+            "*.{py,js}}",  # stray closing brace after a group
             "{" * 1000 + "}" * 1000,  # pattern too long
             "{" * 400 + "}" * 400,  # empty innermost braces
             "{a,b}" * 30,  # too many expansions
