@@ -1621,10 +1621,10 @@ class Runnable(ABC, Generic[Input, Output]):
                 `StreamEvent` dicts and supports custom events.
 
                 `'v3'` selects the typed, content-block-centric streaming
-                protocol and is only supported on `Runnable` subclasses that
-                implement it (currently `BaseChatModel` and
-                `langgraph.CompiledGraph`); on a generic `Runnable` it raises
-                `NotImplementedError`. The `'v3'` API is deprecated; use
+                protocol and is only supported by chat models (`BaseChatModel`)
+                and LangGraph graphs. On any other `Runnable` it raises
+                `NotImplementedError`. The `'v3'` API is deprecated since
+                `langchain-core` 1.10.0 and will be removed in 2.0.0. Use
                 `astream()` or `astream_events(version="v2")` instead.
                 See the subclass override (e.g. `BaseChatModel.astream_events`)
                 for the v3 return shape.
@@ -1672,10 +1672,10 @@ class Runnable(ABC, Generic[Input, Output]):
         subclasses that do implement the protocol.
         """
         msg = (
-            "astream_events(version='v3') is only supported on Runnable "
-            "subclasses that implement the v3 streaming protocol "
-            "(BaseChatModel, CompiledGraph). "
-            f"Got: {type(self).__name__}"
+            f"{type(self).__name__}.astream_events(version='v3') is not "
+            "supported. Only chat models (BaseChatModel subclasses) and "
+            "LangGraph graphs implement the v3 streaming protocol, which is "
+            "deprecated. Use astream() or astream_events(version='v2') instead."
         )
         raise NotImplementedError(msg)
 
@@ -1779,15 +1779,16 @@ class Runnable(ABC, Generic[Input, Output]):
     ) -> Iterator[StreamEvent] | Iterator[Any]:
         """Generate a stream of events synchronously.
 
-        Synchronous counterpart to `astream_events`. For `version='v3'`, subclasses
-        that implement the v3 streaming protocol (`BaseChatModel`, `CompiledGraph`)
-        override this method. All other versions and base-class calls raise
-        `NotImplementedError`.
+        Synchronous counterpart to `astream_events`. For `version='v3'`, chat models
+        (`BaseChatModel`) and LangGraph graphs override this method. All other
+        versions and base-class calls raise `NotImplementedError`.
 
         !!! warning "Deprecated v3 streaming API"
 
-            `version="v3"` is deprecated. Use `stream()` or
-            `astream_events(version="v2")` instead.
+            `version="v3"` is deprecated since `langchain-core` 1.10.0 and will be
+            removed in 2.0.0. Use `stream()` or `astream_events(version="v2")`
+            instead. See the
+            [migration guide](https://docs.langchain.com/oss/python/migrate/event-streaming).
 
         Args:
             input: The input to the `Runnable`.
@@ -1816,16 +1817,15 @@ class Runnable(ABC, Generic[Input, Output]):
         del exclude_names, exclude_types, exclude_tags, kwargs
         if version == "v3":
             msg = (
-                "stream_events(version='v3') is only supported on Runnable subclasses "
-                "that implement the v3 streaming protocol "
-                "(BaseChatModel, CompiledGraph). "
-                f"Got: {type(self).__name__}"
+                f"{type(self).__name__}.stream_events(version='v3') is not "
+                "supported. Only chat models (BaseChatModel subclasses) and "
+                "LangGraph graphs implement the v3 streaming protocol, which is "
+                "deprecated. Use stream() or astream_events(version='v2') instead."
             )
             raise NotImplementedError(msg)
         msg = (
             f"stream_events(version={version!r}) is not supported. "
-            "Use astream_events() for v1/v2, or stream_events(version='v3') "
-            "on a supported subclass."
+            "Use astream_events() instead."
         )
         raise NotImplementedError(msg)
 

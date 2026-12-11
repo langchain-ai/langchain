@@ -26,6 +26,12 @@ if TYPE_CHECKING:
     from langchain_core.messages import BaseMessage
 
 
+pytestmark = pytest.mark.filterwarnings(
+    r'ignore:Calling `a?stream_events\(version="v3"\)` on a chat model is deprecated'
+    ":langchain_core._api.deprecation.LangChainDeprecationWarning"
+)
+
+
 class _StreamModel(BaseChatModel):
     """Streams `"Hello"` in two chunks, then an optional finish chunk."""
 
