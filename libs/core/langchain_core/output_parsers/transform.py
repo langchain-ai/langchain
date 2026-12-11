@@ -10,6 +10,7 @@ from typing import (
 from typing_extensions import override
 
 from langchain_core.messages import BaseMessage, BaseMessageChunk
+from langchain_core.messages.utils import _MSG_CHUNK_MAP, _msg_to_chunk
 from langchain_core.output_parsers.base import BaseOutputParser, T
 from langchain_core.outputs import (
     ChatGeneration,
@@ -23,6 +24,18 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterator
 
     from langchain_core.runnables import RunnableConfig
+
+
+def _to_chunk(message: BaseMessage) -> BaseMessageChunk:
+    """Convert a non-chunk message to its chunk counterpart.
+
+    Known message types use their matching ``*MessageChunk`` class so fields
+    such as ``tool_calls`` are preserved. Unknown types fall back to
+    ``BaseMessageChunk``, as before this fix.
+    """
+    if any(isinstance(message, cls) for cls in _MSG_CHUNK_MAP):
+        return _msg_to_chunk(message)
+    return BaseMessageChunk(**message.model_dump())
 
 
 class BaseTransformOutputParser(BaseOutputParser[T]):
@@ -131,9 +144,7 @@ class BaseCumulativeTransformOutputParser(BaseTransformOutputParser[T]):
             if isinstance(chunk, BaseMessageChunk):
                 chunk_gen = ChatGenerationChunk(message=chunk)
             elif isinstance(chunk, BaseMessage):
-                chunk_gen = ChatGenerationChunk(
-                    message=BaseMessageChunk(**chunk.model_dump())
-                )
+                chunk_gen = ChatGenerationChunk(message=_to_chunk(chunk))
             else:
                 chunk_gen = GenerationChunk(text=chunk)
 
@@ -158,9 +169,7 @@ class BaseCumulativeTransformOutputParser(BaseTransformOutputParser[T]):
             if isinstance(chunk, BaseMessageChunk):
                 chunk_gen = ChatGenerationChunk(message=chunk)
             elif isinstance(chunk, BaseMessage):
-                chunk_gen = ChatGenerationChunk(
-                    message=BaseMessageChunk(**chunk.model_dump())
-                )
+                chunk_gen = ChatGenerationChunk(message=_to_chunk(chunk))
             else:
                 chunk_gen = GenerationChunk(text=chunk)
 

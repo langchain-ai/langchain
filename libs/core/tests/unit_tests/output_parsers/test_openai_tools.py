@@ -7,6 +7,7 @@ import pytest
 from pydantic import BaseModel, Field, ValidationError
 
 from langchain_core.exceptions import OutputParserException
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import (
     AIMessage,
     AIMessageChunk,
@@ -1452,3 +1453,46 @@ def test_pydantic_tools_parser_unknown_tool_raises_output_parser_exception(
     msg = str(excinfo.value)
     assert "Unknown tool type" in msg
     assert "UnknownTool" in msg
+
+
+class Movie(BaseModel):
+    title: str
+
+
+def _non_chunk_ai_message() -> AIMessage:
+    return AIMessage(
+        content="",
+        tool_calls=[{"name": "Movie", "args": {"title": "Inception"}, "id": "call_1"}],
+    )
+
+
+def test_pydantic_tools_parser_stream_non_chunk_message() -> None:
+    """Streaming a non-chunk AIMessage must not drop tool_calls (#42373)."""
+    msg = _non_chunk_ai_message()
+    chain = GenericFakeChatModel(
+        messages=iter([msg, msg]), disable_streaming=True
+    ) | PydanticToolsParser(tools=[Movie], first_tool_only=True)
+
+    assert chain.invoke("Inception") == Movie(title="Inception")
+    assert list(chain.stream("Inception")) == [Movie(title="Inception")]
+
+
+async def test_pydantic_tools_parser_astream_non_chunk_message() -> None:
+    msg = _non_chunk_ai_message()
+    chain = GenericFakeChatModel(
+        messages=iter([msg]), disable_streaming=True
+    ) | PydanticToolsParser(tools=[Movie], first_tool_only=True)
+
+    assert [c async for c in chain.astream("Inception")] == [Movie(title="Inception")]
+
+
+def test_json_output_tools_parser_stream_non_chunk_message() -> None:
+    msg = _non_chunk_ai_message()
+    chain = (
+        GenericFakeChatModel(messages=iter([msg, msg]), disable_streaming=True)
+        | JsonOutputToolsParser()
+    )
+
+    expected = [{"args": {"title": "Inception"}, "type": "Movie"}]
+    assert chain.invoke("Inception") == expected
+    assert list(chain.stream("Inception")) == [expected]
