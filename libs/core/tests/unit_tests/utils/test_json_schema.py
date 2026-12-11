@@ -938,3 +938,32 @@ def test_convert_to_openai_tool_preserves_enum_defaults() -> None:
             result["function"]["parameters"]["properties"]["status"]["default"]
             == "pending"
         )
+
+
+def test_dereference_refs_preserves_false_schema_with_siblings() -> None:
+    """Test that a $ref to `false` with sibling keywords keeps `allOf: [False]`."""
+    schema = {
+        "type": "object",
+        "$defs": {"Never": False},
+        "properties": {
+            "legacy": {
+                "$ref": "#/$defs/Never",
+                "description": "Reserved for older exports",
+            },
+            "legacy_with_all_of": {
+                "$ref": "#/$defs/Never",
+                "description": "Also has allOf",
+                "allOf": [{"type": "string"}],
+            },
+        },
+    }
+
+    actual = dereference_refs(schema)
+    assert actual["properties"]["legacy"] == {
+        "description": "Reserved for older exports",
+        "allOf": [False],
+    }
+    assert actual["properties"]["legacy_with_all_of"] == {
+        "description": "Also has allOf",
+        "allOf": [{"type": "string"}, False],
+    }

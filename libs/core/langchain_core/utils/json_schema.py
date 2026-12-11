@@ -174,6 +174,13 @@ def _dereference_refs_helper(
         )
         merged_result.update(processed_additional)
 
+        if resolved_reference is False:
+            existing_all_of = merged_result.get("allOf")
+            if isinstance(existing_all_of, list):
+                merged_result["allOf"] = [*existing_all_of, False]
+            else:
+                merged_result["allOf"] = [False]
+
         return merged_result
 
     # Case 2: Regular dictionary without $ref - process all properties
