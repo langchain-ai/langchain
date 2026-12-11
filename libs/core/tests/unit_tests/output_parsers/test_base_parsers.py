@@ -3,6 +3,7 @@
 from typing import Any, get_type_hints
 
 import pytest
+from pydantic import BaseModel
 from typing_extensions import override
 
 from langchain_core._api import LangChainDeprecationWarning
@@ -13,6 +14,10 @@ from langchain_core.output_parsers import (
     BaseGenerationOutputParser,
     BaseOutputParser,
     BaseTransformOutputParser,
+)
+from langchain_core.output_parsers.openai_tools import (
+    JsonOutputToolsParser,
+    PydanticToolsParser,
 )
 from langchain_core.outputs import ChatGeneration, Generation
 
@@ -112,3 +117,31 @@ def test_base_transform_output_parser() -> None:
     # inputs to models are ignored, response is hard-coded in model definition
     chunks = list(chain.stream(""))
     assert chunks == ["HELLO", " ", "WORLD"]
+
+
+async def test_cumulative_transform_parser_preserves_ai_message_tool_calls() -> None:
+    """Non-chunk AIMessage inputs should keep AIMessage type and tool_calls."""
+
+    class Movie(BaseModel):
+        title: str
+
+    ai_msg = AIMessage(
+        content="",
+        tool_calls=[{"name": "Movie", "args": {"title": "Inception"}, "id": "call_1"}],
+    )
+
+    json_parser = JsonOutputToolsParser()
+    pydantic_parser = PydanticToolsParser(tools=[Movie], first_tool_only=True)
+
+    assert list(json_parser.transform(iter([ai_msg]))) == [
+        [{"args": {"title": "Inception"}, "type": "Movie"}]
+    ]
+    assert list(pydantic_parser.transform(iter([ai_msg]))) == [Movie(title="Inception")]
+
+    async def _aiter() -> Any:
+        yield ai_msg
+
+    async_json = [item async for item in json_parser.atransform(_aiter())]
+    async_pydantic = [item async for item in pydantic_parser.atransform(_aiter())]
+    assert async_json == [[{"args": {"title": "Inception"}, "type": "Movie"}]]
+    assert async_pydantic == [Movie(title="Inception")]
