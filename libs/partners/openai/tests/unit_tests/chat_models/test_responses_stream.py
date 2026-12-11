@@ -1806,12 +1806,16 @@ def _custom_tool_stream(
                 type="response.custom_tool_call_input.done",
             )
         )
-    final_item = ResponseCustomToolCall(
-        id=item_id,
-        call_id=call_id,
-        name="eval",
-        input=full_input,
-        type="custom_tool_call",
+    final_item = ResponseCustomToolCall.model_validate(
+        {
+            "type": "custom_tool_call",
+            "id": item_id,
+            "call_id": call_id,
+            "name": "eval",
+            "input": full_input,
+            # The API marks a call cut off by the output limit on the item itself.
+            **({"status": "incomplete"} if incomplete else {}),
+        }
     )
     if include_item_done:
         events.append(
@@ -1918,15 +1922,28 @@ async def test_responses_stream_custom_tool_call_deltas(
             assert blocks[0]["name"] == "eval"
 
 
-async def test_responses_stream_incomplete_custom_tool_call_stays_unclosed() -> None:
-    """Truncated custom tool calls leave their JSON argument wrapper unclosed."""
+@pytest.mark.parametrize(
+    "include_done_events",
+    [True, False],
+    ids=["cut_off_by_output_limit", "stream_ends_before_done_events"],
+)
+async def test_responses_stream_incomplete_custom_tool_call(
+    include_done_events: bool,
+) -> None:
+    """A truncated custom tool call keeps its partial input and reads as incomplete.
+
+    Cut off by the output limit, the API still sends the call's `input.done` and
+    `output_item.done` events, with the item marked `incomplete`, so the wrapper
+    closes and the block carries that status. A stream that ends before those
+    events leaves the wrapper unclosed.
+    """
     deltas = ['console.log("cut']
     stream = _custom_tool_stream(
         deltas,
         deltas[0],
         include_added=True,
-        include_input_done=False,
-        include_item_done=False,
+        include_input_done=include_done_events,
+        include_item_done=include_done_events,
         incomplete=True,
     )
     llm = ChatOpenAI(model=MODEL, use_responses_api=True, output_version="responses/v1")
@@ -1943,9 +1960,9 @@ async def test_responses_stream_incomplete_custom_tool_call_stays_unclosed() -> 
             full = chunk if full is None else full + chunk
 
     assert isinstance(full, AIMessageChunk)
+    assert full.response_metadata["status"] == "incomplete"
     assert len(full.tool_call_chunks) == 1
-    with pytest.raises(json.JSONDecodeError):
-        json.loads(full.tool_call_chunks[0]["args"] or "")
+    args = full.tool_call_chunks[0]["args"] or ""
     blocks = [
         b
         for b in full.content
@@ -1953,6 +1970,12 @@ async def test_responses_stream_incomplete_custom_tool_call_stays_unclosed() -> 
     ]
     assert len(blocks) == 1
     assert blocks[0]["input"] == deltas[0]
+    if include_done_events:
+        assert json.loads(args) == {"__arg1": deltas[0]}
+        assert blocks[0]["status"] == "incomplete"
+    else:
+        with pytest.raises(json.JSONDecodeError):
+            json.loads(args)
 
 
 async def test_responses_stream_custom_tool_call_preserves_metadata_and_status() -> (
