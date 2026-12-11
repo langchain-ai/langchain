@@ -413,7 +413,7 @@ wheels = [
 
 [[package]]
 name = "langchain-core"
-version = "1.9.3"
+version = "1.9.4"
 source = { editable = "../../core" }
 dependencies = [
     { name = "certifi" },
@@ -481,7 +481,7 @@ typing = [
 
 [[package]]
 name = "langchain-mistralai"
-version = "1.2.0"
+version = "1.2.1"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
