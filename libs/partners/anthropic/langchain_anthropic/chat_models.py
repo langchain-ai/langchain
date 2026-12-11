@@ -1138,7 +1138,9 @@ def _available_tool_names(payload: Mapping[str, Any]) -> frozenset[str] | None:
         and ("tools" in extra_body or "mcp_servers" in extra_body)
     ):
         return None
-    tools = payload.get("tools") or []
+    tools = payload.get("tools")
+    if tools is None:
+        tools = []
     if not isinstance(tools, list):
         return None
     names: set[str] = set()
@@ -1194,19 +1196,16 @@ def _without_unavailable_tool_references(
             if dropped:
                 new_content = {**content, "tool_references": kept}
                 return {**block, "content": new_content}, dropped
-        elif isinstance(content, list):
-            kept, dropped = _partition_tool_references(content, available)
-            if dropped:
-                return {**block, "content": kept}, dropped
     elif block.get("type") == "tool_result" and isinstance(content, list):
         kept, dropped = _partition_tool_references(content, available)
         if dropped:
             if not kept:
+                names = ", ".join(dict.fromkeys(dropped))
                 kept = [
                     {
                         "type": "text",
                         "text": "Tools found by this search are no longer "
-                        f"available: {', '.join(dropped)}.",
+                        f"available: {names}.",
                     }
                 ]
             return {**block, "content": kept}, dropped
@@ -3633,6 +3632,14 @@ class ChatAnthropic(BaseChatModel):
             )
         if self.context_management is not None:
             kwargs["context_management"] = self.context_management
+        if (
+            available_tool_names := _available_tool_names(
+                {**kwargs, "messages": formatted_messages}
+            )
+        ) is not None:
+            formatted_messages = _drop_unavailable_tool_references(
+                formatted_messages, available_tool_names
+            )
 
         kwargs = self._filter_gateway_headers(kwargs)
         if self.betas is not None:

@@ -57,7 +57,6 @@ from langchain_anthropic._version import __version__
 from langchain_anthropic.chat_models import (
     _TOOL_CALL_ID_PATTERN,
     _create_usage_metadata,
-    _drop_unavailable_tool_references,
     _drop_unsupported_root_composition_tools,
     _finish_reason_fields,
     _format_image,
@@ -5243,16 +5242,6 @@ def test_get_request_payload_tool_references_unchanged_when_tools_present() -> N
     assert json.dumps(payload["messages"]) == json.dumps(expected)
 
 
-def test_drop_unavailable_tool_references_returns_input_when_nothing_dropped() -> None:
-    _, formatted = _format_messages(
-        _server_tool_search_history("get_weather"), model=MODEL_NAME
-    )
-
-    result = _drop_unavailable_tool_references(formatted, frozenset({"get_weather"}))
-
-    assert result is formatted
-
-
 def test_get_request_payload_drops_client_side_tool_references() -> None:
     """`tool_reference` items inside a `tool_result` are filtered too."""
     model = ChatAnthropic(model=MODEL_NAME)
@@ -5278,7 +5267,7 @@ def test_get_request_payload_explains_emptied_client_side_tool_result() -> None:
     model = ChatAnthropic(model=MODEL_NAME)
 
     payload = model._get_request_payload(
-        _client_tool_search_history("get_weather", "get_forecast"),
+        _client_tool_search_history("get_weather", "get_forecast", "get_weather"),
         tools=[_named_tool("search_tools")],
     )
 
@@ -5299,14 +5288,7 @@ def test_get_request_payload_explains_emptied_client_side_tool_result() -> None:
                 "tools": [
                     _named_tool("get_time"),
                     {"type": "mcp_toolset", "mcp_server_name": "weather"},
-                ],
-                "mcp_servers": [
-                    {
-                        "type": "url",
-                        "url": "https://mcp.example.com/mcp",
-                        "name": "weather",
-                    }
-                ],
+                ]
             },
             id="mcp_toolset",
         ),
@@ -5323,8 +5305,13 @@ def test_get_request_payload_explains_emptied_client_side_tool_result() -> None:
             id="mcp_servers",
         ),
         pytest.param(
-            {"tools": [_named_tool("get_time"), {"type": "unknown_tool_type"}]},
-            id="unnamed_tool",
+            {
+                "tools": [
+                    _named_tool("get_time"),
+                    {"type": "computer_toolset_20260801"},
+                ]
+            },
+            id="unnamed_toolset",
         ),
         pytest.param(
             {"extra_body": {"tools": [_named_tool("get_weather")]}},
@@ -5350,10 +5337,8 @@ def test_get_request_payload_keeps_tool_references_when_tool_names_unknown(
 def test_get_request_payload_keeps_references_to_inline_tool_definitions() -> None:
     """A tool defined in a mid-conversation `tool_addition` block is available."""
     model = ChatAnthropic(model=MID_CONVERSATION_SYSTEM_MODEL)
-    messages = [
-        *_server_tool_search_history("db_query"),
-        SystemMessage([_INLINE_TOOL_ADDITION_BLOCK]),
-    ]
+    question, *rest = _server_tool_search_history("db_query")
+    messages = [question, SystemMessage([_INLINE_TOOL_ADDITION_BLOCK]), *rest]
 
     payload = model._get_request_payload(
         messages, tools=[_named_tool("get_time"), _TOOL_SEARCH_TOOL]
@@ -5361,6 +5346,26 @@ def test_get_request_payload_keeps_references_to_inline_tool_definitions() -> No
 
     assert _tool_search_result(payload)["content"]["tool_references"] == [
         {"type": "tool_reference", "tool_name": "db_query"}
+    ]
+
+
+def test_get_num_tokens_from_messages_drops_unavailable_tool_references() -> None:
+    """Token counting sends the same filtered history as a request would."""
+    model = ChatAnthropic(model=MODEL_NAME)
+    counted: dict[str, Any] = {}
+
+    def _count_tokens(**kwargs: Any) -> Any:
+        counted.update(kwargs)
+        return SimpleNamespace(input_tokens=42)
+
+    with patch.object(model._client.messages, "count_tokens", _count_tokens):
+        model.get_num_tokens_from_messages(
+            _server_tool_search_history("get_weather", "get_time"),
+            tools=[_named_tool("get_time")],
+        )
+
+    assert _tool_search_result(counted)["content"]["tool_references"] == [
+        {"type": "tool_reference", "tool_name": "get_time"}
     ]
 
 
