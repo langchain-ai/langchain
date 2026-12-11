@@ -16,9 +16,11 @@ import inspect
 import logging
 import os
 import socket
+import ssl
 import sys
 import urllib.request
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from functools import lru_cache
 from typing import Any, TypeVar, cast
 
@@ -406,6 +408,27 @@ def _build_sync_httpx_client(
     return _SyncHttpxClientWrapper(**kwargs)
 
 
+@lru_cache
+def _cached_ssl_context(
+    ssl_cert_file: str | None,
+    ssl_cert_dir: str | None,
+) -> ssl.SSLContext:
+    return httpx.create_ssl_context()
+
+
+def _default_ssl_context() -> ssl.SSLContext:
+    """Return the SSL context httpx would build by default, shared across clients.
+
+    Loading CA certificates is most of the cost of building an httpx client,
+    and an SSL context is safe to share between clients and event loops.
+    `httpx.create_ssl_context()` honors `SSL_CERT_FILE` / `SSL_CERT_DIR`, so
+    those are part of the cache key.
+    """
+    return _cached_ssl_context(
+        os.environ.get("SSL_CERT_FILE"), os.environ.get("SSL_CERT_DIR")
+    )
+
+
 def _build_async_httpx_client(
     base_url: str | None,
     timeout: Any,
@@ -416,10 +439,12 @@ def _build_async_httpx_client(
         or os.environ.get("OPENAI_BASE_URL")
         or "https://api.openai.com/v1",
         "timeout": timeout,
+        "verify": _default_ssl_context(),
     }
     if socket_options:
         # See _build_sync_httpx_client for the limits= rationale.
         kwargs["transport"] = httpx.AsyncHTTPTransport(
+            verify=kwargs["verify"],
             socket_options=list(socket_options),
             limits=_DEFAULT_CONNECTION_LIMITS,
         )
@@ -487,15 +512,6 @@ def _cached_sync_httpx_client(
     return _build_sync_httpx_client(base_url, timeout, socket_options)
 
 
-@lru_cache
-def _cached_async_httpx_client(
-    base_url: str | None,
-    timeout: Any,
-    socket_options: tuple[SocketOption, ...] = (),
-) -> _AsyncHttpxClientWrapper:
-    return _build_async_httpx_client(base_url, timeout, socket_options)
-
-
 def _get_default_httpx_client(
     base_url: str | None,
     timeout: Any,
@@ -518,28 +534,27 @@ def _get_default_async_httpx_client(
     timeout: Any,
     socket_options: tuple[SocketOption, ...] = (),
 ) -> _AsyncHttpxClientWrapper:
-    """Get default httpx client.
+    """Get default async httpx client.
 
-    Uses cached client unless timeout is `httpx.Timeout`, which is not hashable.
+    Unlike the sync client, this is never shared between models: an async
+    client's connections belong to the event loop that opened them, so sharing
+    one would make a model fail when another model has used it from a different
+    loop (`RuntimeError: Event loop is closed`). Building a client is cheap once
+    the SSL context is shared, which was the expensive part.
     """
-    try:
-        hash(timeout)
-    except TypeError:
-        return _build_async_httpx_client(base_url, timeout, socket_options)
-    else:
-        return _cached_async_httpx_client(base_url, timeout, socket_options)
+    return _build_async_httpx_client(base_url, timeout, socket_options)
 
 
 def _resolve_sync_and_async_api_keys(
     api_key: SecretStr | Callable[[], str] | Callable[[], Awaitable[str]],
-) -> tuple[str | None | Callable[[], str], str | Callable[[], Awaitable[str]]]:
+) -> tuple[str | Callable[[], str] | None, str | Callable[[], Awaitable[str]]]:
     """Resolve sync and async API key values.
 
     Because OpenAI and AsyncOpenAI clients support either sync or async callables for
     the API key, we need to resolve separate values here.
     """
     if isinstance(api_key, SecretStr):
-        sync_api_key_value: str | None | Callable[[], str] = api_key.get_secret_value()
+        sync_api_key_value: str | Callable[[], str] | None = api_key.get_secret_value()
         async_api_key_value: str | Callable[[], Awaitable[str]] = (
             api_key.get_secret_value()
         )
@@ -562,27 +577,14 @@ def _resolve_sync_and_async_api_keys(
 
 T = TypeVar("T")
 
-# On Python ≤3.10, asyncio.TimeoutError and builtins.TimeoutError are distinct
-# hierarchies, so subclassing only asyncio.TimeoutError would not be caught by
-# `except TimeoutError:`. On Python ≥3.11 they are the same object, so listing
-# both bases would raise TypeError: duplicate base class. We resolve this at
-# class-definition time.
-_StreamChunkTimeoutBases: tuple[type, ...] = (
-    (asyncio.TimeoutError,)
-    if issubclass(asyncio.TimeoutError, TimeoutError)
-    else (asyncio.TimeoutError, TimeoutError)
-)
 
-
-class StreamChunkTimeoutError(*_StreamChunkTimeoutBases):  # type: ignore[misc]
+class StreamChunkTimeoutError(TimeoutError):
     """Raised when no streaming chunk arrives within `stream_chunk_timeout`.
 
     `issubclass(StreamChunkTimeoutError, asyncio.TimeoutError)` and
     `issubclass(StreamChunkTimeoutError, TimeoutError)` both hold on all
     supported Python versions, so existing `except asyncio.TimeoutError:`
-    and `except TimeoutError:` handlers keep catching the exception. On
-    Python 3.11+ the two exceptions are the same object, so only
-    `asyncio.TimeoutError` appears in `__bases__`.
+    and `except TimeoutError:` handlers keep catching the exception.
 
     Structured attributes (`timeout_s`, `model_name`, `chunks_received`)
     mirror the WARNING log's `extra=` payload so diagnostic code doesn't
@@ -613,6 +615,66 @@ class StreamChunkTimeoutError(*_StreamChunkTimeoutBases):  # type: ignore[misc]
             f"`http_socket_options` for the kernel-level TCP timeout that "
             f"catches dead TCP peers."
         )
+
+
+def _stream_chunk_timeout_error(
+    timeout: float,
+    *,
+    model_name: str | None,
+    chunks_received: int,
+) -> StreamChunkTimeoutError:
+    """Emit the structured WARNING log and build the error to raise."""
+    logger.warning(
+        "langchain_openai.stream_chunk_timeout fired",
+        extra={
+            "source": "stream_chunk_timeout",
+            "timeout_s": timeout,
+            "model_name": model_name,
+            "chunks_received": chunks_received,
+        },
+    )
+    return StreamChunkTimeoutError(
+        timeout,
+        model_name=model_name,
+        chunks_received=chunks_received,
+    )
+
+
+async def _await_stream_open(
+    awaitable: Awaitable[T],
+    timeout: float | None,
+    *,
+    model_name: str | None = None,
+) -> T:
+    """Bound stream opening, including SDK retries and backoff."""
+    if not timeout or timeout <= 0:
+        return await awaitable
+    try:
+        return await asyncio.wait_for(awaitable, timeout=timeout)
+    except TimeoutError as e:
+        raise _stream_chunk_timeout_error(
+            timeout, model_name=model_name, chunks_received=0
+        ) from e
+
+
+def _aenter_stream_with_open_timeout(
+    manager: AbstractAsyncContextManager[T],
+    timeout: float | None,
+    *,
+    model_name: str | None = None,
+) -> AbstractAsyncContextManager[T]:
+    """Bound context entry without changing cleanup semantics."""
+    if not timeout or timeout <= 0:
+        return manager
+
+    @asynccontextmanager
+    async def _bounded() -> AsyncIterator[T]:
+        async with AsyncExitStack() as stack:
+            yield await _await_stream_open(
+                stack.enter_async_context(manager), timeout, model_name=model_name
+            )
+
+    return _bounded()
 
 
 async def _astream_with_chunk_timeout(
@@ -651,17 +713,8 @@ async def _astream_with_chunk_timeout(
                 chunk = await asyncio.wait_for(it.__anext__(), timeout=timeout)
             except StopAsyncIteration:
                 return
-            except asyncio.TimeoutError as e:
-                logger.warning(
-                    "langchain_openai.stream_chunk_timeout fired",
-                    extra={
-                        "source": "stream_chunk_timeout",
-                        "timeout_s": timeout,
-                        "model_name": model_name,
-                        "chunks_received": chunks_received,
-                    },
-                )
-                raise StreamChunkTimeoutError(
+            except TimeoutError as e:
+                raise _stream_chunk_timeout_error(
                     timeout,
                     model_name=model_name,
                     chunks_received=chunks_received,

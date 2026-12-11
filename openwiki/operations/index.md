@@ -1,4 +1,4 @@
 # Files
 
 - [CI/CD Operations and Release Management](ci-workflows.md) - Operational runbook for CI/CD workflows, troubleshooting, and release procedures.
-- [Development Commands and Local Setup](dev-commands.md) - Quick reference for uv, make, lint, test, and type-checking commands in the LangChain monorepo, including environment setup, pre-commit hooks, and testing workflows.
+- [Development Commands and CI/CD Workflows](dev-commands.md) - Comprehensive reference for uv, make, and pytest commands for local development, plus CI/CD workflows for testing, linting, and releasing LangChain packages.

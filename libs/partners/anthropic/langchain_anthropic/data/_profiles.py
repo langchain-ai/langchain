@@ -51,6 +51,21 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "high",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 512,
+            },
+        },
     },
     "claude-fable-5-1": {
         "name": "Claude Fable 5.1",
@@ -87,6 +102,73 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "high",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 512,
+            },
+        },
+    },
+    "claude-fable-5-2": {
+        "name": "Claude Fable 5.2",
+        "release_date": "2026-11-09",
+        "last_updated": "2026-11-09",
+        "open_weights": False,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": False,
+        "pdf_inputs": True,
+        "video_inputs": False,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
+        "video_outputs": False,
+        "reasoning_output": True,
+        "tool_calling": True,
+        "structured_output": True,
+        "attachment": True,
+        "temperature": False,
+        "image_url_inputs": True,
+        "pdf_tool_message": True,
+        "image_tool_message": True,
+        "tool_call_streaming": True,
+        "tool_choice": False,
+        "reasoning_effort_levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+        ],
+        "reasoning_effort_default": "high",
+        "mid_conversation_system_messages": True,
+        "mid_conversation_tools": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 512,
+            },
+        },
     },
     "claude-haiku-4-5": {
         "name": "Claude Haiku 4.5 (latest)",
@@ -113,6 +195,21 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "pdf_tool_message": True,
         "image_tool_message": True,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 4096,
+            },
+        },
     },
     "claude-haiku-4-5-20251001": {
         "name": "Claude Haiku 4.5",
@@ -139,6 +236,21 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "pdf_tool_message": True,
         "image_tool_message": True,
         "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 4096,
+            },
+        },
     },
     "claude-haiku-5-5": {
         "name": "Claude Haiku 5.5",
@@ -167,6 +279,21 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 512,
+            },
+        },
     },
     "claude-mythos-5": {
         "image_url_inputs": True,
@@ -188,8 +315,30 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
     },
+    "claude-mythos-5-2": {
+        "image_url_inputs": True,
+        "pdf_inputs": True,
+        "pdf_tool_message": True,
+        "image_tool_message": True,
+        "structured_output": True,
+        "tool_call_streaming": True,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "tool_choice": False,
+        "reasoning_effort_levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+        ],
+        "reasoning_effort_default": "high",
+        "mid_conversation_system_messages": True,
+        "mid_conversation_tools": True,
+    },
     "claude-opus-4-5": {
         "name": "Claude Opus 4.5 (latest)",
+        "status": "deprecated",
         "release_date": "2025-11-24",
         "last_updated": "2025-11-24",
         "open_weights": False,
@@ -219,11 +368,27 @@ _PROFILES: dict[str, dict[str, Any]] = {
             "high",
         ],
         "reasoning_effort_default": "high",
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 4096,
+            },
+        },
     },
     "claude-opus-4-5-20251101": {
         "name": "Claude Opus 4.5",
+        "status": "deprecated",
         "release_date": "2025-11-24",
-        "last_updated": "2025-11-01",
+        "last_updated": "2025-11-24",
         "open_weights": False,
         "max_input_tokens": 200000,
         "max_output_tokens": 64000,
@@ -251,6 +416,21 @@ _PROFILES: dict[str, dict[str, Any]] = {
             "high",
         ],
         "reasoning_effort_default": "high",
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 4096,
+            },
+        },
     },
     "claude-opus-4-6": {
         "name": "Claude Opus 4.6",
@@ -284,6 +464,21 @@ _PROFILES: dict[str, dict[str, Any]] = {
             "max",
         ],
         "reasoning_effort_default": "high",
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 4096,
+            },
+        },
     },
     "claude-opus-4-7": {
         "name": "Claude Opus 4.7",
@@ -318,6 +513,21 @@ _PROFILES: dict[str, dict[str, Any]] = {
             "max",
         ],
         "reasoning_effort_default": "high",
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 2048,
+            },
+        },
     },
     "claude-opus-4-8": {
         "name": "Claude Opus 4.8",
@@ -354,6 +564,21 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "high",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "claude-opus-5": {
         "name": "Claude Opus 5",
@@ -390,6 +615,21 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "high",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 512,
+            },
+        },
     },
     "claude-opus-5-5": {
         "name": "Claude Opus 5.5",
@@ -426,58 +666,21 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "medium",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
-    },
-    "claude-sonnet-4-5": {
-        "name": "Claude Sonnet 4.5 (latest)",
-        "release_date": "2025-09-29",
-        "last_updated": "2025-09-29",
-        "open_weights": False,
-        "max_input_tokens": 200000,
-        "max_output_tokens": 64000,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": False,
-        "pdf_inputs": True,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": True,
-        "attachment": True,
-        "temperature": True,
-        "image_url_inputs": True,
-        "pdf_tool_message": True,
-        "image_tool_message": True,
-        "tool_call_streaming": True,
-    },
-    "claude-sonnet-4-5-20250929": {
-        "name": "Claude Sonnet 4.5",
-        "release_date": "2025-09-29",
-        "last_updated": "2025-09-29",
-        "open_weights": False,
-        "max_input_tokens": 200000,
-        "max_output_tokens": 64000,
-        "text_inputs": True,
-        "image_inputs": True,
-        "audio_inputs": False,
-        "pdf_inputs": True,
-        "video_inputs": False,
-        "text_outputs": True,
-        "image_outputs": False,
-        "audio_outputs": False,
-        "video_outputs": False,
-        "reasoning_output": True,
-        "tool_calling": True,
-        "structured_output": False,
-        "attachment": True,
-        "temperature": True,
-        "image_url_inputs": True,
-        "pdf_tool_message": True,
-        "image_tool_message": True,
-        "tool_call_streaming": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 512,
+            },
+        },
     },
     "claude-sonnet-4-6": {
         "name": "Claude Sonnet 4.6",
@@ -511,6 +714,21 @@ _PROFILES: dict[str, dict[str, Any]] = {
             "max",
         ],
         "reasoning_effort_default": "high",
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "claude-sonnet-5": {
         "name": "Claude Sonnet 5",
@@ -547,6 +765,21 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "high",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": False,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 1024,
+            },
+        },
     },
     "claude-sonnet-5-5": {
         "name": "Claude Sonnet 5.5",
@@ -584,5 +817,20 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "high",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "cache": {
+            "explicit": {
+                "ttl": [
+                    "5m",
+                    "1h",
+                ],
+                "max_breakpoints": 4,
+                "targets": [
+                    "tools",
+                    "system",
+                    "messages",
+                ],
+                "min_tokens": 512,
+            },
+        },
     },
 }

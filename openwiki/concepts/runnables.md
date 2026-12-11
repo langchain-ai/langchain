@@ -14,10 +14,10 @@ sources:
     resource: repo://libs/core/langchain_core/runnables/fallbacks.py
   - id: openwiki-source-7a970e5b49bde2fe4f9be3db
     resource: repo://libs/core/langchain_core/runnables/passthrough.py
-generated: { by: "openwiki/0.5.0", at: "2026-10-25T08:23:03.589Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-07T08:19:44.984Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-06T08:17:28.425Z
+    at: 2026-12-07T08:19:44.984Z
 ---
 
 ## Overview
@@ -28,7 +28,7 @@ The **LangChain Expression Language (LCEL)** leverages Runnables to build chains
 
 ## The Runnable Interface
 
-**Location**: `repo://libs/core/langchain_core/runnables/base.py#L134-L350`
+**Location**: `repo://libs/core/langchain_core/runnables/base.py#L197-L329`
 
 The `Runnable` abstract base class defines the contract for all components. A Runnable is generic over input and output types and must implement only the abstract `invoke` method; all other execution methods have default implementations that subclasses can override for optimization.
 
@@ -44,7 +44,7 @@ The `Runnable` abstract base class defines the contract for all components. A Ru
 
 ### Synchronous Execution Methods
 
-**`invoke(input, config=None)`** (`repo://libs/core/langchain_core/runnables/base.py#L886-L907`) is the abstract core method that all subclasses must implement:
+**`invoke(input, config=None)`** (`repo://libs/core/langchain_core/runnables/base.py#L949-L970`) is the abstract core method that all subclasses must implement:
 
 ```python
 @abstractmethod
@@ -69,7 +69,7 @@ def invoke(
 - Accepts optional `RunnableConfig` for tags, metadata, callbacks, recursion limits, and configurable parameters.
 - Returns a single output.
 
-**`batch(inputs, config=None, return_exceptions=False)`** (`repo://libs/core/langchain_core/runnables/base.py#L932-L1010`) processes multiple inputs:
+**`batch(inputs, config=None, return_exceptions=False)`** (`repo://libs/core/langchain_core/runnables/base.py#L995-L1043`) processes multiple inputs:
 
 ```python
 def batch(
@@ -88,7 +88,7 @@ def batch(
 - If `return_exceptions=True`, exceptions are returned as-is in the output list; otherwise, first exception is raised.
 - Subclasses override for batching-aware backends (e.g., LLMs with batch API support).
 
-**`stream(input, config=None)`** (`repo://libs/core/langchain_core/runnables/base.py#L1195-L1213`) yields partial outputs:
+**`stream(input, config=None)`** (`repo://libs/core/langchain_core/runnables/base.py#L1258-L1277`) yields partial outputs:
 
 ```python
 def stream(
@@ -106,7 +106,7 @@ def stream(
 
 ### Asynchronous Execution Methods
 
-**`ainvoke(input, config=None)`** (`repo://libs/core/langchain_core/runnables/base.py#L909-L930`) is the async variant:
+**`ainvoke(input, config=None)`** (`repo://libs/core/langchain_core/runnables/base.py#L972-L993`) is the async variant:
 
 ```python
 async def ainvoke(
@@ -121,7 +121,7 @@ async def ainvoke(
 - **Default**: Delegates to sync `invoke` via `run_in_executor`.
 - **Subclasses override** for native async (e.g., async API calls).
 
-**`abatch(inputs, config=None, return_exceptions=False)`** (`repo://libs/core/langchain_core/runnables/base.py#L1066-L1112`) batches asynchronously:
+**`abatch(inputs, config=None, return_exceptions=False)`** (`repo://libs/core/langchain_core/runnables/base.py#L1130-L1176`) batches asynchronously:
 
 ```python
 async def abatch(
@@ -138,7 +138,7 @@ async def abatch(
 - Calls `ainvoke` for each input concurrently via `asyncio.gather`.
 - Respects `max_concurrency` from config to limit parallelism.
 
-**`astream(input, config=None)`** (`repo://libs/core/langchain_core/runnables/base.py#L1216-L1235`) is the async streaming variant:
+**`astream(input, config=None)`** (`repo://libs/core/langchain_core/runnables/base.py#L1279-L1298`) is the async streaming variant:
 
 ```python
 async def astream(
@@ -217,7 +217,7 @@ sequence = runnable_1.pipe(runnable_2, runnable_3)
 
 ### Parallel Composition: Fork with Dict
 
-**Dict literal** or **`RunnableParallel`** (`repo://libs/core/langchain_core/runnables/base.py#L3868-L3950`) invokes multiple Runnables concurrently with the same input:
+**Dict literal** or **`RunnableParallel`** (`repo://libs/core/langchain_core/runnables/base.py#L3883-L3965`) invokes multiple Runnables concurrently with the same input:
 
 ```python
 from langchain_core.runnables import RunnableParallel
@@ -247,7 +247,7 @@ parallel = RunnableParallel(
 
 ## Sequential Composition: RunnableSequence
 
-**Location**: `repo://libs/core/langchain_core/runnables/base.py#L3079-L3235`
+**Location**: `repo://libs/core/langchain_core/runnables/base.py#L3094-L3250`
 
 `RunnableSequence` is the composition engine for sequential execution. It chains multiple `Runnable` objects where each output feeds into the next input. The `first`, `middle`, and `last` attributes store the steps; the sequence automatically optimizes batch and stream operations by calling each step's batch/stream method in order.
 
@@ -466,7 +466,7 @@ chain = prompt | streaming_model | slow_parser
 
 ### RunnableLambda
 
-**Location**: `repo://libs/core/langchain_core/runnables/base.py#L4707-L4850`
+**Location**: `repo://libs/core/langchain_core/runnables/base.py#L4722-L4768`
 
 `RunnableLambda` wraps a Python callable into a `Runnable`:
 
@@ -553,7 +553,7 @@ chain.assign(new_field=some_runnable)
 
 ## RunnableLike and Type Coercion
 
-**Location**: `repo://libs/core/langchain_core/runnables/base.py#L6612-L6668`
+**Location**: `repo://libs/core/langchain_core/runnables/base.py#L6595-L6668`
 
 `RunnableLike` is a union type that accepts anything composable:
 
@@ -611,6 +611,40 @@ chain.invoke(
 - And many others
 
 This enables real-time monitoring, custom logging, user attribution, and performance tracking. All composition operators (sequence, parallel, branch, fallback, retry) automatically integrate with callbacks, enabling end-to-end tracing of complex chains.
+
+### Event Streaming for Rich Observability
+
+**Location**: `repo://libs/core/langchain_core/runnables/base.py#L1431-L1550`
+
+For more granular observability, Runnables expose `astream_events()` and `stream_events()` methods that emit detailed execution events:
+
+```python
+async def stream_chain_events():
+    """Stream events from chain execution."""
+    async for event in chain.astream_events(
+        {"text": "..."},
+        version="v2",
+        include_names=["ChatOpenAI"],
+    ):
+        print(event)
+        # event = {
+        #     "event": "on_chat_model_stream",
+        #     "name": "ChatOpenAI",
+        #     "run_id": "...",
+        #     "data": {"chunk": AIMessageChunk(content="hello")},
+        # }
+```
+
+**Key features**:
+
+- **Event format**: Each event is a dictionary with `event`, `name`, `run_id`, `parent_ids`, `tags`, `metadata`, and `data` fields.
+- **Event types**: Events follow the pattern `on_[runnable_type]_(start|stream|end)`, e.g., `on_chat_model_stream`, `on_chain_end`.
+- **Filtering**: Filter events by `include_names`, `include_types`, `include_tags` (and their exclude counterparts) to focus on relevant portions of the chain.
+- **Versions**: The `version` parameter selects the event schema (`"v1"`, `"v2"`, or `"v3"`). Version 2 is recommended; `v3` is specialized for chat models and compiled graphs.
+- **Async streaming**: `astream_events()` yields events as they occur, enabling real-time dashboards and observability tools. `stream_events()` is the synchronous variant (v3 only on specialized subclasses).
+- **Custom events**: Users can emit custom events within runnables for domain-specific observability.
+
+This enables tools to track not just the final output, but also intermediate results, errors, and streaming chunks from every component in the chain.
 
 ## Key Design Invariants
 

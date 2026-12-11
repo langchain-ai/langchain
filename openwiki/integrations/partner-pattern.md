@@ -4,10 +4,16 @@ title: "Partner Pattern: Provider Integration Framework"
 description: "Architecture and implementation patterns for adding new provider integrations to LangChain. Covers ChatModel subclassing, message conversion, tool calling, and structured output support."
 tags: [partner, integration, chat-model, tool-calling, structured-output, message-conversion, package-structure]
 sources:
+  - id: openwiki-source-8037e2358a2c4f9b2c722a11
+    resource: repo://AGENTS.md
   - id: openwiki-source-c52037e7b642f7ac5a7642a8
     resource: repo://libs/core/langchain_core/language_models/chat_models.py
+  - id: openwiki-source-0119035b3a8222ff6e67b272
+    resource: repo://libs/model-profiles/langchain_model_profiles/cli.py
   - id: openwiki-source-a12395e96060f062d8ec1ca2
     resource: repo://libs/partners/anthropic/langchain_anthropic/__init__.py
+  - id: openwiki-source-04e3ac4f56ff2adb2b02de7d
+    resource: repo://libs/partners/anthropic/pyproject.toml
   - id: openwiki-source-1e66a9da38565f8901e651f4
     resource: repo://libs/partners/openai/langchain_openai/__init__.py
   - id: openwiki-source-738512768ef81ae009b097ac
@@ -16,10 +22,16 @@ sources:
     resource: repo://libs/partners/openai/pyproject.toml
   - id: openwiki-source-86b6689572ac828885d7d4b0
     resource: repo://libs/partners/README.md
-generated: { by: "openwiki/0.5.0", at: "2026-11-06T08:17:28.425Z" }
+  - id: openwiki-source-13cd70e2dd4252d8b05ac9c1
+    resource: repo://libs/standard-tests/langchain_tests/integration_tests/__init__.py
+  - id: openwiki-source-87b8af1b10bfd171d81f24cf
+    resource: repo://libs/standard-tests/langchain_tests/unit_tests/__init__.py
+  - id: openwiki-source-3eb9100e02f9d70098d1b30d
+    resource: repo://libs/standard-tests/langchain_tests/unit_tests/chat_models.py
+generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-06T08:17:28.425Z
+    at: 2026-12-07T08:19:44.984Z
 ---
 
 # Partner Pattern: Provider Integration Framework
@@ -399,18 +411,25 @@ Subclasses inherit from both the provider's exception and LangChain's abstract c
 
 ## Model Profiles
 
-Partners can declare model capabilities (context window, supported modalities, tool calling support) in a **model profile registry**. OpenAI stores profiles in `data/_profiles.py`:
+Partners can declare model capabilities (context window, supported modalities, tool calling support) in a **model profile registry**. Auto-generated profiles are stored in `data/_profiles.py`:
 
 ```python
-_PROFILES = {
+_PROFILES: dict[str, dict[str, Any]] = {
     "gpt-4o": {
+        "name": "GPT-4 Omni",
         "max_input_tokens": 128000,
         "max_output_tokens": 4096,
-        "supported_modalities": {"text", "image", "audio"},
+        "text_inputs": True,
+        "image_inputs": True,
+        "audio_inputs": False,
+        "text_outputs": True,
+        "image_outputs": False,
+        "audio_outputs": False,
         "tool_calling": True,
         "structured_output": True,
+        "temperature": True,
     },
-    # ...
+    # ... other models
 }
 ```
 
@@ -420,6 +439,33 @@ Profiles are loaded at model init via `_resolve_model_profile()` and exposed on 
 if model.profile and model.profile.get("tool_calling"):
     # Use bind_tools
 ```
+
+### Generating and Updating Model Profiles
+
+Model profiles are auto-generated from [models.dev](https://github.com/sst/models.dev) using the `langchain-profiles` CLI tool (located in `libs/model-profiles/`). The `--data-dir` parameter must point to the directory containing `profile_augmentations.toml`, not the top-level package directory.
+
+**Refresh profiles for a partner in this repo:**
+
+```bash
+cd libs/model-profiles
+uv run langchain-profiles refresh --provider openai --data-dir ../partners/openai/langchain_openai/data
+```
+
+**Refresh profiles for external partner repos:**
+
+```bash
+echo y | uv run langchain-profiles refresh --provider google --data-dir /path/to/langchain-google/libs/genai/langchain_google_genai/data
+```
+
+The `echo y |` pipe is required when `--data-dir` is outside the `libs/model-profiles` working directory (it confirms writing outside the current directory).
+
+**Supported partners in this repo:**
+
+- `libs/partners/openai/langchain_openai/data/` (provider: `openai`)
+- `libs/partners/anthropic/langchain_anthropic/data/` (provider: `anthropic`)
+- `libs/partners/perplexity/langchain_perplexity/data/` (provider: `perplexity`)
+
+Partners can also customize profile data via `profile_augmentations.toml` in the `data/` directory, which allows overriding or extending auto-generated capability information.
 
 ## Async Support
 
@@ -441,6 +487,34 @@ Partners manage compatibility across:
 
 OpenAI uses validators to detect model capabilities (e.g., `validate_temperature` for o1/gpt-5 models) and warnings to guide users toward compatible alternatives.
 
+## Release and Versioning Independence
+
+Each partner package is released independently on PyPI as `langchain-<provider>`. This independence allows:
+
+- **Rapid iteration**: Provider-specific improvements don't block other partners
+- **Flexible dependencies**: Each partner pins their provider SDK (e.g., `openai>=2.45.0`) independently
+- **Semantic versioning**: Partners version their own APIs and breaking changes
+
+**Key constraints:**
+
+- All partners depend on **`langchain-core` with strict bounds** (e.g., `langchain-core>=1.8.4,<2.0.0`), ensuring API stability across the ecosystem
+- Partners declare **minimum Python version** (e.g., `>=3.11`) matching core requirements
+- **Provider SDK dependencies** are pinned to avoid upstream breaking changes
+- **Optional dependencies** (extras) allow advanced features without bloating base install
+
+**Versioning approach:**
+
+- Major version bumps (`1.0` → `2.0`) occur with breaking changes to the partner's public API
+- Minor version bumps add features or improve implementation without breaking changes
+- Patch versions fix bugs with no API changes
+- Pre-release versions (`0.x.y`, `x.y.z-beta`) indicate development/experimental status
+
+**Release cadence:**
+
+- Partners are released on demand when changes accumulate
+- Release process runs on GitHub Actions, building wheels and publishing to PyPI
+- Each release generates a changelog entry in the repo's releases page
+
 ## Extension Boundary
 
 Partners are the extension point for:
@@ -452,13 +526,13 @@ The core framework abstractions (BaseChatModel, BaseMessage, Runnable) remain st
 
 ---
 
-## Standard Tests Usage
+## Standard Tests Integration
 
-Partner packages integrate with `langchain-tests` to validate conformance to the core contract. Two test classes are typically implemented:
+Partner packages integrate with `langchain-tests` (in `libs/standard-tests/`) to validate conformance to the core contract. Test classes from `langchain_tests.unit_tests` and `langchain_tests.integration_tests` are inherited in partner test suites.
 
-### Unit Tests
+### Unit Tests (`ChatModelUnitTests`)
 
-Created in `tests/unit_tests/test_standard.py`:
+Created in `tests/unit_tests/test_standard.py`. These tests run without network access:
 
 ```python
 from typing import Type
@@ -473,17 +547,20 @@ class TestChatOpenAIStandard(ChatModelUnitTests):
         return ChatOpenAI
 ```
 
-These tests verify:
-- Model instantiation with standard parameters
+**Coverage:**
+- Model instantiation with standard parameters (`temperature`, `max_tokens`, `timeout`, etc.)
 - Serialization/deserialization (`to_dict()`/`from_dict()`)
-- Tool calling and structured output method signatures (without requiring live API calls)
+- Tool calling method signatures and schema conversion (mocked)
+- Structured output method signatures (mocked)
+- Pydantic model validation and field aliases
 
-### Integration Tests
+### Integration Tests (`ChatModelIntegrationTests`)
 
-Created in `tests/integration_tests/test_standard.py`:
+Created in `tests/integration_tests/test_standard.py`. These tests make real or mocked API calls:
 
 ```python
 from typing import Type
+from typing import Any
 import pytest
 from langchain_core.language_models import BaseChatModel
 from langchain_tests.integration_tests import ChatModelIntegrationTests
@@ -499,19 +576,23 @@ class TestChatOpenAIStandard(ChatModelIntegrationTests):
         return {"model": "gpt-4o-mini"}
 ```
 
-These test full workflows:
-- `invoke`, `stream`, `batch`, and async variants (with real or mocked API)
-- Tool calling end-to-end
-- Structured output parsing and validation
-- Callback firing during streaming
-- Error handling with expected exception types
+**Coverage:**
+- `invoke()`, `stream()`, `batch()` execution paths
+- Async variants: `ainvoke()`, `astream()`, `abatch()`
+- Tool calling end-to-end: `bind_tools()` → schema conversion → response parsing
+- Structured output: `with_structured_output()` with Pydantic/dict schemas
+- Streaming callbacks: token callbacks fire at correct times
+- Error handling: expected exception types are raised appropriately
+- Callbacks during streaming and batch operations
 
-### Test Fixtures
+### Auto-Detected Capabilities
 
-- **`chat_model_class`** (required): The ChatModel subclass to test
-- **`chat_model_params`**: Kwargs for constructor (e.g., model name, optional API key override)
-- **`chat_model_has_tool_calling`** (auto-detected): Whether the model supports `bind_tools()`
-- **`chat_model_has_structured_output`** (auto-detected): Whether the model supports `with_structured_output()`
+The base test classes auto-detect model capabilities by inspecting the model instance:
+
+- **`chat_model_has_tool_calling`**: Whether the model implements `bind_tools()` (default: auto-detect)
+- **`chat_model_has_structured_output`**: Whether the model implements `with_structured_output()` (default: auto-detect)
+
+If a capability is not supported, tests for that feature are skipped.
 
 ## Handling Async API Keys
 

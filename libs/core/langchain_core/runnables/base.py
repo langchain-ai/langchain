@@ -73,7 +73,6 @@ from langchain_core.runnables.utils import (
     Output,
     accepts_config,
     accepts_run_manager,
-    coro_with_context,
     gated_coro,
     gather_with_concurrency,
     get_function_first_arg_dict_keys,
@@ -1592,13 +1591,13 @@ class Runnable(ABC, Generic[Input, Output]):
             await adispatch_custom_event(
                 "progress_event",
                 {"message": "Finished step 1 of 3"},
-                config=config # Must be included for python < 3.10
+                config=config
             )
             await asyncio.sleep(1) # Placeholder for some slow operation
             await adispatch_custom_event(
                 "progress_event",
                 {"message": "Finished step 2 of 3"},
-                config=config # Must be included for python < 3.10
+                config=config
             )
             await asyncio.sleep(1) # Placeholder for some slow operation
             return "Done"
@@ -1622,9 +1621,10 @@ class Runnable(ABC, Generic[Input, Output]):
                 protocol and is only supported on `Runnable` subclasses that
                 implement it (currently `BaseChatModel` and
                 `langgraph.CompiledGraph`); on a generic `Runnable` it raises
-                `NotImplementedError`. The `'v3'` API is in beta and may
-                change. See the subclass override (e.g.
-                `BaseChatModel.astream_events`) for the v3 return shape.
+                `NotImplementedError`. The `'v3'` API is deprecated; use
+                `astream()` or `astream_events(version="v2")` instead.
+                See the subclass override (e.g. `BaseChatModel.astream_events`)
+                for the v3 return shape.
 
                 `'v1'` is retained for backwards compatibility and will be
                 deprecated in `0.4.0`. Custom events are only surfaced in
@@ -1780,6 +1780,11 @@ class Runnable(ABC, Generic[Input, Output]):
         that implement the v3 streaming protocol (`BaseChatModel`, `CompiledGraph`)
         override this method. All other versions and base-class calls raise
         `NotImplementedError`.
+
+        !!! warning "Deprecated v3 streaming API"
+
+            `version="v3"` is deprecated. Use `stream()` or
+            `astream_events(version="v2")` instead.
 
         Args:
             input: The input to the `Runnable`.
@@ -2404,7 +2409,7 @@ class Runnable(ABC, Generic[Input, Output]):
                 coro = acall_func_with_variable_args(
                     func, input_, config, run_manager, **kwargs
                 )
-                output: Output = await coro_with_context(coro, context)
+                output: Output = await asyncio.create_task(coro, context=context)  # type: ignore[arg-type]
         except BaseException as e:
             await run_manager.on_chain_error(e)
             raise
@@ -2705,7 +2710,10 @@ class Runnable(ABC, Generic[Input, Output]):
                     iterator = iterator_
                 try:
                     while True:
-                        chunk = await coro_with_context(anext(iterator), context)
+                        chunk: Output = await asyncio.create_task(
+                            anext(iterator),  # type: ignore[arg-type]
+                            context=context,
+                        )
                         yield chunk
                         final_output.add(chunk)
                 except StopAsyncIteration:
@@ -2958,7 +2966,7 @@ class RunnableSerializable(Serializable, Runnable[Input, Output]):
             from langchain_openai import ChatOpenAI
 
             model = ChatAnthropic(
-                model_name="claude-sonnet-4-5-20250929"
+                model_name="claude-sonnet-5-5"
             ).configurable_alternatives(
                 ConfigurableField(id="llm"),
                 default_key="anthropic",
@@ -2966,13 +2974,13 @@ class RunnableSerializable(Serializable, Runnable[Input, Output]):
             )
 
             # uses the default model ChatAnthropic
-            print(model.invoke("which organization created you?").content)
+            print(model.invoke("which organization created you?").text)
 
             # uses ChatOpenAI
             print(
                 model.with_config(configurable={"llm": "openai"})
                 .invoke("which organization created you?")
-                .content
+                .text
             )
             ```
         """
@@ -3512,7 +3520,7 @@ class RunnableSequence(RunnableSerializable[Input, Output]):
                         part = functools.partial(step.ainvoke, input_, config, **kwargs)
                     else:
                         part = functools.partial(step.ainvoke, input_, config)
-                    input_ = await coro_with_context(part(), context, create_task=True)
+                    input_ = await asyncio.create_task(part(), context=context)
             # finish the root run
         except BaseException as e:
             await run_manager.on_chain_error(e)
@@ -4240,8 +4248,8 @@ class RunnableParallel(RunnableSerializable[Input, dict[str, Any]]):
                 callbacks=run_manager.get_child(f"map:key:{key}"),
             )
             with set_config_context(child_config) as context:
-                return await coro_with_context(
-                    step.ainvoke(input_, child_config), context, create_task=True
+                return await asyncio.create_task(
+                    step.ainvoke(input_, child_config), context=context
                 )
 
         # gather results from all steps

@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final, TypeAlias
+from typing import TYPE_CHECKING, Any, Final, Self, TypeAlias
 
 from pydantic import AnyUrl, TypeAdapter, ValidationError
-from typing_extensions import Self
 
 from langchain.mcp.elicitation import _arm_for_interrupts
 from langchain.mcp.tools import as_langchain_tool
@@ -79,6 +78,9 @@ URLs at all — those fail on connect there, and on construction here.
 """
 
 _ANY_URL: Final = TypeAdapter(AnyUrl)
+
+_DEFAULT_TIMEOUT_SECONDS: Final = 300
+"""Request limit for a client the adapter builds; FastMCP sets none by default."""
 
 
 def _validate_url_target(target: str) -> None:
@@ -156,6 +158,11 @@ class MCPAdapter:
     client with no handler is armed, and it is cloned first so the caller's own
     object is never mutated.
 
+    A client the adapter builds gives up on each request after 300 seconds,
+    through FastMCP's own `timeout`. A pre-built client keeps the limit it was
+    built with, so pass `MCPAdapter(Client(target, timeout=...))` to choose
+    another. FastMCP sets no limit by default.
+
     Args:
         target: MCP target accepted by `fastmcp.Client`, including an existing
             FastMCP client. A `str` must be an `http`/`https` URL.
@@ -195,7 +202,7 @@ class MCPAdapter:
         else:
             if isinstance(target, str):
                 _validate_url_target(target)
-            client = FastMCPClient(target)
+            client = FastMCPClient(target, timeout=_DEFAULT_TIMEOUT_SECONDS)
             _arm_for_interrupts(client)
             self._client = client
 

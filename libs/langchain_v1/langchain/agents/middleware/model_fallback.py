@@ -13,7 +13,7 @@ re-runs during fallback and therefore cannot clean up after itself.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from langchain_core.tools import BaseTool
@@ -30,7 +30,7 @@ from langchain.agents.middleware.types import (
 from langchain.chat_models import init_chat_model
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable
 
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import AIMessage, AnyMessage, SystemMessage
@@ -339,6 +339,16 @@ def _supports_prompt_cache_key(model: BaseChatModel | None) -> bool:
     }
 
 
+FallbackOn = tuple[type[Exception], ...] | Callable[[Exception], bool]
+
+
+def should_fallback_on(exc: Exception, fallback_on: FallbackOn) -> bool:
+    """Return whether the exception should trigger a fallback."""
+    if callable(fallback_on):
+        return fallback_on(exc)
+    return isinstance(exc, fallback_on)
+
+
 class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT]):
     """Automatic fallback to alternative models on errors.
 
@@ -352,7 +362,7 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
 
         fallback = ModelFallbackMiddleware(
             "openai:gpt-5.5",  # Try first on error
-            "anthropic:claude-sonnet-4-5-20250929",  # Then this
+            "anthropic:claude-sonnet-5-5",  # Then this
         )
 
         agent = create_agent(
@@ -360,7 +370,7 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
             middleware=[fallback],
         )
 
-        # If primary fails: tries gpt-5.5, then claude-sonnet-4-5-20250929
+        # If primary fails: tries gpt-5.5, then claude-sonnet-5-5
         result = await agent.invoke({"messages": [HumanMessage("Hello")]})
         ```
     """
@@ -369,14 +379,21 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
         self,
         first_model: str | BaseChatModel,
         *additional_models: str | BaseChatModel,
+        fallback_on: FallbackOn = (Exception,),
     ) -> None:
         """Initialize model fallback middleware.
 
         Args:
             first_model: First fallback model (string name or instance).
             *additional_models: Additional fallbacks in order.
+            fallback_on: Exception types that trigger fallback, or a synchronous
+                predicate that receives the exception and returns `True` to try the
+                next model. Applies to both sync and async calls. Non-matching errors
+                propagate unchanged from any model. LangGraph control-flow exceptions
+                always propagate without consulting the filter.
         """
         super().__init__()
+        self.fallback_on = fallback_on
 
         # Initialize all fallback models
         all_models = (first_model, *additional_models)
@@ -402,7 +419,8 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
             AIMessage from successful model call.
 
         Raises:
-            Exception: If all models fail, re-raises last exception.
+            Exception: Re-raises the first non-matching exception, or the last
+                exception if all models fail with matching exceptions.
         """
         # Try primary model first
         last_exception: Exception
@@ -411,6 +429,8 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
         except GraphBubbleUp:
             raise
         except Exception as e:
+            if not should_fallback_on(e, self.fallback_on):
+                raise
             last_exception = e
 
         # Try fallback models — sanitize provider-specific cache settings that
@@ -424,6 +444,8 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
             except GraphBubbleUp:
                 raise
             except Exception as e:
+                if not should_fallback_on(e, self.fallback_on):
+                    raise
                 last_exception = e
                 continue
 
@@ -444,7 +466,8 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
             AIMessage from successful model call.
 
         Raises:
-            Exception: If all models fail, re-raises last exception.
+            Exception: Re-raises the first non-matching exception, or the last
+                exception if all models fail with matching exceptions.
         """
         # Try primary model first
         last_exception: Exception
@@ -453,6 +476,8 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
         except GraphBubbleUp:
             raise
         except Exception as e:
+            if not should_fallback_on(e, self.fallback_on):
+                raise
             last_exception = e
 
         # Try fallback models — sanitize provider-specific cache settings that
@@ -466,6 +491,8 @@ class ModelFallbackMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
             except GraphBubbleUp:
                 raise
             except Exception as e:
+                if not should_fallback_on(e, self.fallback_on):
+                    raise
                 last_exception = e
                 continue
 
