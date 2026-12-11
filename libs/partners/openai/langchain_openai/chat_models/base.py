@@ -29,6 +29,7 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
+from dataclasses import dataclass
 from functools import partial
 from io import BytesIO
 from json import JSONDecodeError
@@ -1795,10 +1796,7 @@ class BaseChatOpenAI(BaseChatModel):
                 item_output_indices: dict[str, int] = {}
                 function_call_arguments: dict[str, str] = {}
                 function_call_indices: dict[str, int] = {}
-                custom_tool_call_inputs: dict[str, str] = {}
-                custom_tool_call_indices: dict[str, int] = {}
-                custom_tool_call_closed: set[str] = set()
-                custom_tool_call_emitted_fields: dict[str, set[str]] = {}
+                custom_tool_calls: dict[str, _CustomToolCallState] = {}
                 for chunk in response:
                     metadata = headers if is_first_chunk else {}
                     (
@@ -1818,10 +1816,7 @@ class BaseChatOpenAI(BaseChatModel):
                         item_output_indices=item_output_indices,
                         function_call_arguments=function_call_arguments,
                         function_call_indices=function_call_indices,
-                        custom_tool_call_inputs=custom_tool_call_inputs,
-                        custom_tool_call_indices=custom_tool_call_indices,
-                        custom_tool_call_closed=custom_tool_call_closed,
-                        custom_tool_call_emitted_fields=custom_tool_call_emitted_fields,
+                        custom_tool_calls=custom_tool_calls,
                     )
                     if generation_chunk:
                         if is_first_chunk and base_generation_info:
@@ -1883,10 +1878,7 @@ class BaseChatOpenAI(BaseChatModel):
                 item_output_indices: dict[str, int] = {}
                 function_call_arguments: dict[str, str] = {}
                 function_call_indices: dict[str, int] = {}
-                custom_tool_call_inputs: dict[str, str] = {}
-                custom_tool_call_indices: dict[str, int] = {}
-                custom_tool_call_closed: set[str] = set()
-                custom_tool_call_emitted_fields: dict[str, set[str]] = {}
+                custom_tool_calls: dict[str, _CustomToolCallState] = {}
                 async for chunk in _astream_with_chunk_timeout(
                     response,
                     self.stream_chunk_timeout,
@@ -1910,10 +1902,7 @@ class BaseChatOpenAI(BaseChatModel):
                         item_output_indices=item_output_indices,
                         function_call_arguments=function_call_arguments,
                         function_call_indices=function_call_indices,
-                        custom_tool_call_inputs=custom_tool_call_inputs,
-                        custom_tool_call_indices=custom_tool_call_indices,
-                        custom_tool_call_closed=custom_tool_call_closed,
-                        custom_tool_call_emitted_fields=custom_tool_call_emitted_fields,
+                        custom_tool_calls=custom_tool_calls,
                     )
                     if generation_chunk:
                         if is_first_chunk and base_generation_info:
@@ -5781,6 +5770,14 @@ def _remaining_function_call_arguments(
     return arguments[len(streamed) :]
 
 
+@dataclass
+class _CustomToolCallState:
+    index: int
+    input: str
+    emitted_fields: set[str]
+    closed: bool = False
+
+
 def _convert_responses_chunk_to_generation_chunk(
     chunk: Any,
     current_index: int,  # index in content
@@ -5793,10 +5790,7 @@ def _convert_responses_chunk_to_generation_chunk(
     item_output_indices: dict[str, int] | None = None,  # item id -> `output_index`
     function_call_arguments: dict[str, str] | None = None,  # item id -> args so far
     function_call_indices: dict[str, int] | None = None,
-    custom_tool_call_inputs: dict[str, str] | None = None,
-    custom_tool_call_indices: dict[str, int] | None = None,
-    custom_tool_call_closed: set[str] | None = None,
-    custom_tool_call_emitted_fields: dict[str, set[str]] | None = None,
+    custom_tool_calls: dict[str, _CustomToolCallState] | None = None,
 ) -> tuple[int, int, int, ChatGenerationChunk | None]:
     # After several built-in tool calls the API can report a later `output_index` on
     # an item's `done` events than on its `added` event. Pin each item to the first
@@ -5863,11 +5857,20 @@ def _convert_responses_chunk_to_generation_chunk(
         _advance(output_index)
         return current_index
 
-    def _custom_tool_call_index(item_id: str, output_index: int) -> int:
-        if custom_tool_call_indices is not None and item_id in custom_tool_call_indices:
-            return custom_tool_call_indices[item_id]
+    def _custom_tool_call_state(
+        item_id: str, output_index: int
+    ) -> tuple[int, _CustomToolCallState | None]:
+        if custom_tool_calls is not None and item_id in custom_tool_calls:
+            state = custom_tool_calls[item_id]
+            return state.index, state
         _advance(output_index)
-        return current_index
+        if custom_tool_calls is not None:
+            state = _CustomToolCallState(
+                index=current_index, input="", emitted_fields=set()
+            )
+            custom_tool_calls[item_id] = state
+            return current_index, state
+        return current_index, None
 
     if output_version is None:
         # Sentinel value of None lets us know if output_version is set explicitly.
@@ -5894,24 +5897,21 @@ def _convert_responses_chunk_to_generation_chunk(
             )
 
     def _finish_custom_tool_call(
-        item_id: str, full_input: str, index: int, *, close: bool
+        state: _CustomToolCallState | None,
+        full_input: str,
+        index: int,
+        *,
+        close: bool,
+        item: Any = None,
     ) -> None:
-        remaining = (
-            _remaining_function_call_arguments(
-                item_id, full_input, custom_tool_call_inputs
-            )
-            if custom_tool_call_inputs is not None
-            else ""
-        )
-        closing = (
-            '"}'
-            if close
-            and custom_tool_call_closed is not None
-            and item_id not in custom_tool_call_closed
-            else ""
-        )
-        if closing and custom_tool_call_closed is not None:
-            custom_tool_call_closed.add(item_id)
+        full_input = full_input or ""
+        remaining = ""
+        if state is not None and full_input.startswith(state.input):
+            remaining = full_input[len(state.input) :]
+            state.input = full_input
+        closing = '"}' if close and state is not None and not state.closed else ""
+        if closing and state is not None:
+            state.closed = True
         if remaining:
             content.append(
                 {"type": "custom_tool_call", "input": remaining, "index": index}
@@ -5924,25 +5924,19 @@ def _convert_responses_chunk_to_generation_chunk(
                     "index": index,
                 }
             )
-
-    def _emit_custom_tool_call_final_fields(item: Any, index: int) -> None:
-        if (
-            item.id is None
-            or custom_tool_call_emitted_fields is None
-            or item.id not in custom_tool_call_emitted_fields
-        ):
-            return
-        emitted = custom_tool_call_emitted_fields[item.id]
-        final_fields = {
-            k: v
-            for k, v in item.model_dump(
-                exclude_none=True, mode="json", by_alias=True
-            ).items()
-            if k not in emitted and k != "input"
-        }
-        if final_fields:
-            emitted.update(final_fields)
-            content.append({"type": "custom_tool_call", "index": index, **final_fields})
+        if item is not None and state is not None:
+            final_fields = {
+                k: v
+                for k, v in item.model_dump(
+                    exclude_none=True, mode="json", by_alias=True
+                ).items()
+                if k not in state.emitted_fields and k != "input"
+            }
+            if final_fields:
+                state.emitted_fields.update(final_fields)
+                content.append(
+                    {"type": "custom_tool_call", "index": index, **final_fields}
+                )
 
     additional_kwargs: dict = {}
     response_metadata = metadata or {}
@@ -6001,7 +5995,7 @@ def _convert_responses_chunk_to_generation_chunk(
         raise ValueError(error_msg)
     elif chunk.type in ("response.completed", "response.incomplete"):
         response = _coerce_chunk_response(chunk.response)
-        if function_call_indices is not None or custom_tool_call_indices is not None:
+        if function_call_indices is not None or custom_tool_calls is not None:
             for item in response.output:
                 if (
                     item.type == "function_call"
@@ -6013,18 +6007,18 @@ def _convert_responses_chunk_to_generation_chunk(
                     )
                 elif (
                     item.type == "custom_tool_call"
-                    and custom_tool_call_indices is not None
-                    and item.id in custom_tool_call_indices
+                    and custom_tool_calls is not None
+                    and item.id in custom_tool_calls
                 ):
-                    idx = custom_tool_call_indices[item.id]
+                    state = custom_tool_calls[item.id]
                     _finish_custom_tool_call(
-                        item.id,
+                        state,
                         item.input,
-                        idx,
+                        state.index,
                         close=chunk.type == "response.completed"
                         and getattr(item, "status", None) != "incomplete",
+                        item=item,
                     )
-                    _emit_custom_tool_call_final_fields(item, idx)
         msg = cast(
             AIMessage,
             (
@@ -6126,11 +6120,18 @@ def _convert_responses_chunk_to_generation_chunk(
     ):
         _advance(chunk.output_index)
         initial_input = chunk.item.input or ""
-        if chunk.item.id is not None:
-            if custom_tool_call_inputs is not None:
-                custom_tool_call_inputs[chunk.item.id] = initial_input
-            if custom_tool_call_indices is not None:
-                custom_tool_call_indices[chunk.item.id] = current_index
+        custom_call_content = chunk.item.model_dump(
+            exclude_none=True, mode="json", by_alias=True
+        )
+        custom_call_content.pop("status", None)
+        custom_call_content["input"] = initial_input
+        custom_call_content["index"] = current_index
+        if chunk.item.id is not None and custom_tool_calls is not None:
+            custom_tool_calls[chunk.item.id] = _CustomToolCallState(
+                index=current_index,
+                input=initial_input,
+                emitted_fields=set(custom_call_content),
+            )
         tool_call_chunks.append(
             {
                 "type": "tool_call_chunk",
@@ -6140,32 +6141,24 @@ def _convert_responses_chunk_to_generation_chunk(
                 "index": current_index,
             }
         )
-        custom_call_content = chunk.item.model_dump(
-            exclude_none=True, mode="json", by_alias=True
-        )
-        custom_call_content.pop("status", None)
-        custom_call_content["input"] = initial_input
-        custom_call_content["index"] = current_index
-        if chunk.item.id is not None and custom_tool_call_emitted_fields is not None:
-            custom_tool_call_emitted_fields[chunk.item.id] = set(custom_call_content)
         content.append(custom_call_content)
     elif (
         chunk.type == "response.output_item.done"
         and chunk.item.type == "custom_tool_call"
     ):
         if (
-            custom_tool_call_indices is not None
+            custom_tool_calls is not None
             and chunk.item.id is not None
-            and chunk.item.id in custom_tool_call_indices
+            and chunk.item.id in custom_tool_calls
         ):
-            idx = custom_tool_call_indices[chunk.item.id]
+            state = custom_tool_calls[chunk.item.id]
             _finish_custom_tool_call(
-                chunk.item.id,
+                state,
                 chunk.item.input,
-                idx,
+                state.index,
                 close=getattr(chunk.item, "status", None) != "incomplete",
+                item=chunk.item,
             )
-            _emit_custom_tool_call_final_fields(chunk.item, idx)
         else:
             _advance(chunk.output_index)
             tool_output = chunk.item.model_dump(
@@ -6183,11 +6176,9 @@ def _convert_responses_chunk_to_generation_chunk(
                 }
             )
     elif chunk.type == "response.custom_tool_call_input.delta":
-        index = _custom_tool_call_index(chunk.item_id, chunk.output_index)
-        if custom_tool_call_inputs is not None:
-            custom_tool_call_inputs[chunk.item_id] = (
-                custom_tool_call_inputs.get(chunk.item_id, "") + chunk.delta
-            )
+        index, call_state = _custom_tool_call_state(chunk.item_id, chunk.output_index)
+        if call_state is not None:
+            call_state.input += chunk.delta
         tool_call_chunks.append(
             {
                 "type": "tool_call_chunk",
@@ -6199,8 +6190,8 @@ def _convert_responses_chunk_to_generation_chunk(
             {"type": "custom_tool_call", "input": chunk.delta, "index": index}
         )
     elif chunk.type == "response.custom_tool_call_input.done":
-        index = _custom_tool_call_index(chunk.item_id, chunk.output_index)
-        _finish_custom_tool_call(chunk.item_id, chunk.input, index, close=True)
+        index, call_state = _custom_tool_call_state(chunk.item_id, chunk.output_index)
+        _finish_custom_tool_call(call_state, chunk.input, index, close=True)
     elif chunk.type == "response.function_call_arguments.delta":
         index = _function_call_index(chunk.item_id, chunk.output_index)
         if function_call_arguments is not None:
