@@ -1,0 +1,97 @@
+"""Wire-level tests for `OpenAIPromptCachingMiddleware`."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+from langchain.agents import create_agent
+from langchain.agents.middleware.types import InputAgentState
+from langchain_core.messages import HumanMessage
+from pydantic import SecretStr
+
+from langchain_openai import ChatOpenAI
+from langchain_openai._compat import httpx
+from langchain_openai.middleware import OpenAIPromptCachingMiddleware
+
+
+@pytest.mark.parametrize("async_call", [False, True])
+@pytest.mark.parametrize(
+    ("base_url", "responses", "settings", "expected"),
+    [
+        ("https://gateway.smith.langchain.com/v1", True, {}, "shared-prefix"),
+        ("https://api.openai.com/v1", False, {}, "shared-prefix"),
+        ("https://compatible.example/v1", True, {}, None),
+        (
+            "https://gateway.smith.langchain.com/v1",
+            True,
+            {"model_kwargs": {"prompt_cache_key": "explicit"}},
+            "explicit",
+        ),
+        (
+            "https://gateway.smith.langchain.com/v1",
+            True,
+            {"extra_body": {"prompt_cache_key": "explicit"}},
+            "explicit",
+        ),
+    ],
+)
+async def test_prompt_cache_key_at_request_boundary(
+    base_url: str,
+    responses: bool,
+    settings: dict[str, Any],
+    expected: str | None,
+    *,
+    async_call: bool,
+) -> None:
+    bodies: list[dict[str, Any]] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        if responses:
+            assert request.url.path == "/v1/responses"
+            return httpx.Response(
+                200,
+                json={"id": "resp_1", "model": "test-model", "output": []},
+            )
+        assert request.url.path == "/v1/chat/completions"
+        return httpx.Response(
+            200,
+            json={
+                "model": "test-model",
+                "choices": [{"message": {"role": "assistant", "content": "done"}}],
+            },
+        )
+
+    transport = httpx.MockTransport(respond)
+    with httpx.Client(transport=transport) as sync_client:
+        async with httpx.AsyncClient(transport=transport) as async_client:
+            model = ChatOpenAI(
+                model="test-model",
+                base_url=base_url,
+                api_key=SecretStr("test-key"),
+                use_responses_api=responses,
+                http_client=sync_client,
+                http_async_client=async_client,
+                **settings,
+            )
+            middleware = OpenAIPromptCachingMiddleware(prompt_cache_key="shared-prefix")
+            agent = create_agent(model, middleware=[middleware])
+            state = InputAgentState(messages=[HumanMessage("hi")])
+            if async_call:
+                await agent.ainvoke(state)
+                await model.ainvoke("outside the agent")
+            else:
+                agent.invoke(state)
+                model.invoke("outside the agent")
+
+    agent_body, standalone_body = bodies
+    if expected is None:
+        assert "prompt_cache_key" not in agent_body
+    else:
+        assert agent_body["prompt_cache_key"] == expected
+    if settings:
+        assert standalone_body["prompt_cache_key"] == "explicit"
+    else:
+        assert "prompt_cache_key" not in standalone_body
