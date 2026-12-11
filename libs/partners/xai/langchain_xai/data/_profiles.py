@@ -231,7 +231,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "release_date": "2026-01-28",
         "last_updated": "2026-01-28",
         "open_weights": False,
-        "max_input_tokens": 1024,
+        "max_input_tokens": 0,
         "max_output_tokens": 0,
         "text_inputs": True,
         "image_inputs": True,
