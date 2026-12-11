@@ -707,6 +707,101 @@ def test__convert_chunk_to_message_chunk_with_citations() -> None:
     assert str(full.text) == "The answer is 42"
 
 
+def _stream_deltas(deltas: list[dict[str, Any]]) -> AIMessageChunk:
+    full: AIMessageChunk | None = None
+    index, index_type = -1, ""
+    for delta in deltas:
+        chunk, index, index_type = _convert_chunk_to_message_chunk(
+            {"choices": [{"delta": delta}]}, AIMessageChunk, index, index_type, None
+        )
+        assert isinstance(chunk, AIMessageChunk)
+        full = chunk if full is None else full + chunk
+    assert full is not None
+    return full
+
+
+def test__convert_chunk_to_message_chunk_fragmented_tool_call() -> None:
+    """OpenAI-style deltas split a tool call across chunks sharing index 0."""
+    deltas: list[dict[str, Any]] = [
+        {
+            "role": "assistant",
+            "tool_calls": [
+                {
+                    "index": 0,
+                    "id": "call_abc123",
+                    "type": "function",
+                    "function": {"name": "search", "arguments": ""},
+                }
+            ],
+        },
+        {"tool_calls": [{"index": 0, "function": {"arguments": '{"q": "'}}]},
+        {"tool_calls": [{"index": 0, "function": {"arguments": 'hello"}'}}]},
+    ]
+
+    full = _stream_deltas(deltas)
+
+    assert full.tool_calls == [
+        {
+            "name": "search",
+            "args": {"q": "hello"},
+            "id": "call_abc123",
+            "type": "tool_call",
+        }
+    ]
+    assert full.invalid_tool_calls == []
+
+
+def test__convert_chunk_to_message_chunk_single_delta_tool_call() -> None:
+    """A complete tool call in one delta still parses."""
+    deltas: list[dict[str, Any]] = [
+        {
+            "role": "assistant",
+            "tool_calls": [
+                {
+                    "index": 0,
+                    "id": "abc123def",
+                    "function": {"name": "search", "arguments": '{"q": "hello"}'},
+                }
+            ],
+        }
+    ]
+
+    full = _stream_deltas(deltas)
+
+    assert full.tool_calls == [
+        {
+            "name": "search",
+            "args": {"q": "hello"},
+            "id": "abc123def",
+            "type": "tool_call",
+        }
+    ]
+    assert full.invalid_tool_calls == []
+
+
+def test__convert_chunk_to_message_chunk_single_delta_tool_call_without_id() -> None:
+    """A complete tool call at index 0 without an id still gets an id."""
+    deltas: list[dict[str, Any]] = [
+        {
+            "role": "assistant",
+            "tool_calls": [
+                {
+                    "index": 0,
+                    "function": {"name": "search", "arguments": '{"q": "hello"}'},
+                }
+            ],
+        }
+    ]
+
+    full = _stream_deltas(deltas)
+
+    assert len(full.tool_calls) == 1
+    assert full.tool_calls[0]["name"] == "search"
+    assert full.tool_calls[0]["args"] == {"q": "hello"}
+    assert full.tool_calls[0]["id"]
+    assert full.invalid_tool_calls == []
+
+
 def test_citation_round_trip() -> None:
     """Round-trip through v1 preserves text and reference metadata."""
     from langchain_mistralai._compat import (
