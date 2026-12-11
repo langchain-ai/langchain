@@ -9,7 +9,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.constants import TAG_NOSTREAM
 
-from langchain.agents.middleware.internal_call_transformer import internal_call_metadata
+from langchain.agents.middleware.internal_call_transformer import _internal_call_metadata
 from langchain.agents.middleware.types import AgentMiddleware, AgentState, ContextT
 from langchain.chat_models.base import init_chat_model
 
@@ -175,7 +175,7 @@ class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[Contex
         response = self.model.invoke(
             [HumanMessage(prompt)],
             config={
-                "metadata": {"lc_source": "tool_emulation", **internal_call_metadata()},
+                "metadata": {"lc_source": "tool_emulation", **_internal_call_metadata()},
                 "tags": [TAG_NOSTREAM],
             },
         )
@@ -233,7 +233,7 @@ class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[Contex
         response = await self.model.ainvoke(
             [HumanMessage(prompt)],
             config={
-                "metadata": {"lc_source": "tool_emulation", **internal_call_metadata()},
+                "metadata": {"lc_source": "tool_emulation", **_internal_call_metadata()},
                 "tags": [TAG_NOSTREAM],
             },
         )

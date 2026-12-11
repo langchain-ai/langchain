@@ -420,6 +420,12 @@ class AgentMiddleware(Generic[StateT, ContextT, ResponseT]):
     `transformers` argument of [`create_agent`][langchain.agents.create_agent]
     at graph compile time, after the `ToolCallTransformer` and before any
     user-supplied entries.
+
+    !!! warning "Deprecated"
+        Deprecated since langchain 1.7.0 and will be removed in 2.0.0. Stream
+        transformers only apply to event streaming (`stream_events(version="v3")`),
+        which is deprecated. To stream custom data, write it with
+        `get_stream_writer()` and read it with `stream_mode="custom"`.
     """
 
     @property
