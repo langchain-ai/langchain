@@ -772,6 +772,11 @@ class CallbackManagerForLLMRun(RunManager, LLMManagerMixin):
     def on_stream_event(self, event: MessagesData, **kwargs: Any) -> None:
         """Run on each protocol event from `stream_events(version="v3")`.
 
+        !!! warning "Deprecated v3 streaming API"
+
+            Part of the v3 streaming API, which is deprecated since
+            `langchain-core` 1.10.0 and will be removed in 2.0.0.
+
         Args:
             event: The protocol event.
             **kwargs: Additional keyword arguments.
@@ -893,6 +898,11 @@ class AsyncCallbackManagerForLLMRun(AsyncRunManager, LLMManagerMixin):
 
     async def on_stream_event(self, event: MessagesData, **kwargs: Any) -> None:
         """Run on each protocol event from `astream_events(version="v3")`.
+
+        !!! warning "Deprecated v3 streaming API"
+
+            Part of the v3 streaming API, which is deprecated since
+            `langchain-core` 1.10.0 and will be removed in 2.0.0.
 
         Args:
             event: The protocol event.

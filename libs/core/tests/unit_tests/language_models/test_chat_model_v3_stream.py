@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import warnings
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
@@ -19,6 +20,7 @@ from langchain_protocol.protocol import (
     UsageInfo,
 )
 
+from langchain_core._api import LangChainDeprecationWarning
 from langchain_core.caches import InMemoryCache
 from langchain_core.callbacks import AsyncCallbackHandler, BaseCallbackHandler
 from langchain_core.language_models.chat_model_stream import (
@@ -42,6 +44,12 @@ if TYPE_CHECKING:
     from langchain_core.callbacks import CallbackManagerForLLMRun
     from langchain_core.messages import BaseMessage
     from langchain_core.runnables import RunnableConfig
+
+
+pytestmark = pytest.mark.filterwarnings(
+    r'ignore:Calling `a?stream_events\(version="v3"\)` on a chat model is deprecated'
+    ":langchain_core._api.deprecation.LangChainDeprecationWarning"
+)
 
 
 class _MalformedToolCallModel(BaseChatModel):
@@ -1703,3 +1711,69 @@ async def test_v3_gateway_metadata_traced_on_error_async(
     await stream._producer_task
     assert tracer.runs[0].error
     _assert_gateway_trace(tracer)
+
+
+def test_stream_events_v3_warns_deprecated() -> None:
+    model = FakeListChatModel(responses=["hello"])
+    with pytest.warns(LangChainDeprecationWarning) as record:
+        stream = model.stream_events("hi", version="v3")
+    expected = (
+        'Calling `stream_events(version="v3")` on a chat model is deprecated and '
+        "will be removed in langchain-core 2.0.0. Use `stream()` instead. "
+        "Migration guide: https://docs.langchain.com/oss/python/migrate/event-streaming"
+    )
+    assert [str(warning.message) for warning in record] == [expected]
+    assert record[0].filename == __file__
+    assert stream.output.text == "hello"
+
+
+async def test_astream_events_v3_warns_deprecated() -> None:
+    model = FakeListChatModel(responses=["hello"])
+    with pytest.warns(LangChainDeprecationWarning) as record:
+        stream = await model.astream_events("hi", version="v3")
+    expected = (
+        'Calling `astream_events(version="v3")` on a chat model is deprecated and '
+        "will be removed in langchain-core 2.0.0. Use `astream()` instead. "
+        "Migration guide: https://docs.langchain.com/oss/python/migrate/event-streaming"
+    )
+    assert [str(warning.message) for warning in record] == [expected]
+    assert record[0].filename == __file__
+    assert (await stream).text == "hello"
+
+
+def test_stream_events_v3_through_bind_warns_at_caller() -> None:
+    model = FakeListChatModel(responses=["hello"])
+    with pytest.warns(LangChainDeprecationWarning) as record:
+        stream = model.bind(stop=["x"]).stream_events("hi", version="v3")
+    assert [warning.filename for warning in record] == [__file__]
+    assert stream.output.text == "hello"
+
+
+async def test_astream_events_v3_through_bind_warns_at_caller() -> None:
+    model = FakeListChatModel(responses=["hello"])
+    with pytest.warns(LangChainDeprecationWarning) as record:
+        stream = await model.bind(stop=["x"]).astream_events("hi", version="v3")
+    assert [warning.filename for warning in record] == [__file__]
+    assert (await stream).text == "hello"
+
+
+def test_invoke_with_v3_handler_attached_warns_nothing() -> None:
+    model = FakeListChatModel(responses=["hello"])
+    handler = _V2RecordingHandler()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        message = model.invoke("hi", config={"callbacks": [handler]})
+    assert [str(warning.message) for warning in caught] == []
+    assert handler.events, "the v3 handler must receive protocol events"
+    assert message.text == "hello"
+
+
+async def test_ainvoke_with_v3_handler_attached_warns_nothing() -> None:
+    model = FakeListChatModel(responses=["hello"])
+    handler = _AsyncV2RecordingHandler()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        message = await model.ainvoke("hi", config={"callbacks": [handler]})
+    assert [str(warning.message) for warning in caught] == []
+    assert handler.events, "the v3 handler must receive protocol events"
+    assert message.text == "hello"

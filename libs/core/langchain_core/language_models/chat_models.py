@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import builtins  # noqa: TC003  # runtime-evaluated; subclass `dict()` shadows the builtin
 import contextlib
+import inspect
 import json
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
@@ -16,7 +17,11 @@ from langchain_protocol.protocol import MessageFinishData
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing_extensions import override
 
-from langchain_core._api import beta, deprecated, suppress_langchain_deprecation_warning
+from langchain_core._api import (
+    deprecated,
+    suppress_langchain_deprecation_warning,
+    warn_deprecated,
+)
 from langchain_core.caches import BaseCache
 from langchain_core.callbacks import (
     AsyncCallbackManager,
@@ -213,6 +218,38 @@ def _v3_error_response(
                 )
             ]
     return LLMResult(generations=[generations] if generations else [])
+
+
+def _warn_stream_events_v3_deprecated(method: str, replacement: str) -> None:
+    """Warn that calling a chat model's v3 entry point is deprecated.
+
+    Only the public `stream_events` / `astream_events` v3 branches call this.
+    The invoke path a LangGraph v3 run drives (a `_V2StreamingCallbackHandler`
+    attached) must stay silent, because LangGraph warns about its own entry
+    points.
+    """
+    # Skip `langchain_core` frames so calls through `bind()`, `bind_tools()`,
+    # `with_config()` or `with_retry()` point at the caller's line, not
+    # `RunnableBinding`'s, and warn once per caller instead of once per process.
+    stacklevel = 2
+    frame = inspect.currentframe()
+    while frame is not None and frame.f_globals.get("__name__", "").startswith(
+        "langchain_core."
+    ):
+        frame = frame.f_back
+        stacklevel += 1
+    del frame
+    warn_deprecated(
+        since="1.10.0",
+        message=(
+            f'Calling `{method}(version="v3")` on a chat model is deprecated and '
+            f"will be removed in langchain-core 2.0.0. Use `{replacement}()` "
+            "instead. Migration guide: "
+            "https://docs.langchain.com/oss/python/migrate/event-streaming"
+        ),
+        removal="2.0.0",
+        stacklevel=stacklevel,
+    )
 
 
 def _format_for_tracing(messages: list[BaseMessage]) -> list[BaseMessage]:
@@ -1136,7 +1173,6 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
 
     # --- stream_events v3 ---
 
-    @beta()
     def _chat_model_stream_v3(
         self,
         input: LanguageModelInput,
@@ -1282,7 +1318,6 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         stream.bind_pump(pump_one)
         return stream
 
-    @beta()
     async def _achat_model_stream_v3(
         self,
         input: LanguageModelInput,
@@ -1477,11 +1512,11 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
 
         !!! warning "Deprecated v3 streaming API"
 
-            `version="v3"` is deprecated. Use `stream()` / `astream()` or
-            `astream_events(version="v2")` instead. The v2 API remains supported.
-
-            This deprecation is documentation-only. Calls still emit
-            `LangChainBetaWarning`, not `LangChainDeprecationWarning`.
+            `version="v3"` is deprecated since `langchain-core` 1.10.0 and will be
+            removed in 2.0.0. A v3 call emits a `LangChainDeprecationWarning`. Use
+            `stream()` / `astream()` or `astream_events(version="v2")` instead. The
+            v2 API remains supported. See the
+            [migration guide](https://docs.langchain.com/oss/python/migrate/event-streaming).
 
         !!! note "v3 always produces v1-shaped content"
 
@@ -1509,6 +1544,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
             projections. Otherwise an `Iterator[StreamEvent]`.
         """
         if version == "v3":
+            _warn_stream_events_v3_deprecated("stream_events", "stream")
             return self._chat_model_stream_v3(input, config, stop=stop, **kwargs)
         return super().stream_events(
             input, config, version=version, stop=stop, **kwargs
@@ -1546,6 +1582,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
     ) -> AsyncIterator[StreamEvent] | Awaitable[AsyncChatModelStream]:
         """Async variant of `stream_events`. See `stream_events` for full docs."""
         if version == "v3":
+            _warn_stream_events_v3_deprecated("astream_events", "astream")
             return self._achat_model_stream_v3(input, config, stop=stop, **kwargs)
         # v1/v2: forward to Runnable.astream_events (async generator).
         return super().astream_events(

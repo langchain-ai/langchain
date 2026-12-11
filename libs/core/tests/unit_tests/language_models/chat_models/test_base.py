@@ -78,6 +78,12 @@ if TYPE_CHECKING:
     from langchain_core.runnables.config import RunnableConfig
 
 
+pytestmark = pytest.mark.filterwarnings(
+    r'ignore:Calling `a?stream_events\(version="v3"\)` on a chat model is deprecated'
+    ":langchain_core._api.deprecation.LangChainDeprecationWarning"
+)
+
+
 def _content_blocks_equal_ignore_id(
     actual: str | list[Any], expected: str | list[Any]
 ) -> bool:
