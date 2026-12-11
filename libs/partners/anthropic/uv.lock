@@ -523,7 +523,7 @@ wheels = [
 
 [[package]]
 name = "langchain"
-version = "1.5.3"
+version = "1.6.0"
 source = { editable = "../../langchain_v1" }
 dependencies = [
     { name = "langchain-core" },
@@ -591,7 +591,7 @@ typing = [
 
 [[package]]
 name = "langchain-anthropic"
-version = "1.9.0"
+version = "1.9.1"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
@@ -664,7 +664,7 @@ typing = [
 
 [[package]]
 name = "langchain-core"
-version = "1.9.3"
+version = "1.9.4"
 source = { editable = "../../core" }
 dependencies = [
     { name = "certifi" },
