@@ -1,12 +1,15 @@
 import itertools
 
 import pytest
+from pydantic import ValidationError
 
 from langchain_core.messages import (
     AIMessage,
     BaseMessage,
     HumanMessage,
     RemoveMessage,
+    ToolMessage,
+    ToolMessageChunk,
 )
 
 
@@ -69,3 +72,10 @@ def test_equality_keeps_ids() -> None:
 def test_messages_unhashable() -> None:
     with pytest.raises(TypeError):
         hash(HumanMessage("hi"))
+
+
+def test_tool_message_missing_tool_call_id_raises_validation_error() -> None:
+    with pytest.raises(ValidationError, match="tool_call_id"):
+        ToolMessage(content="result")  # type: ignore[call-arg]
+    with pytest.raises(ValidationError, match="tool_call_id"):
+        ToolMessageChunk(content="result")  # type: ignore[call-arg]
