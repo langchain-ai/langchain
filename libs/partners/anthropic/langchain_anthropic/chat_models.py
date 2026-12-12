@@ -6,6 +6,7 @@ import copy
 import datetime
 import hashlib
 import json
+import logging
 import re
 import warnings
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
@@ -112,6 +113,8 @@ from langchain_anthropic._stream_timeout import (
 )
 from langchain_anthropic.data._profiles import _PROFILES
 from langchain_anthropic.output_parsers import extract_tool_calls
+
+logger = logging.getLogger(__name__)
 
 _message_type_lookups = {
     "human": "user",
@@ -1104,6 +1107,150 @@ def _format_messages(
         _format_in_place_system_messages(pending_system, model=model)
     )
     return system, formatted_messages
+
+
+def _inline_tool_definition_names(content: object) -> set[str]:
+    """Return the names of tools defined in `tool_addition` blocks in `content`."""
+    if not isinstance(content, list):
+        return set()
+    return {
+        name
+        for block in content
+        if isinstance(block, dict)
+        and block.get("type") == "tool_addition"
+        and isinstance(tool := block.get("tool"), dict)
+        and tool.get("type") == "tool_definition"
+        and isinstance(definition := tool.get("definition"), dict)
+        and isinstance(name := definition.get("name"), str)
+    }
+
+
+def _available_tool_names(payload: Mapping[str, Any]) -> frozenset[str] | None:
+    """Return the names of every tool a request payload makes available.
+
+    Returns `None` when the set can't be known client-side: an MCP connector
+    (`mcp_toolset` or `mcp_servers`) or an unnamed tool entry expands to tools
+    whose names only the API sees.
+    """
+    extra_body = payload.get("extra_body")
+    if payload.get("mcp_servers") or (
+        isinstance(extra_body, Mapping)
+        and ("tools" in extra_body or "mcp_servers" in extra_body)
+    ):
+        return None
+    tools = payload.get("tools")
+    if tools is None:
+        tools = []
+    if not isinstance(tools, list):
+        return None
+    names: set[str] = set()
+    for tool in tools:
+        if not isinstance(tool, Mapping) or tool.get("type") == "mcp_toolset":
+            return None
+        name = tool.get("name")
+        if not isinstance(name, str):
+            return None
+        names.add(name)
+    names |= _inline_tool_definition_names(payload.get("system"))
+    for message in payload.get("messages") or []:
+        if message.get("role") == "system":
+            names |= _inline_tool_definition_names(message.get("content"))
+    return frozenset(names)
+
+
+def _is_tool_reference(item: object) -> TypeGuard[dict[str, Any]]:
+    return isinstance(item, dict) and item.get("type") == "tool_reference"
+
+
+def _partition_tool_references(
+    items: list, available: frozenset[str]
+) -> tuple[list, list[str]]:
+    """Split `items` into what to keep and the names of unavailable references."""
+    kept: list = []
+    dropped: list[str] = []
+    for item in items:
+        name = item.get("tool_name") if _is_tool_reference(item) else None
+        if isinstance(name, str) and name not in available:
+            dropped.append(name)
+        else:
+            kept.append(item)
+    return kept, dropped
+
+
+def _without_unavailable_tool_references(
+    block: dict, available: frozenset[str]
+) -> tuple[dict, list[str]]:
+    """Return `block` minus `tool_reference` entries for unavailable tools.
+
+    The block itself is kept even when every reference is dropped: removing it
+    would orphan its paired `server_tool_use` or `tool_use` block. A client-side
+    `tool_result` left with no content says which tools went missing, so the
+    model doesn't read the result as a search that found nothing.
+    """
+    content = block.get("content")
+    if block.get("type") == "tool_search_tool_result":
+        if isinstance(content, dict) and isinstance(
+            references := content.get("tool_references"), list
+        ):
+            kept, dropped = _partition_tool_references(references, available)
+            if dropped:
+                new_content = {**content, "tool_references": kept}
+                return {**block, "content": new_content}, dropped
+    elif block.get("type") == "tool_result" and isinstance(content, list):
+        kept, dropped = _partition_tool_references(content, available)
+        if dropped:
+            if not kept:
+                names = ", ".join(dict.fromkeys(dropped))
+                kept = [
+                    {
+                        "type": "text",
+                        "text": "Tools found by this search are no longer "
+                        f"available: {names}.",
+                    }
+                ]
+            return {**block, "content": kept}, dropped
+    return block, []
+
+
+def _drop_unavailable_tool_references(
+    formatted_messages: list[dict], available: frozenset[str]
+) -> list[dict]:
+    """Drop `tool_reference` entries whose tool isn't in the request.
+
+    Anthropic expands every `tool_reference` in the history from the request's
+    tools and rejects the whole request when one is missing, so a tool that
+    drops out after a tool search would otherwise fail every later turn.
+
+    Messages that need no change are returned as the same objects, so a
+    request whose referenced tools are all present is sent unchanged.
+    """
+    result: list[dict] = []
+    all_dropped: list[str] = []
+    for message in formatted_messages:
+        content = message.get("content")
+        if message.get("role") == "system" or not isinstance(content, list):
+            result.append(message)
+            continue
+        new_content: list = []
+        for block in content:
+            new_block, dropped = (
+                _without_unavailable_tool_references(block, available)
+                if isinstance(block, dict)
+                else (block, [])
+            )
+            all_dropped.extend(dropped)
+            new_content.append(new_block)
+        changed = any(
+            new is not old for new, old in zip(new_content, content, strict=True)
+        )
+        result.append({**message, "content": new_content} if changed else message)
+    if not all_dropped:
+        return formatted_messages
+    logger.debug(
+        "Dropped tool_reference entries for tools not in the request: %s",
+        ", ".join(sorted(set(all_dropped))),
+    )
+    return result
 
 
 def _container_id(container: Any) -> str | None:
@@ -2277,6 +2424,10 @@ class ChatAnthropic(BaseChatModel):
             **self.model_kwargs,
             **kwargs,
         }
+        if (available_tool_names := _available_tool_names(payload)) is not None:
+            payload["messages"] = _drop_unavailable_tool_references(
+                payload["messages"], available_tool_names
+            )
         # Captured before `self.thinking` is applied below, so a call-time
         # `thinking` kwarg counts as "explicitly set" too.
         thinking_explicitly_set = "thinking" in payload or self.thinking is not None
@@ -3481,6 +3632,14 @@ class ChatAnthropic(BaseChatModel):
             )
         if self.context_management is not None:
             kwargs["context_management"] = self.context_management
+        if (
+            available_tool_names := _available_tool_names(
+                {**kwargs, "messages": formatted_messages}
+            )
+        ) is not None:
+            formatted_messages = _drop_unavailable_tool_references(
+                formatted_messages, available_tool_names
+            )
 
         kwargs = self._filter_gateway_headers(kwargs)
         if self.betas is not None:

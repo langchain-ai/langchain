@@ -5112,6 +5112,277 @@ def test__format_messages_tool_search_result_drops_streaming_index() -> None:
     }
 
 
+_TOOL_SEARCH_TOOL = {
+    "type": "tool_search_tool_bm25_20251119",
+    "name": "tool_search_tool_bm25",
+}
+
+
+def _named_tool(name: str, *, deferred: bool = False) -> dict:
+    tool_: dict = {
+        "name": name,
+        "description": f"The {name} tool.",
+        "input_schema": {"type": "object", "properties": {}},
+    }
+    if deferred:
+        tool_["defer_loading"] = True
+    return tool_
+
+
+def _server_tool_search_history(*tool_names: str) -> list[BaseMessage]:
+    return [
+        HumanMessage("What's the weather in Paris?"),
+        AIMessage(
+            [
+                {
+                    "type": "server_tool_use",
+                    "id": "srvtoolu_01",
+                    "name": "tool_search_tool_bm25",
+                    "input": {"query": "weather"},
+                },
+                {
+                    "type": "tool_search_tool_result",
+                    "tool_use_id": "srvtoolu_01",
+                    "content": {
+                        "type": "tool_search_tool_search_result",
+                        "tool_references": [
+                            {"type": "tool_reference", "tool_name": name}
+                            for name in tool_names
+                        ],
+                    },
+                },
+                {"type": "text", "text": "Sunny."},
+            ]
+        ),
+        HumanMessage("What time is it?"),
+    ]
+
+
+def _client_tool_search_history(*tool_names: str) -> list[BaseMessage]:
+    return [
+        HumanMessage("What's the weather in Paris?"),
+        AIMessage(
+            "",
+            tool_calls=[
+                {"id": "toolu_01", "name": "search_tools", "args": {"q": "weather"}}
+            ],
+        ),
+        ToolMessage(
+            [{"type": "tool_reference", "tool_name": name} for name in tool_names],
+            tool_call_id="toolu_01",
+        ),
+    ]
+
+
+def _tool_search_result(payload: dict) -> dict:
+    return next(
+        block
+        for message in payload["messages"]
+        if isinstance(message["content"], list)
+        for block in message["content"]
+        if block.get("type") in ("tool_search_tool_result", "tool_result")
+    )
+
+
+def test_get_request_payload_drops_tool_references_to_unavailable_tools() -> None:
+    """References to tools missing from the request are dropped."""
+    model = ChatAnthropic(model=MODEL_NAME)
+    messages = _server_tool_search_history("get_weather", "get_stock_price")
+    original = copy.deepcopy(messages)
+
+    payload = model._get_request_payload(
+        messages,
+        tools=[
+            _named_tool("get_time"),
+            _named_tool("get_stock_price", deferred=True),
+            _TOOL_SEARCH_TOOL,
+        ],
+    )
+
+    assert _tool_search_result(payload)["content"] == {
+        "type": "tool_search_tool_search_result",
+        "tool_references": [{"type": "tool_reference", "tool_name": "get_stock_price"}],
+    }
+    assert messages == original
+
+
+def test_get_request_payload_keeps_tool_search_result_with_no_references() -> None:
+    """The result block stays, with an empty list, so its `server_tool_use` pairs."""
+    model = ChatAnthropic(model=MODEL_NAME)
+
+    payload = model._get_request_payload(
+        _server_tool_search_history("get_weather"),
+        tools=[_named_tool("get_time"), _TOOL_SEARCH_TOOL],
+    )
+
+    result = _tool_search_result(payload)
+    assert result["tool_use_id"] == "srvtoolu_01"
+    assert result["content"]["tool_references"] == []
+
+
+def test_get_request_payload_drops_tool_references_without_any_tools() -> None:
+    model = ChatAnthropic(model=MODEL_NAME)
+
+    payload = model._get_request_payload(_server_tool_search_history("get_weather"))
+
+    assert _tool_search_result(payload)["content"]["tool_references"] == []
+
+
+def test_get_request_payload_tool_references_unchanged_when_tools_present() -> None:
+    """With every referenced tool present, the payload is exactly what it was."""
+    model = ChatAnthropic(model=MODEL_NAME)
+    messages = _server_tool_search_history("get_weather")
+    _, expected = _format_messages(messages, model=MODEL_NAME)
+
+    payload = model._get_request_payload(
+        messages,
+        tools=[_named_tool("get_weather", deferred=True), _TOOL_SEARCH_TOOL],
+    )
+
+    assert json.dumps(payload["messages"]) == json.dumps(expected)
+
+
+def test_get_request_payload_drops_client_side_tool_references() -> None:
+    """`tool_reference` items inside a `tool_result` are filtered too."""
+    model = ChatAnthropic(model=MODEL_NAME)
+    messages = _client_tool_search_history("get_weather", "get_stock_price")
+    original = copy.deepcopy(messages)
+
+    payload = model._get_request_payload(
+        messages,
+        tools=[
+            _named_tool("search_tools"),
+            _named_tool("get_stock_price", deferred=True),
+        ],
+    )
+
+    assert _tool_search_result(payload)["content"] == [
+        {"type": "tool_reference", "tool_name": "get_stock_price"}
+    ]
+    assert messages == original
+
+
+def test_get_request_payload_explains_emptied_client_side_tool_result() -> None:
+    """An emptied client-side result says the tools went missing, not 'no match'."""
+    model = ChatAnthropic(model=MODEL_NAME)
+
+    payload = model._get_request_payload(
+        _client_tool_search_history("get_weather", "get_forecast", "get_weather"),
+        tools=[_named_tool("search_tools")],
+    )
+
+    assert _tool_search_result(payload)["content"] == [
+        {
+            "type": "text",
+            "text": "Tools found by this search are no longer available: "
+            "get_weather, get_forecast.",
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        pytest.param(
+            {
+                "tools": [
+                    _named_tool("get_time"),
+                    {"type": "mcp_toolset", "mcp_server_name": "weather"},
+                ]
+            },
+            id="mcp_toolset",
+        ),
+        pytest.param(
+            {
+                "mcp_servers": [
+                    {
+                        "type": "url",
+                        "url": "https://mcp.example.com/mcp",
+                        "name": "weather",
+                    }
+                ]
+            },
+            id="mcp_servers",
+        ),
+        pytest.param(
+            {
+                "tools": [
+                    _named_tool("get_time"),
+                    {"type": "computer_toolset_20260801"},
+                ]
+            },
+            id="unnamed_toolset",
+        ),
+        pytest.param(
+            {"extra_body": {"tools": [_named_tool("get_weather")]}},
+            id="extra_body_tools",
+        ),
+    ],
+)
+def test_get_request_payload_keeps_tool_references_when_tool_names_unknown(
+    kwargs: dict,
+) -> None:
+    """References stay when some tool's name is only known to the API."""
+    model = ChatAnthropic(model=MODEL_NAME)
+
+    payload = model._get_request_payload(
+        _server_tool_search_history("get_weather"), **kwargs
+    )
+
+    assert _tool_search_result(payload)["content"]["tool_references"] == [
+        {"type": "tool_reference", "tool_name": "get_weather"}
+    ]
+
+
+def test_get_request_payload_keeps_references_to_inline_tool_definitions() -> None:
+    """A tool defined in a mid-conversation `tool_addition` block is available."""
+    model = ChatAnthropic(model=MID_CONVERSATION_SYSTEM_MODEL)
+    question, *rest = _server_tool_search_history("db_query")
+    messages = [question, SystemMessage([_INLINE_TOOL_ADDITION_BLOCK]), *rest]
+
+    payload = model._get_request_payload(
+        messages, tools=[_named_tool("get_time"), _TOOL_SEARCH_TOOL]
+    )
+
+    assert _tool_search_result(payload)["content"]["tool_references"] == [
+        {"type": "tool_reference", "tool_name": "db_query"}
+    ]
+
+
+def test_get_num_tokens_from_messages_drops_unavailable_tool_references() -> None:
+    """Token counting sends the same filtered history as a request would."""
+    model = ChatAnthropic(model=MODEL_NAME)
+    counted: dict[str, Any] = {}
+
+    def _count_tokens(**kwargs: Any) -> Any:
+        counted.update(kwargs)
+        return SimpleNamespace(input_tokens=42)
+
+    with patch.object(model._client.messages, "count_tokens", _count_tokens):
+        model.get_num_tokens_from_messages(
+            _server_tool_search_history("get_weather", "get_time"),
+            tools=[_named_tool("get_time")],
+        )
+
+    assert _tool_search_result(counted)["content"]["tool_references"] == [
+        {"type": "tool_reference", "tool_name": "get_time"}
+    ]
+
+
+def test_get_request_payload_logs_dropped_tool_references(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    model = ChatAnthropic(model=MODEL_NAME)
+
+    with caplog.at_level("DEBUG", logger="langchain_anthropic.chat_models"):
+        model._get_request_payload(
+            _server_tool_search_history("get_weather"),
+            tools=[_named_tool("get_time")],
+        )
+
+    assert "get_weather" in caplog.text
+
+
 def test_auto_append_betas_for_mcp_servers() -> None:
     """Test that `mcp-client-2025-11-20` beta is automatically appended
     for `mcp_servers`."""
