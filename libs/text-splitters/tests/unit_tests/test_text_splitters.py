@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from langchain_core._api import suppress_langchain_beta_warning
 from langchain_core.documents import Document
+from typing_extensions import override
 
 from langchain_text_splitters import (
     Language,
@@ -484,6 +485,33 @@ def test_create_documents_with_start_index(
     for doc in docs:
         s_i = doc.metadata["start_index"]
         assert text[s_i : s_i + len(doc.page_content)] == doc.page_content
+
+
+@pytest.mark.parametrize(
+    ("text", "chunks", "expected_indices"),
+    [
+        ("hello world", ["missing_chunk", "world"], [-1, 6]),
+        (
+            "prefix hello world hello world",
+            ["hello world", "missing_chunk", "missing", "hello world"],
+            [7, -1, -1, 19],
+        ),
+    ],
+)
+def test_create_documents_with_start_index_after_missing_chunk(
+    text: str, chunks: list[str], expected_indices: list[int]
+) -> None:
+    class DummySplitter(TextSplitter):
+        @override
+        def split_text(self, text: str) -> list[str]:
+            return chunks
+
+    splitter = DummySplitter(chunk_size=20, chunk_overlap=5, add_start_index=True)
+    docs = splitter.create_documents([text])
+
+    assert [(doc.page_content, doc.metadata["start_index"]) for doc in docs] == list(
+        zip(chunks, expected_indices, strict=True)
+    )
 
 
 def test_metadata_not_shallow() -> None:
