@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
+import pytest
 from pydantic import Field
 
 from langchain_core.language_models._compat_bridge import (
@@ -20,6 +21,12 @@ if TYPE_CHECKING:
 
     from langchain_core.callbacks import CallbackManagerForLLMRun
     from langchain_core.messages import BaseMessage
+
+pytestmark = pytest.mark.filterwarnings(
+    r'ignore:Calling `a?stream_events\(version="v3"\)` on a chat model is deprecated'
+    ":langchain_core._api.deprecation.LangChainDeprecationWarning"
+)
+
 
 _STOP = {"finish_reason": "stop", "normalized_finish_reason": "stop"}
 

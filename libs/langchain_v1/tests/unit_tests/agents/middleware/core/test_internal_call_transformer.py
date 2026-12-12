@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+import pytest
+from langchain_core._api import LangChainDeprecationWarning
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langgraph.stream.transformers import MessagesTransformer
@@ -22,6 +24,7 @@ from langchain.agents.middleware import (
 from langchain.agents.middleware.internal_call_transformer import (
     INTERNAL_CALL_METADATA_KEY,
     InternalCallTransformer,
+    _internal_call_metadata,
     internal_call_metadata,
 )
 from tests.unit_tests.agents.model import FakeToolCallingModel
@@ -30,6 +33,21 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from langchain.agents.middleware.types import ModelRequest, ModelResponse
+
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:.*deprecated in langchain 1.7.0:"
+    "langchain_core._api.deprecation.LangChainDeprecationWarning"
+)
+
+_MIGRATION_GUIDE = "https://docs.langchain.com/oss/python/migrate/event-streaming"
+
+
+def _deprecation_messages(record: pytest.WarningsRecorder) -> list[str]:
+    return [str(w.message) for w in record if issubclass(w.category, LangChainDeprecationWarning)]
+
+
+def _deprecation_files(record: pytest.WarningsRecorder) -> list[str]:
+    return [w.filename for w in record if issubclass(w.category, LangChainDeprecationWarning)]
 
 
 class _InternalCallMiddleware(AgentMiddleware):
@@ -69,8 +87,8 @@ class _InternalWholeMessageMiddleware(AgentMiddleware):
 
     A model with no `_stream`/`_astream` override reports its output as a
     whole `AIMessage` `messages`-mode event rather than streamed protocol
-    events — the shape `MessagesTransformer` falls back to on Python 3.10,
-    or for any model/provider that doesn't stream.
+    events — the shape `MessagesTransformer` falls back for any model/provider
+    that doesn't stream.
     """
 
     transformers = (InternalCallTransformer,)
@@ -390,3 +408,34 @@ def test_process_ignores_events_outside_its_own_scope() -> None:
     assert transformer.process(event) is True
     assert event["params"]["data"] == (payload, metadata)
     assert payload["role"] == "ai"
+
+
+def test_internal_call_metadata_warns_deprecated() -> None:
+    with pytest.warns(LangChainDeprecationWarning) as record:
+        metadata = internal_call_metadata()
+
+    messages = _deprecation_messages(record)
+    assert len(messages) == 1, messages
+    assert _deprecation_files(record) == [__file__]
+    assert messages[0].startswith(
+        "`internal_call_metadata()` was deprecated in langchain 1.7.0 and will be removed "
+        "in 1.8.0. To keep a model call out of the stream, tag its config with "
+        "`langgraph.constants.TAG_NOSTREAM` instead."
+    )
+    assert _MIGRATION_GUIDE in messages[0]
+    assert metadata == _internal_call_metadata()
+
+
+def test_internal_call_transformer_warns_deprecated() -> None:
+    with pytest.warns(LangChainDeprecationWarning) as record:
+        InternalCallTransformer(())
+
+    messages = _deprecation_messages(record)
+    assert len(messages) == 1, messages
+    assert _deprecation_files(record) == [__file__]
+    assert messages[0].startswith(
+        "`InternalCallTransformer` was deprecated in langchain 1.7.0 and will be removed "
+        "in 1.8.0. To keep a model call out of the stream, tag its config with "
+        "`langgraph.constants.TAG_NOSTREAM` instead."
+    )
+    assert _MIGRATION_GUIDE in messages[0]

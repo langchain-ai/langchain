@@ -20,11 +20,11 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 
-version = "1.5.2"
+version = "1.6.0"
 requires-python = ">=3.11.0,<4.0.0"
 dependencies = [
-    "langchain-core>=1.8.0,<2.0.0",
-    "langgraph>=1.2.16,<1.3.0",
+    "langchain-core>=1.9.4,<2.0.0",
+    "langgraph>=1.3.2,<1.4.0",
     "pydantic>=2.7.4",
 ]
 
@@ -100,10 +100,8 @@ test_integration = [
 constraint-dependencies = [
     "urllib3>=2.6.3",
     "pygments>=2.20.0",
-    # Patched releases require Python 3.11; Python 3.10 retains affected fallbacks.
-    "dnspython>=2.9.0; python_version >= '3.11'",
-    "filelock==3.20.3; python_version < '3.11'",
-    "filelock>=4.2.1; python_version >= '3.11'",
+    "dnspython>=2.9.0",
+    "filelock>=4.2.1",
 ]
 
 [tool.uv.sources]

@@ -7,6 +7,8 @@ from unittest.mock import patch
 import pytest
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
 from langchain_core.outputs import ChatGenerationChunk
+from langchain_core.prompts.structured import StructuredPrompt
+from langchain_core.runnables import RunnableBinding, RunnableSequence
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel
 
@@ -195,3 +197,90 @@ def test_streamed_chat_completions_refusal_raises(output_version: str) -> None:
         with pytest.raises(OpenAIRefusalError) as exc_info:
             list(structured.stream("hi"))
     assert str(exc_info.value) == "I'm sorry, I cannot comply."
+
+
+_ANSWER_SCHEMA: dict[str, Any] = {
+    "title": "Answer",
+    "description": "An answer.",
+    "type": "object",
+    "properties": {"answer": {"type": "string"}},
+    "required": ["answer"],
+}
+
+
+@pytest.mark.parametrize("method", ["json_schema", "function_calling", "json_mode"])
+@pytest.mark.parametrize("schema", [_Answer, _ANSWER_SCHEMA])
+def test_with_structured_output_is_model_then_one_parser(
+    method: str, schema: type[_Answer] | dict[str, Any]
+) -> None:
+    """The refusal check must not add a step to the structured output chain.
+
+    LangSmith Prompt Hub (`push_prompt` / `pull_prompt(include_model=True)`)
+    recognizes structured chains by their `prompt | model | parser` shape, so an
+    extra step makes pushes fail and pulls drop the model's bound kwargs.
+    """
+    structured = ChatOpenAI(model="gpt-5").with_structured_output(
+        schema,
+        method=method,  # type: ignore[arg-type]
+    )
+    assert isinstance(structured, RunnableSequence)
+    assert len(structured.steps) == 2
+    assert isinstance(structured.first, RunnableBinding)
+    node_names = [node.name for node in structured.get_graph().nodes.values()]
+    assert not any("Refusal" in name for name in node_names)
+
+
+@pytest.mark.parametrize("method", ["json_schema", "function_calling", "json_mode"])
+def test_structured_prompt_chain_is_prompt_model_parser(method: str) -> None:
+    prompt = StructuredPrompt(
+        [("human", "{question}")],
+        _ANSWER_SCHEMA,
+        structured_output_kwargs={"method": method},
+    )
+    chain = prompt | ChatOpenAI(model="gpt-5")
+    assert isinstance(chain, RunnableSequence)
+    assert [type(step) for step in chain.steps[:2]] == [
+        StructuredPrompt,
+        type(ChatOpenAI(model="gpt-5").bind()),
+    ]
+    assert len(chain.steps) == 3
+
+
+def test_structured_output_still_streams_partial_results() -> None:
+    chunks = [
+        ChatGenerationChunk(message=AIMessageChunk(content=part))
+        for part in ['{"answer": "hel', "lo", '"}']
+    ]
+    # The patched stream sends no finish reason.
+    structured = ChatOpenAI(
+        model="gpt-5", require_finish_signal=False
+    ).with_structured_output(_ANSWER_SCHEMA, method="json_mode")
+    with patch.object(ChatOpenAI, "_stream", return_value=iter(chunks)):
+        outputs = list(structured.stream("hi"))
+    assert outputs == [{"answer": "hel"}, {"answer": "hello"}]
+
+
+async def test_structured_output_still_streams_partial_results_async() -> None:
+    async def _astream(*_: Any, **__: Any) -> AsyncIterator[ChatGenerationChunk]:
+        for part in ['{"answer": "hel', "lo", '"}']:
+            yield ChatGenerationChunk(message=AIMessageChunk(content=part))
+
+    # The patched stream sends no finish reason.
+    structured = ChatOpenAI(
+        model="gpt-5", require_finish_signal=False
+    ).with_structured_output(_ANSWER_SCHEMA, method="json_mode")
+    with patch.object(ChatOpenAI, "_astream", _astream):
+        outputs = [chunk async for chunk in structured.astream("hi")]
+    assert outputs == [{"answer": "hel"}, {"answer": "hello"}]
+
+
+def test_structured_output_stream_raises_on_refusal_chunk() -> None:
+    """A refusal raises instead of yielding partial structured output."""
+    structured = ChatOpenAI(model="gpt-5").with_structured_output(
+        _ANSWER_SCHEMA, method="json_mode"
+    )
+    with (
+        patch.object(ChatOpenAI, "_stream", return_value=iter(_refusal_chunks())),
+        pytest.raises(OpenAIRefusalError, match=r"^No\.$"),
+    ):
+        list(structured.stream("hi"))

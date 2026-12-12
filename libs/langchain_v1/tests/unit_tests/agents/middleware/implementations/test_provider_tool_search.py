@@ -5,7 +5,7 @@ from __future__ import annotations
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
@@ -15,6 +15,7 @@ from langchain.agents.middleware import (
     ModelRequest,
     ModelResponse,
     ProviderToolSearchMiddleware,
+    ToolSearchMiddleware,
     provider_tool_search,
 )
 from langchain.chat_models.base import _attempt_infer_model_provider
@@ -101,7 +102,25 @@ def _request(provider: str, tools: list[BaseTool | dict[str, Any]]) -> ModelRequ
     )
 
 
-def _invoke(middleware: ProviderToolSearchMiddleware, request: ModelRequest) -> ModelRequest:
+Mode = Literal["provider", "native"]
+
+
+@pytest.fixture(params=["provider", "native"])
+def search_mode(request: pytest.FixtureRequest) -> Mode:
+    return cast("Mode", request.param)
+
+
+def _middleware(
+    mode: Mode, searchable_tools: list[str | BaseTool] | None = None
+) -> ProviderToolSearchMiddleware | ToolSearchMiddleware:
+    if mode == "provider":
+        return ProviderToolSearchMiddleware(searchable_tools=searchable_tools)
+    return ToolSearchMiddleware(loading=mode, searchable_tools=searchable_tools)
+
+
+def _invoke(
+    middleware: ProviderToolSearchMiddleware | ToolSearchMiddleware, request: ModelRequest
+) -> ModelRequest:
     captured_request = None
 
     def handler(model_request: ModelRequest) -> ModelResponse:
@@ -114,20 +133,22 @@ def _invoke(middleware: ProviderToolSearchMiddleware, request: ModelRequest) -> 
     return captured_request
 
 
-def test_passes_through_when_no_tools_are_deferred() -> None:
-    """Without deferral the request must be returned untouched (no needless copy)."""
+def test_passes_through_when_no_tools_are_deferred(search_mode: Mode) -> None:
+    """Without deferral no middleware adds a search tool."""
     request = _request("anthropic", [get_weather, send_email])
-    middleware = ProviderToolSearchMiddleware()
+    middleware = _middleware(search_mode)
 
     modified_request = _invoke(middleware, request)
 
-    assert modified_request is request
+    assert modified_request.tools == request.tools
+    if search_mode == "provider":
+        assert modified_request is request
 
 
-def test_defers_tools_named_in_searchable_tools() -> None:
+def test_defers_tools_named_in_searchable_tools(search_mode: Mode) -> None:
     """Only named tools get `defer_loading`; others stay intact and the search tool is added."""
     request = _request("anthropic", [get_weather, send_email])
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
     modified_request = _invoke(middleware, request)
 
@@ -146,10 +167,10 @@ def test_defers_tools_named_in_searchable_tools() -> None:
     assert ANTHROPIC_SEARCH_TOOL in modified_request.tools
 
 
-def test_accepts_tool_instances_in_searchable_tools() -> None:
+def test_accepts_tool_instances_in_searchable_tools(search_mode: Mode) -> None:
     """`searchable_tools` accepts `BaseTool` instances, not just names (the other input form)."""
     request = _request("openai", [get_weather, send_email])
-    middleware = ProviderToolSearchMiddleware(searchable_tools=[send_email])
+    middleware = _middleware(search_mode, [send_email])
 
     modified_request = _invoke(middleware, request)
 
@@ -162,10 +183,10 @@ def test_accepts_tool_instances_in_searchable_tools() -> None:
     assert OPENAI_SEARCH_TOOL in modified_request.tools
 
 
-def test_honors_tools_pre_marked_with_defer_loading() -> None:
+def test_honors_tools_pre_marked_with_defer_loading(search_mode: Mode) -> None:
     """A pre-marked `defer_loading` tool triggers deferral even with no `searchable_tools`."""
     request = _request("anthropic", [get_weather, lookup_order])
-    middleware = ProviderToolSearchMiddleware()
+    middleware = _middleware(search_mode)
 
     modified_request = _invoke(middleware, request)
 
@@ -178,10 +199,10 @@ def test_honors_tools_pre_marked_with_defer_loading() -> None:
     assert ANTHROPIC_SEARCH_TOOL in modified_request.tools
 
 
-def test_preserves_existing_extras_when_deferring() -> None:
+def test_preserves_existing_extras_when_deferring(search_mode: Mode) -> None:
     """Deferral merges into existing `extras` rather than overwriting a user's other keys."""
     request = _request("anthropic", [refund_order])
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["refund_order"])
+    middleware = _middleware(search_mode, ["refund_order"])
 
     modified_request = _invoke(middleware, request)
 
@@ -193,11 +214,11 @@ def test_preserves_existing_extras_when_deferring() -> None:
     assert refund_tool.extras == {"category": "billing", "defer_loading": True}
 
 
-def test_passes_dict_tools_through_untouched() -> None:
+def test_passes_dict_tools_through_untouched(search_mode: Mode) -> None:
     """Dict-form tools have no name/extras and must pass through without an `AttributeError`."""
     web_search = {"type": "web_search"}
     request = _request("anthropic", [get_weather, web_search])
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["get_weather"])
+    middleware = _middleware(search_mode, ["get_weather"])
 
     modified_request = _invoke(middleware, request)
 
@@ -223,6 +244,13 @@ def test_unbound_tool_error_is_sorted() -> None:
         _invoke(middleware, request)
 
 
+def test_native_search_only_defers_static_names_present_in_the_request() -> None:
+    request = _request("anthropic", [get_weather])
+    middleware = ToolSearchMiddleware(loading="native", searchable_tools=["send_email"])
+
+    assert _invoke(middleware, request).tools == [get_weather]
+
+
 def test_unbound_tool_check_precedes_provider_check() -> None:
     """Config errors (unbound tool) surface before provider errors, pinning the check order."""
     request = _request("mistralai", [get_weather])
@@ -232,45 +260,66 @@ def test_unbound_tool_check_precedes_provider_check() -> None:
         _invoke(middleware, request)
 
 
-def test_passes_through_unsupported_provider_when_nothing_deferred() -> None:
+def test_passes_through_unsupported_provider_when_nothing_deferred(search_mode: Mode) -> None:
     """An unsupported provider must not raise when no tool is actually deferred."""
     request = _request("mistralai", [get_weather])
-    middleware = ProviderToolSearchMiddleware()
+    middleware = _middleware(search_mode)
 
     modified_request = _invoke(middleware, request)
 
-    assert modified_request is request
+    assert modified_request.tools == [get_weather]
+    if search_mode == "provider":
+        assert modified_request is request
 
 
-def test_passes_through_unsupported_provider_with_empty_tools() -> None:
+def test_passes_through_unsupported_provider_with_empty_tools(search_mode: Mode) -> None:
     """Empty tool list is a clean no-op and never trips the provider guard."""
     request = _request("mistralai", [])
-    middleware = ProviderToolSearchMiddleware()
+    middleware = _middleware(search_mode)
 
     modified_request = _invoke(middleware, request)
 
-    assert modified_request is request
+    assert modified_request.tools == []
+    if search_mode == "provider":
+        assert modified_request is request
 
 
-def test_raises_for_unsupported_provider_when_tool_deferred() -> None:
+def test_native_search_passes_through_unsupported_provider_for_absent_static_names() -> None:
+    """Static names missing from the request leave nothing to search on any provider."""
+    request = _request("mistralai", [get_weather])
+    middleware = ToolSearchMiddleware(loading="native", searchable_tools=["send_email"])
+
+    assert _invoke(middleware, request).tools == [get_weather]
+
+
+def test_raises_for_unsupported_provider_when_tool_deferred(
+    search_mode: Mode,
+) -> None:
     """Deferring against a provider without tool search is a hard error, not a silent drop."""
     request = _request("mistralai", [send_email])
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
     with pytest.raises(ValueError, match="server-side tool search"):
         _invoke(middleware, request)
 
 
-def test_raises_when_provider_cannot_be_determined() -> None:
+def test_raises_when_provider_cannot_be_determined(
+    search_mode: Mode,
+) -> None:
     """Detection failure raises a distinct, actionable error rather than a misleading one."""
     request = ModelRequest(
         model=cast("BaseChatModel", MysteryModel()),
         messages=[HumanMessage("hi")],
         tools=[lookup_order],
     )
-    middleware = ProviderToolSearchMiddleware()
+    middleware = _middleware(search_mode)
 
-    with pytest.raises(ValueError, match="could not determine the provider"):
+    match = (
+        "could not determine the provider"
+        if search_mode == "provider"
+        else "server-side tool search.*got None"
+    )
+    with pytest.raises(ValueError, match=match):
         _invoke(middleware, request)
 
 
@@ -282,7 +331,7 @@ def test_raises_when_provider_cannot_be_determined() -> None:
     ],
 )
 def test_detects_provider_from_class_name(
-    model_factory: type, expected_tool: dict[str, str]
+    search_mode: Mode, model_factory: type, expected_tool: dict[str, str]
 ) -> None:
     """Class-name fallback identifies the provider when no params/ls_provider are exposed."""
     request = ModelRequest(
@@ -290,17 +339,17 @@ def test_detects_provider_from_class_name(
         messages=[HumanMessage("hi")],
         tools=[send_email],
     )
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
     modified_request = _invoke(middleware, request)
 
     assert expected_tool in modified_request.tools
 
 
-def test_normalizes_provider_casing_and_hyphens() -> None:
+def test_normalizes_provider_casing_and_hyphens(search_mode: Mode) -> None:
     """Provider identifiers are normalized so mixed casing still matches the registry."""
     request = _request("Anthropic", [send_email])
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
     modified_request = _invoke(middleware, request)
 
@@ -317,7 +366,7 @@ def test_normalizes_provider_casing_and_hyphens() -> None:
     ],
 )
 def test_detects_provider_from_bare_model_name(
-    model_name: str, expected_tool: dict[str, str]
+    search_mode: Mode, model_name: str, expected_tool: dict[str, str]
 ) -> None:
     """Bare model names (no `provider:` prefix) are mapped via the name heuristics."""
     request = ModelRequest(
@@ -325,7 +374,7 @@ def test_detects_provider_from_bare_model_name(
         messages=[HumanMessage("hi")],
         tools=[send_email],
     )
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
     modified_request = _invoke(middleware, request)
 
@@ -356,34 +405,41 @@ def test_provider_inference_preserves_concurrent_warnings(
         assert future.result(timeout=5) == "google_vertexai"
 
 
-def test_raises_for_unrecognized_bare_model_name() -> None:
+def test_raises_for_unrecognized_bare_model_name(
+    search_mode: Mode,
+) -> None:
     """An unrecognized bare name yields detection failure, not a wrong-provider guess."""
     request = ModelRequest(
         model=cast("BaseChatModel", FakeConfigurableModel(model_params={"model": "llama-3.1"})),
         messages=[HumanMessage("hi")],
         tools=[send_email],
     )
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
-    with pytest.raises(ValueError, match="could not determine the provider"):
+    match = (
+        "could not determine the provider"
+        if search_mode == "provider"
+        else "server-side tool search.*got None"
+    )
+    with pytest.raises(ValueError, match=match):
         _invoke(middleware, request)
 
 
-def test_detects_provider_from_configurable_model() -> None:
+def test_detects_provider_from_configurable_model(search_mode: Mode) -> None:
     """A configurable model's `_default_config` `provider:model` string resolves the provider."""
     request = ModelRequest(
         model=cast("BaseChatModel", FakeConfigurableModel({"model": "openai:gpt-5.4"})),
         messages=[HumanMessage("hi")],
         tools=[send_email],
     )
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
     modified_request = _invoke(middleware, request)
 
     assert OPENAI_SEARCH_TOOL in modified_request.tools
 
 
-def test_detects_provider_from_runtime_configurable_model() -> None:
+def test_detects_provider_from_runtime_configurable_model(search_mode: Mode) -> None:
     """Provider set only via runtime `configurable` is read through `_model_params`."""
     request = ModelRequest(
         model=cast("BaseChatModel", FakeConfigurableModel()),
@@ -391,14 +447,14 @@ def test_detects_provider_from_runtime_configurable_model() -> None:
         tools=[send_email],
         runtime=cast("Any", FakeRuntime({"configurable": {"model_provider": "openai"}})),
     )
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
     modified_request = _invoke(middleware, request)
 
     assert OPENAI_SEARCH_TOOL in modified_request.tools
 
 
-def test_runtime_model_override_uses_default_configurable_model_provider() -> None:
+def test_runtime_model_override_uses_default_configurable_model_provider(search_mode: Mode) -> None:
     """`model_provider` in the merged params wins over a runtime `model` of another provider."""
     request = ModelRequest(
         model=cast("BaseChatModel", FakeConfigurableModel({"model_provider": "openai"})),
@@ -406,14 +462,16 @@ def test_runtime_model_override_uses_default_configurable_model_provider() -> No
         tools=[send_email],
         runtime=cast("Any", FakeRuntime({"configurable": {"model": "claude-sonnet-4-5"}})),
     )
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
     modified_request = _invoke(middleware, request)
 
     assert OPENAI_SEARCH_TOOL in modified_request.tools
 
 
-def test_runtime_provider_override_uses_runtime_configurable_model_provider() -> None:
+def test_runtime_provider_override_uses_runtime_configurable_model_provider(
+    search_mode: Mode,
+) -> None:
     """Runtime `model_provider` overrides the default config's, confirming the merge precedence."""
     request = ModelRequest(
         model=cast("BaseChatModel", FakeConfigurableModel({"model_provider": "openai"})),
@@ -421,14 +479,14 @@ def test_runtime_provider_override_uses_runtime_configurable_model_provider() ->
         tools=[send_email],
         runtime=cast("Any", FakeRuntime({"configurable": {"model_provider": "anthropic"}})),
     )
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
     modified_request = _invoke(middleware, request)
 
     assert ANTHROPIC_SEARCH_TOOL in modified_request.tools
 
 
-def test_ignores_non_mapping_runtime_config() -> None:
+def test_ignores_non_mapping_runtime_config(search_mode: Mode) -> None:
     """A malformed (non-mapping) runtime config is treated as absent, not propagated to a crash."""
     request = ModelRequest(
         model=cast(
@@ -439,17 +497,17 @@ def test_ignores_non_mapping_runtime_config() -> None:
         tools=[send_email],
         runtime=cast("Any", FakeRuntime("not-a-mapping")),
     )
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
 
     modified_request = _invoke(middleware, request)
 
     assert OPENAI_SEARCH_TOOL in modified_request.tools
 
 
-async def test_async_wrap_model_call_defers_tools() -> None:
+async def test_async_wrap_model_call_defers_tools(search_mode: Mode) -> None:
     """The async path applies the same deferral as the sync path through shared logic."""
     request = _request("openai", [send_email])
-    middleware = ProviderToolSearchMiddleware(searchable_tools=["send_email"])
+    middleware = _middleware(search_mode, ["send_email"])
     captured_request = None
 
     async def handler(model_request: ModelRequest) -> ModelResponse:

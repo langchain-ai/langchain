@@ -880,6 +880,8 @@ def test_openai_stream_surfaces_gateway_metadata(
         model=OPENAI_TEST_MODEL,
         api_key="lsv2_pt_example",  # type: ignore[arg-type]
         use_responses_api=use_responses_api,
+        # `_RESPONSES_API_STREAM` stops without `response.completed`.
+        require_finish_signal=False,
     )
     mock_client = MagicMock()
     mock_resp = MagicMock()
@@ -914,6 +916,8 @@ async def test_openai_astream_surfaces_gateway_metadata(
         model=OPENAI_TEST_MODEL,
         api_key="lsv2_pt_example",  # type: ignore[arg-type]
         use_responses_api=use_responses_api,
+        # `_RESPONSES_API_STREAM` stops without `response.completed`.
+        require_finish_signal=False,
     )
     mock_client = AsyncMock()
     mock_resp = MagicMock()
@@ -4694,6 +4698,130 @@ def test_gpt_6_tools_use_responses_api() -> None:
 
     assert "input" in payload
     assert "messages" not in payload
+
+
+def _list_pods(namespace: str, field_selector: str | None = None) -> str:
+    """List pods, optionally filtered by a field selector."""
+    return namespace
+
+
+def _function_tools(payload: dict) -> list[dict]:
+    return [tool for tool in payload["tools"] if tool["type"] == "function"]
+
+
+def test_responses_api_sends_unset_strict_as_false() -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+    bound = llm.bind_tools([_list_pods])
+    assert isinstance(bound, RunnableBinding)
+
+    payload = llm._get_request_payload([HumanMessage("hi")], **bound.kwargs)
+
+    assert [tool["strict"] for tool in _function_tools(payload)] == [False]
+
+
+@pytest.mark.parametrize("strict", [True, False])
+def test_responses_api_keeps_explicit_strict(strict: bool) -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+    bound = llm.bind_tools([_list_pods], strict=strict)
+    assert isinstance(bound, RunnableBinding)
+
+    payload = llm._get_request_payload([HumanMessage("hi")], **bound.kwargs)
+
+    assert [tool["strict"] for tool in _function_tools(payload)] == [strict]
+
+
+def test_responses_api_defaults_strict_on_responses_format_tools() -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+    tools = [
+        {"type": "function", "name": "a", "parameters": {"type": "object"}},
+        {
+            "type": "function",
+            "name": "b",
+            "parameters": {"type": "object"},
+            "strict": True,
+        },
+        {"type": "web_search"},
+    ]
+
+    payload = llm._get_request_payload([HumanMessage("hi")], tools=tools)
+
+    assert payload["tools"] == [
+        {
+            "type": "function",
+            "name": "a",
+            "parameters": {"type": "object"},
+            "strict": False,
+        },
+        tools[1],
+        {"type": "web_search"},
+    ]
+
+
+def test_responses_api_treats_strict_none_as_unset() -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+    tools = [
+        {
+            "type": "function",
+            "function": {"name": "a", "parameters": {"type": "object"}},
+            "strict": None,
+        },
+        {
+            "type": "function",
+            "name": "b",
+            "parameters": {"type": "object"},
+            "strict": None,
+        },
+    ]
+
+    payload = llm._get_request_payload([HumanMessage("hi")], tools=tools)
+
+    assert [tool["strict"] for tool in _function_tools(payload)] == [False, False]
+
+
+def _structured_output_payload(llm: ChatOpenAI, **kwargs: Any) -> dict:
+    structured = llm.with_structured_output(
+        GenerateUsername, method="function_calling", **kwargs
+    )
+    bound = structured.first  # type: ignore[attr-defined]
+    assert isinstance(bound, RunnableBinding)
+    return llm._get_request_payload([HumanMessage("hi")], **bound.kwargs)
+
+
+def test_responses_api_structured_output_leaves_unset_strict_out() -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+
+    payload = _structured_output_payload(llm)
+
+    assert "strict" not in _function_tools(payload)[0]
+    assert "_leave_strict_unset" not in payload
+
+
+@pytest.mark.parametrize("strict", [True, False])
+def test_responses_api_structured_output_keeps_explicit_strict(strict: bool) -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+
+    payload = _structured_output_payload(llm, strict=strict)
+
+    assert _function_tools(payload)[0]["strict"] is strict
+
+
+def test_chat_completions_structured_output_drops_private_kwarg() -> None:
+    llm = ChatOpenAI(model="gpt-4.1", use_responses_api=False)
+
+    payload = _structured_output_payload(llm)
+
+    assert "_leave_strict_unset" not in payload
+    assert "strict" not in payload["tools"][0]["function"]
+
+
+def test_chat_completions_leaves_unset_strict_out() -> None:
+    llm = ChatOpenAI(model="gpt-4.1", use_responses_api=False)
+    bound = llm.bind_tools([_list_pods])
+    assert isinstance(bound, RunnableBinding)
+
+    payload = llm._get_request_payload([HumanMessage("hi")], **bound.kwargs)
+
+    assert "strict" not in payload["tools"][0]["function"]
 
 
 @pytest.mark.parametrize("use_responses_api", [False, True])

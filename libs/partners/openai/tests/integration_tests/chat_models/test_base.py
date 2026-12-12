@@ -291,7 +291,7 @@ async def test_openai_abatch_tags(use_responses_api: bool) -> None:
 def test_openai_invoke() -> None:
     """Test invoke tokens from ChatOpenAI."""
     llm = ChatOpenAI(
-        model="gpt-5-nano",
+        model="gpt-6-luna",
         service_tier="flex",  # Also test service_tier
         max_retries=3,  # Add retries for 503 capacity errors
     )
@@ -311,7 +311,7 @@ def test_openai_invoke() -> None:
     flex_output = usage_metadata.get("output_token_details", {}).get("flex")
     assert isinstance(flex_output, int)
     assert flex_output > 0
-    # GPT-5-nano/reasoning model specific. Remove if model used in test changes.
+    # GPT-6 Luna/reasoning model specific. Remove if model used in test changes.
     flex_reasoning = usage_metadata.get("output_token_details", {}).get(
         "flex_reasoning"
     )
@@ -324,7 +324,7 @@ def test_openai_invoke() -> None:
 def test_stream() -> None:
     """Test streaming tokens from OpenAI."""
     llm = ChatOpenAI(
-        model="gpt-5-nano",
+        model="gpt-6-luna",
         service_tier="flex",  # Also test service_tier
         max_retries=3,  # Add retries for 503 capacity errors
     )
@@ -454,7 +454,7 @@ async def test_astream() -> None:
 @pytest.mark.parametrize("streaming", [False, True])
 def test_flex_usage_responses(streaming: bool) -> None:
     llm = ChatOpenAI(
-        model="gpt-5-nano",
+        model="gpt-6-luna",
         service_tier="flex",
         max_retries=3,
         use_responses_api=True,
@@ -563,7 +563,12 @@ class MakeASandwich(BaseModel):
 
 
 def test_tool_use() -> None:
-    llm = ChatOpenAI(model="gpt-5-nano", temperature=0)
+    llm = ChatOpenAI(
+        model="gpt-6-luna",
+        reasoning_effort="none",
+        temperature=0,
+        use_responses_api=False,
+    )
     llm_with_tool = llm.bind_tools(tools=[GenerateUsername], tool_choice=True)
     msgs: list = [HumanMessage("Sally has green hair, what would her username be?")]
     ai_msg = llm_with_tool.invoke(msgs)
@@ -592,7 +597,10 @@ def test_tool_use() -> None:
     assert len(gathered.tool_call_chunks) == 1
     tool_call_chunk = gathered.tool_call_chunks[0]
     assert "args" in tool_call_chunk
-    assert gathered.content_blocks == gathered.tool_calls
+    tool_call_blocks = [
+        block for block in gathered.content_blocks if block["type"] == "tool_call"
+    ]
+    assert tool_call_blocks == gathered.tool_calls
 
     streaming_tool_msg = ToolMessage(
         "sally_green_hair", tool_call_id=gathered.tool_calls[0]["id"]
@@ -605,7 +613,10 @@ def test_tool_use() -> None:
 def test_manual_tool_call_msg(use_responses_api: bool) -> None:
     """Test passing in manually construct tool call message."""
     llm = ChatOpenAI(
-        model="gpt-5-nano", temperature=0, use_responses_api=use_responses_api
+        model="gpt-6-luna",
+        reasoning_effort="none",
+        temperature=0,
+        use_responses_api=use_responses_api,
     )
     llm_with_tool = llm.bind_tools(tools=[GenerateUsername])
     msgs: list = [
@@ -654,7 +665,10 @@ def test_manual_tool_call_msg(use_responses_api: bool) -> None:
 def test_bind_tools_tool_choice(use_responses_api: bool) -> None:
     """Test passing in manually construct tool call message."""
     llm = ChatOpenAI(
-        model="gpt-5-nano", temperature=0, use_responses_api=use_responses_api
+        model="gpt-6-luna",
+        reasoning_effort="none",
+        temperature=0,
+        use_responses_api=use_responses_api,
     )
     for tool_choice in ("any", "required"):
         llm_with_tools = llm.bind_tools(
@@ -669,7 +683,7 @@ def test_bind_tools_tool_choice(use_responses_api: bool) -> None:
 
 
 def test_disable_parallel_tool_calling() -> None:
-    llm = ChatOpenAI(model="gpt-5-nano")
+    llm = ChatOpenAI(model="gpt-6-luna", reasoning_effort="none")
     llm_with_tools = llm.bind_tools([GenerateUsername], parallel_tool_calls=False)
     result = llm_with_tools.invoke(
         "Use the GenerateUsername tool to generate user names for:\n\n"
@@ -680,7 +694,7 @@ def test_disable_parallel_tool_calling() -> None:
     assert len(result.tool_calls) == 1
 
 
-@pytest.mark.parametrize("model", ["gpt-4o-mini", "gpt-4.1-mini", "gpt-5-nano"])
+@pytest.mark.parametrize("model", ["gpt-4o-mini", "gpt-4.1-mini", "gpt-6-luna"])
 def test_openai_structured_output(model: str) -> None:
     class MyModel(BaseModel):
         """A Person"""
@@ -931,7 +945,7 @@ def test_json_schema_openai_format(
     strict: bool, method: Literal["json_schema", "function_calling"]
 ) -> None:
     """Test we can pass in OpenAI schema format specifying strict."""
-    llm = ChatOpenAI(model="gpt-5-nano")
+    llm = ChatOpenAI(model="gpt-6-luna", reasoning_effort="none")
     schema = {
         "name": "get_weather",
         "description": "Fetches the weather in the given location",
@@ -1074,7 +1088,7 @@ def test_prediction_tokens() -> None:
 @pytest.mark.parametrize("use_responses_api", [False, True])
 def test_stream_reasoning_model(use_responses_api: bool) -> None:
     list(
-        ChatOpenAI(model="gpt-5-nano", use_responses_api=use_responses_api).stream(
+        ChatOpenAI(model="gpt-6-luna", use_responses_api=use_responses_api).stream(
             "how are you"
         )
     )
@@ -1083,7 +1097,7 @@ def test_stream_reasoning_model(use_responses_api: bool) -> None:
 @pytest.mark.parametrize("use_responses_api", [False, True])
 async def test_astream_reasoning_model(use_responses_api: bool) -> None:
     async for _ in ChatOpenAI(
-        model="gpt-5-nano", use_responses_api=use_responses_api
+        model="gpt-6-luna", use_responses_api=use_responses_api
     ).astream("how are you"):
         pass
 
@@ -1095,7 +1109,7 @@ class Foo(BaseModel):
 def test_stream_response_format() -> None:
     full: BaseMessageChunk | None = None
     chunks = []
-    for chunk in ChatOpenAI(model="gpt-5-nano").stream(
+    for chunk in ChatOpenAI(model="gpt-6-luna").stream(
         "how are ya", response_format=Foo
     ):
         chunks.append(chunk)
@@ -1112,7 +1126,7 @@ def test_stream_response_format() -> None:
 async def test_astream_response_format() -> None:
     full: BaseMessageChunk | None = None
     chunks = []
-    async for chunk in ChatOpenAI(model="gpt-5-nano").astream(
+    async for chunk in ChatOpenAI(model="gpt-6-luna").astream(
         "how are ya", response_format=Foo
     ):
         chunks.append(chunk)
@@ -1128,13 +1142,13 @@ async def test_astream_response_format() -> None:
 
 @pytest.mark.scheduled
 def test_reasoning_model_stream_default_works() -> None:
-    result = list(ChatOpenAI(model="gpt-5-nano").stream("say 'hi'"))
+    result = list(ChatOpenAI(model="gpt-6-luna").stream("say 'hi'"))
     assert len(result) > 0
 
 
 def test_reasoning_effort_parameter() -> None:
     """Test that the standard `reasoning_effort` parameter is accepted by the API."""
-    llm = ChatOpenAI(model="gpt-5-nano", reasoning_effort="low")
+    llm = ChatOpenAI(model="gpt-6-luna", reasoning_effort="low")
 
     result = llm.invoke("Say hello in one sentence")
 
@@ -1147,7 +1161,7 @@ def test_reasoning_effort_parameter() -> None:
 
 def test_reasoning_effort_call_time_kwarg() -> None:
     """Test that `reasoning_effort` is accepted as a call-time kwarg."""
-    llm = ChatOpenAI(model="gpt-5-nano")
+    llm = ChatOpenAI(model="gpt-6-luna")
 
     result = llm.invoke("Say hello in one sentence", reasoning_effort="low")
 
@@ -1158,7 +1172,7 @@ def test_reasoning_effort_call_time_kwarg() -> None:
 
 @pytest.mark.flaky(retries=3, delay=1)
 def test_multi_party_conversation() -> None:
-    llm = ChatOpenAI(model="gpt-5-nano")
+    llm = ChatOpenAI(model="gpt-6-luna")
     messages = [
         HumanMessage("Hi, I have black hair.", name="Alice"),
         HumanMessage("Hi, I have brown hair.", name="Bob"),
@@ -1183,9 +1197,9 @@ class ResponseFormatDict(TypedDict):
     "schema", [ResponseFormat, ResponseFormat.model_json_schema(), ResponseFormatDict]
 )
 def test_structured_output_and_tools(schema: Any) -> None:
-    llm = ChatOpenAI(model="gpt-5-nano", verbosity="low").bind_tools(
-        [GenerateUsername], strict=True, response_format=schema
-    )
+    llm = ChatOpenAI(
+        model="gpt-6-luna", reasoning_effort="none", verbosity="low"
+    ).bind_tools([GenerateUsername], strict=True, response_format=schema)
 
     response = llm.invoke("What weighs more, a pound of feathers or a pound of gold?")
     if schema == ResponseFormat:
@@ -1211,7 +1225,9 @@ def test_structured_output_and_tools(schema: Any) -> None:
 
 
 def test_tools_and_structured_output() -> None:
-    llm = ChatOpenAI(model="gpt-5-nano").with_structured_output(
+    llm = ChatOpenAI(
+        model="gpt-6-luna", reasoning_effort="none"
+    ).with_structured_output(
         ResponseFormat, strict=True, include_raw=True, tools=[GenerateUsername]
     )
 
@@ -1244,7 +1260,9 @@ def test_tools_and_structured_output() -> None:
 @pytest.mark.scheduled
 def test_prompt_cache_key_invoke() -> None:
     """Test that `prompt_cache_key` works with invoke calls."""
-    chat = ChatOpenAI(model="gpt-5-nano", max_completion_tokens=500)
+    chat = ChatOpenAI(
+        model="gpt-6-luna", reasoning_effort="none", max_completion_tokens=500
+    )
     messages = [HumanMessage("Say hello")]
 
     # Test that invoke works with prompt_cache_key parameter
@@ -1268,14 +1286,17 @@ def test_prompt_cache_key_usage_methods_integration() -> None:
     messages = [HumanMessage("Say hi")]
 
     # Test keyword argument method
-    chat = ChatOpenAI(model="gpt-5-nano", max_completion_tokens=10)
+    chat = ChatOpenAI(
+        model="gpt-6-luna", reasoning_effort="none", max_completion_tokens=10
+    )
     response = chat.invoke(messages, prompt_cache_key="integration-test-v1")
     assert isinstance(response, AIMessage)
     assert isinstance(response.content, str)
 
     # Test model-level via model_kwargs
     chat_model_level = ChatOpenAI(
-        model="gpt-5-nano",
+        model="gpt-6-luna",
+        reasoning_effort="none",
         max_completion_tokens=10,
         model_kwargs={"prompt_cache_key": "integration-model-level-v1"},
     )

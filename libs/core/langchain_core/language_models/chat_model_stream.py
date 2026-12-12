@@ -1203,6 +1203,13 @@ class ChatModelStream(_ChatModelStreamBase):
     Returned by `BaseChatModel.stream_events(version="v3")`.  Content-block protocol
     events are fed into this object and accumulated into typed projections.
 
+    !!! warning "Deprecated v3 streaming API"
+
+        Part of the v3 streaming API, which is deprecated since `langchain-core`
+        1.10.0 and will be removed in 2.0.0. Use `BaseChatModel.stream()` instead.
+        See the
+        [migration guide](https://docs.langchain.com/oss/python/migrate/event-streaming).
+
     Projections (always return the same cached object):
 
     - `.text` — iterable of `str` deltas; `str()` for full text
@@ -1219,7 +1226,7 @@ class ChatModelStream(_ChatModelStreamBase):
         `.output.content` is always a list of v1 protocol blocks
         (text, reasoning, tool_call, image, …), regardless of the
         underlying model's `output_version` setting. That attribute
-        only controls the legacy `stream()` / `astream()` / `invoke()`
+        only controls the `stream()` / `astream()` / `invoke()`
         paths; `ChatModelStream` is built on the content-block
         protocol and emits v1 shapes by construction.
 
@@ -1358,6 +1365,13 @@ class AsyncChatModelStream(_ChatModelStreamBase):
 
     Returned by `BaseChatModel.astream_events(version="v3")`.  Content-block events
     are fed into this object by a background producer task.
+
+    !!! warning "Deprecated v3 streaming API"
+
+        Part of the v3 streaming API, which is deprecated since `langchain-core`
+        1.10.0 and will be removed in 2.0.0. Use `BaseChatModel.astream()` instead.
+        See the
+        [migration guide](https://docs.langchain.com/oss/python/migrate/event-streaming).
 
     Projections:
 

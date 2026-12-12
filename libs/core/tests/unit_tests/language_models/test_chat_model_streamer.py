@@ -31,6 +31,12 @@ if TYPE_CHECKING:
     from langchain_core.outputs import LLMResult
 
 
+pytestmark = pytest.mark.filterwarnings(
+    r'ignore:Calling `a?stream_events\(version="v3"\)` on a chat model is deprecated'
+    ":langchain_core._api.deprecation.LangChainDeprecationWarning"
+)
+
+
 class TestStreamV2Sync:
     """Test `BaseChatModel.stream_events(version="v3")` with `FakeListChatModel`."""
 

@@ -38,6 +38,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-4.20-0309-reasoning": {
         "name": "Grok 4.20 (Reasoning)",
@@ -61,6 +64,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-4.20-multi-agent-0309": {
         "name": "Grok 4.20 Multi-Agent",
@@ -84,6 +90,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-4.3": {
         "name": "Grok 4.3",
@@ -114,6 +123,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
             "high",
         ],
         "reasoning_effort_default": "low",
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-4.5": {
         "name": "Grok 4.5",
@@ -137,6 +149,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-4.6": {
         "name": "Grok 4.6",
@@ -160,6 +175,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-4.7": {
         "name": "Grok 4.7",
@@ -183,6 +201,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "grok-imagine-image": {
         "name": "Grok Imagine Image",
@@ -210,7 +231,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "release_date": "2026-01-28",
         "last_updated": "2026-01-28",
         "open_weights": False,
-        "max_input_tokens": 1024,
+        "max_input_tokens": 0,
         "max_output_tokens": 0,
         "text_inputs": True,
         "image_inputs": True,

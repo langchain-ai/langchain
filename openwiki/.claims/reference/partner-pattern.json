@@ -1,18 +1,26 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d019b43453786859d9b9cafd2a54f27e76cbb9984724ef2a1b459f40764f92fa",
+  "pageVersion": "sha256:fbacf67a381cdb56cedfbe54cf4799a44886dbca769dbef905cb9ddb4b07b01f",
   "claims": [
     {
       "id": "claim_3ad3740cfbd545d8ba64cdf277cd6364",
-      "statement": "Partner packages follow a standardized directory structure with Python package under langchain_provider_name/, chat_models/ containing base.py with ChatModel implementation, data/ containing auto-generated _profiles.py and provider-specific profile_augmentations.toml, and tests/ directory with unit_tests and integration_tests subdirectories following the same chat_models structure.",
+      "statement": "Partner packages have flexible directory structure with Python package under langchain_provider_name/ containing either chat_models.py (single file) or chat_models/ directory with base.py for ChatModel implementation, shared data/ directory containing auto-generated _profiles.py and provider-specific profile_augmentations.toml, and tests/ directory with unit_tests and integration_tests that may organize tests at top level or in chat_models/ subdirectories following the same structure as the source code.",
       "evidence": [
         {
           "resource": "repo://libs/partners/anthropic/langchain_anthropic/__init__.py",
-          "version": "repo-file-v1:sha256:7b83f8aa2880e512d34253794519433b435e010bf59b0e6cf81e5ff7c49dc18b"
+          "version": "repo-file-v1:sha256:03a915a4433c7e0f79e7c3f2028d2d9908b647d9f3777d9eaf583ecd7f5d8c4b"
+        },
+        {
+          "resource": "repo://libs/partners/anthropic/langchain_anthropic/chat_models.py",
+          "version": "repo-file-v1:sha256:7094e423deafc61dca6d354448f298006bd0aa324a79559ddb4cd9c1ccf606d1"
         },
         {
           "resource": "repo://libs/partners/openai/langchain_openai/__init__.py",
           "version": "repo-file-v1:sha256:5673ccbe8f53267c2027dd390051424928a6e1e744c2f8c8a418960a29dccf4d"
+        },
+        {
+          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/__init__.py",
+          "version": "repo-file-v1:sha256:b69d77fd9aa09cdc548568ae5103af5800deaaf4e2742b2ca8516e99e9a3b4bb"
         }
       ]
     },
@@ -21,12 +29,28 @@
       "statement": "ChatModel implementations must inherit from BaseChatModel and provide: _llm_type property returning provider identifier, _generate() and _stream() synchronous methods returning ChatResult/ChatGenerationChunk, _agenerate() and _astream() async variants, plus model configuration attributes (model identifier, api_key, temperature, max_tokens).",
       "evidence": [
         {
-          "resource": "repo://libs/partners/anthropic/langchain_anthropic/chat_models.py",
-          "version": "repo-file-v1:sha256:bc7afa0ff1e32252775288a18c9ab63b6fe02449ef11fc5c37c44ab48a2cbce0"
+          "resource": "repo://libs/partners/anthropic/langchain_anthropic/chat_models.py#L1456-L1510",
+          "version": "repo-lines-v1:sha256:106172695f5970497f1e40d875360e0e3acf48660c42ea527520fe2231bf0145:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwN2Q5ZDM5ZWJmNWNhMzAxNzk2ODk5NmVhNDgxMWFkYzUzZjE3NWRkNTRhYzA5ZjZlOWMyZTQ2NWNlYmMxZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTU0MGUyMDUwODQwY2Q1OTlhOGM5NjRlMDgwOTU4NjlmOGI5OTY1NTJmNzZjNjYxYWU4ZjdiYjIyYzQyMzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE1ZmM3Y2M0MDg1Mjc0MmJiY2JmZDU0ZGZkNGQyMWQwMThlYTQ1MzhkMjc5MWNlYWIzMWFkMzUxNmM3MDMzMzEifQ"
         },
         {
-          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/__init__.py",
-          "version": "repo-file-v1:sha256:b69d77fd9aa09cdc548568ae5103af5800deaaf4e2742b2ca8516e99e9a3b4bb"
+          "resource": "repo://libs/partners/anthropic/langchain_anthropic/chat_models.py#L1808-L1810",
+          "version": "repo-lines-v1:sha256:f8e76d266f9f64535dd4afdce746573fa5015e4ec6335be28e9e9621b025d072:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjQxNWFjOWY0ZGFjMzE3ODA2MzIzNmVkMTRkNzAwZTk4MDMyM2E1ZTJlMTAyODBjOTlmN2Q2N2NhOTQxNjAyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTc5MTVmMmNiMjFmMWNjMDRkMTE0ZjlkZTZiYzdjNDJhMzQzODMzYzg3ZmRjZmZkMjkyYzlmM2VmMjVmNDQyYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTg2NmQ2ZWEzZmVmNGM2NGVkODkzYWFiNDUyZWNkNTY4MTllMGQ0NGM4M2MwMjllZjg4Y2FlMGE5NmE4YjljNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmYyYjM3ZTViYTNiYjRmZjIxNWRhMWNlYjNiMTdhMTBkMDgzZDZiODRiYjBmZWFlYzRkZGNkMjBlZWU0MmVjZiJ9"
+        },
+        {
+          "resource": "repo://libs/partners/anthropic/langchain_anthropic/chat_models.py#L2499-L2544",
+          "version": "repo-lines-v1:sha256:4201727554ebde57136319a06c39b3e83f3c5e4137365e9a4a8021544112f761:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzN2Q4Mzk0YzBjZjdhYWJiZTRhODg1YjA1NGE4ODI5YWQ3NGRhYmU1MGVmYzQ5NDg3NWJjZGVmNDQyMTA5YjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNjZmVjNDY1ODZhOGJmNWM1OGMzYzFhMmJkMWQwZTA4NDJiNzE2OGNhYWUzYmIzYzkyZWNjNzNjYzg0N2IxYWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxODdkNTM4ZThhNDJlMzk2NmEzZDVhMGJmMjAxZGNiZDZkZGYwOTFkMzY3ZmY5OTJmMmNlMmQzZjMzOTU4NjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlZTRjZTllNjJhMjIwNDQxYjBkOTdmZjkzYzVkMjA1YmQ1OTViYjU4YTM5ZjgwNjBiZWY0MjI3NmYxMTkwZGEifQ"
+        },
+        {
+          "resource": "repo://libs/partners/anthropic/langchain_anthropic/chat_models.py#L2550-L2560",
+          "version": "repo-lines-v1:sha256:c6c40c21a853fc64ed27c2b8305e4fcc6703e41548c4b817a6442008744e106c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0MzU5ZjRmODUxN2YxMGE5ZWEwMDk3OWI4ZjIzZDcwZGUyOTc5MjE1YWI3NDYzY2FkNTRkNmZkYzg1OWY0YTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjNjhhOWM5ODczYThiNTcwZGRkN2JmYTMxNTRlZWIyYmQ4MTM2ZTY1YjQ5NTdmYTllMTk1Mjk0MTk5YjVjYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlMGE2N2FjNjJiNWEzMjg1M2RmMzFjYTg2YWU2MzBiODYxMTYyYjdhMjM4ZmZjZDg4ZDhkY2JiZjMzOGRhYTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE2MzA0Y2ExNWQ4YjgxMWViOWYzYjc3ZTA0OWEwY2MwOTU0ZTRlZTY3MjFkZmM3OWQ5YWUwMzc3OTY1Y2VhZmQifQ"
+        },
+        {
+          "resource": "repo://libs/partners/anthropic/langchain_anthropic/chat_models.py#L2921-L2940",
+          "version": "repo-lines-v1:sha256:b039771e803776dbf07dfa2edf7bfb84876322f8cf93a0172505faa474a51c05:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2YzRlODJlYTVkMjdiMzBjOTRkMmU4ZmUzYjlkMTZlYTE3Y2FjYTI0ZTQ5YzVkYTM4MjEzOTA5NzQ0MGE2ZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViYzk3YjY3ZDYwNmI1MDdiYjVhZWQzZDc5NzUzNjg4YmU2MjE4YTZmNDg3OTlmMmNmZTcxMzI0ZDZjZWMxZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYwNTRjYTQ4MTRkOTViNjg2MDI0ZTZiM2I5YzRjOWU5MmM0NWNhZDdlMzJjMDk0Y2I5MTM4ZTQ2ODA5MmVkYjgifQ"
+        },
+        {
+          "resource": "repo://libs/partners/openai/langchain_openai/chat_models/base.py#L2478-L2480",
+          "version": "repo-lines-v1:sha256:344e2dfe54edb4acd6e805a4adeb699b80fe5a08561eba9969ee4b1b7fd5e12f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjQxNWFjOWY0ZGFjMzE3ODA2MzIzNmVkMTRkNzAwZTk4MDMyM2E1ZTJlMTAyODBjOTlmN2Q2N2NhOTQxNjAyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzk5ZDJhNjRiZmJkNDY3MjhlN2Q1ZDZlZTBjODc2ZDYwNTJlNzM1ZTU5NzhkYmI0NGVhZjdjZTIxYTgxNzQyNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjA1ZjM5YWIwOTRmZGM4ZTI2NmJiYzc2ZGI1YTAwYzY3MjAzYmJlZGM5NzU2NzJmN2Y3NDk5YTEzNjRmNWY4ZiJ9"
         }
       ]
     },
@@ -46,21 +70,21 @@
     },
     {
       "id": "claim_fb80374b41c24bf6957195aa5eb17e34",
-      "statement": "Model profiles are organized in data/_profiles.py (auto-generated from provider registry) and profile_augmentations.toml (provider-specific overrides) defining model capabilities including context_window, supports_vision, supports_tool_calling, supports_structured_output, and pricing information.",
+      "statement": "Model profiles are defined in two files: _profiles.py (auto-generated from models.dev provider registry) containing comprehensive model metadata including max_input_tokens, max_output_tokens, capability flags (tool_calling, structured_output, text/image/audio/video inputs), and lifecycle metadata; and profile_augmentations.toml (provider-specific overrides) with provider-level defaults and model-specific entries for configurations like reasoning_effort_levels and mid-conversation feature support.",
       "evidence": [
         {
-          "resource": "repo://libs/partners/openai/langchain_openai/data/_profiles.py",
-          "version": "repo-file-v1:sha256:cd445736b4485527bfd60904eb59b8069737335adb47a08121589df4fdc6c785"
+          "resource": "repo://libs/partners/openai/langchain_openai/data/_profiles.py#L1-L150",
+          "version": "repo-lines-v1:sha256:c43c25765e6932687043623d4a937a60763f6c1a3b8990e2ade888eb7e25af71:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyYTM3NjkxYWFlMDRmMDRhODFmNjg1OGFlZWFhYTgxMjRiZTMyMTlhOGNiZTgwZWRiMDA4YjQ1ZjUwYWZkZTY5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjOTRmMTVlOTA5NTljM2UyOWNmYTA4ZTY2NDU5ODU2MzZkMWFjMGNlOTk1YThiOWIyMTIxYzU4ZGQxNTE5MTcyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3NTkyOWFmNDBkOTlmMGQ2MGNlYjBjOTgwNTZmM2Y4ODY1Mzk0MDQzOWY4MGMyZWRkZGQzNzUzYTkyOWFiNWJkIn0"
         },
         {
-          "resource": "repo://libs/partners/openai/langchain_openai/data/profile_augmentations.toml",
-          "version": "repo-file-v1:sha256:9b408fa5cc6e4ac1686416e52ac14e44af3cab14e603be4d560be182bd291521"
+          "resource": "repo://libs/partners/openai/langchain_openai/data/profile_augmentations.toml#L1-L50",
+          "version": "repo-lines-v1:sha256:06697fd1cdc901cce9ef748c15beaac3431658a99e3841fe0f3cd97792dc719a:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjZjZjZmQ0ODJlNGMzM2Y2OWRkMTY3NDdlM2QzNTI0MjEwZDI5MDhjZTBjMTk2ZmM1NWQ2YjQwZTMxMGVjNzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyZDI0NzRhYTcwMTZmZjUwZTI1N2ViMWE1YWE1ODBkMGU3ZDgzODYyNzgwMTkxZDBiOWM0ZDhlYzJjY2YxYzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlMWJiMWZmZDdlOWQ5MjUzNTkyM2YwZGE0MDU4YjA0OTA0YjhlOGE4YWUyMjlmMmMxZGIxNjhmMmJlMDcwNWQifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-18T08:17:15.497Z"
+    "at": "2026-12-07T08:19:44.984Z"
   }
 }

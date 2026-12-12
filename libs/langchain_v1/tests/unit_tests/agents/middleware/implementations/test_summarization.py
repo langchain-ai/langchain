@@ -35,7 +35,7 @@ from typing_extensions import override
 from langchain.agents import AgentState, create_agent
 from langchain.agents.middleware.internal_call_transformer import (
     INTERNAL_CALL_METADATA_KEY,
-    internal_call_metadata,
+    _internal_call_metadata,
 )
 from langchain.agents.middleware.summarization import (
     ContextSize,
@@ -2426,7 +2426,7 @@ async def test_create_summary_marks_its_call_internal(use_async: bool) -> None: 
     assert config["metadata"]["lc_source"] == "summarization"
     assert (
         config["metadata"][INTERNAL_CALL_METADATA_KEY]
-        == internal_call_metadata()[INTERNAL_CALL_METADATA_KEY]
+        == _internal_call_metadata()[INTERNAL_CALL_METADATA_KEY]
     )
     assert TAG_NOSTREAM in config["tags"]
 
@@ -2560,7 +2560,8 @@ def test_summarizer_accepts_runnable_and_gets_summary_call_config() -> None:
     metadata = configs[0]["metadata"]
     assert metadata["lc_source"] == "summarization"
     assert (
-        metadata[INTERNAL_CALL_METADATA_KEY] == internal_call_metadata()[INTERNAL_CALL_METADATA_KEY]
+        metadata[INTERNAL_CALL_METADATA_KEY]
+        == _internal_call_metadata()[INTERNAL_CALL_METADATA_KEY]
     )
     assert TAG_NOSTREAM in configs[0]["tags"]
 
