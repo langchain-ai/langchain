@@ -1431,6 +1431,28 @@ def test_html_code_splitter() -> None:
     ]
 
 
+@pytest.mark.parametrize("content", ["# Header 1\n", "# Header 1\n\n", ""])
+def test_md_header_text_splitter_aggregate_empty_last_line(content: str) -> None:
+    splitter = MarkdownHeaderTextSplitter(
+        [("#", "H1"), ("##", "H2")], strip_headers=False
+    )
+
+    assert splitter.aggregate_lines_to_chunks(
+        [
+            {"content": content, "metadata": {"H1": "Header 1"}},
+            {
+                "content": "## Header 2",
+                "metadata": {"H1": "Header 1", "H2": "Header 2"},
+            },
+        ]
+    ) == [
+        Document(page_content=content, metadata={"H1": "Header 1"}),
+        Document(
+            page_content="## Header 2", metadata={"H1": "Header 1", "H2": "Header 2"}
+        ),
+    ]
+
+
 def test_md_header_text_splitter_1() -> None:
     """Test markdown splitter by header: Case 1."""
     markdown_document = (

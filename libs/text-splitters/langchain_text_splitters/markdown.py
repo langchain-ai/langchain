@@ -110,7 +110,7 @@ class MarkdownHeaderTextSplitter:
                 and aggregated_chunks[-1]["metadata"] != line["metadata"]
                 # may be issues if other metadata is present
                 and len(aggregated_chunks[-1]["metadata"]) < len(line["metadata"])
-                and aggregated_chunks[-1]["content"].split("\n")[-1][0] == "#"
+                and aggregated_chunks[-1]["content"].split("\n")[-1].startswith("#")
                 and not self.strip_headers
             ):
                 # If the last line in the aggregated list
