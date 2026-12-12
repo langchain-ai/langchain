@@ -1,17 +1,17 @@
 ---
-type: "Reference"
-title: "Development Commands Reference"
-description: "Complete reference for make targets and uv package management commands used in the LangChain Python monorepo for testing, linting, formatting, and type checking."
-tags: [development, commands, make, uv, testing, linting, reference]
+type: Reference
+title: Development Commands Reference
+description: Complete reference for make targets and uv package management commands used in the LangChain Python monorepo for testing, linting, formatting, and type checking.
+tags: [development, commands, make, uv, testing, linting, reference, pytest]
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-13T08:16:35.902Z
+    at: 2026-12-12T08:18:11.243Z
 sources:
   - id: openwiki-source-8f1875229ad4a704c8e20a06
     resource: repo://libs/core/Makefile
   - id: openwiki-source-49fbcc45434b619b68220bf9
     resource: repo://libs/Makefile
-generated: { by: "openwiki/0.5.0", at: "2026-11-13T08:16:35.902Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-12T08:18:11.243Z" }
 ---
 
 ## Make Targets Reference
@@ -94,6 +94,96 @@ make extended_tests
 - Uses `--only-extended` flag to filter to extended test markers
 - Socket restrictions enabled
 - Allows customizing test path with `TEST_FILE` parameter
+
+#### `make integration_tests`
+
+Runs integration tests with integration test dependencies (available in `langchain` and `langchain_v1` packages).
+
+**Command:**
+```bash
+make integration_tests
+```
+
+**Behavior:**
+- Syncs and runs with both `test` and `test_integration` groups
+- Runs pytest on `tests/integration_tests/`
+- May require external service credentials (API keys, etc.)
+
+#### `make coverage`
+
+Runs unit tests and generates a code coverage report (available in `langchain` and `langchain_v1` packages).
+
+**Command:**
+```bash
+make coverage
+```
+
+**Behavior:**
+- Runs pytest with `--cov` to collect coverage metrics
+- Uses `.coveragerc` configuration file
+- Generates XML report and terminal report with missing line information
+- Default test path: `tests/unit_tests/`
+
+#### `make coverage_agents`
+
+Runs agent and middleware tests with coverage report (available in `langchain_v1` package).
+
+**Command:**
+```bash
+make coverage_agents
+```
+
+**Behavior:**
+- Runs tests in `tests/unit_tests/agents/middleware/` and `tests/unit_tests/agents/test_*.py`
+- Generates coverage for `langchain.agents` module
+- Produces both terminal and HTML coverage reports
+
+#### `make test_fast`
+
+Runs unit tests with in-memory services only, skipping external service startup (available in `langchain_v1` package).
+
+**Command:**
+```bash
+make test_fast
+```
+
+**Behavior:**
+- Sets `LANGGRAPH_TEST_FAST=1` environment variable
+- Runs tests in parallel with `pytest -n auto`
+- Skips Docker service startup for Redis, PostgreSQL, etc.
+- Faster execution for quick iteration
+- Socket restrictions enabled
+
+#### `make test_watch_extended`
+
+Runs extended tests in watch mode, re-running on file changes (available in `langchain` and `langchain_v1` packages).
+
+**Command:**
+```bash
+make test_watch_extended
+```
+
+**Behavior:**
+- Watches for file changes and automatically re-runs extended tests
+- Enables snapshot updates
+- Uses `-x` flag to stop on first failure
+- Socket restrictions enabled
+
+#### `make start_services` / `make stop_services`
+
+Manage Docker services for testing (available in `langchain_v1` package).
+
+**Command:**
+```bash
+make start_services    # Start Redis and PostgreSQL
+make stop_services     # Stop and remove containers
+```
+
+**Behavior:**
+- Uses Docker Compose with predefined PostgreSQL and Redis configurations
+- `start_services`: Creates and starts containers with `--force-recreate --wait`
+- `stop_services`: Stops containers and removes volumes (`-v`)
+- Automatically managed by `make test` and `make extended_tests`
 
 ### Code Quality Targets
 
@@ -236,6 +326,29 @@ Default target (runs when no target specified). Currently runs `make help`.
 make
 # or
 make all
+```
+
+### Package-Specific Targets
+
+Different packages in `libs/` have different make targets available:
+
+**Core packages** (`core`, `text-splitters`, `model-profiles`):
+- Basic targets: `test`, `tests`, `test_watch`, `test_profile`, `extended_tests`, `format`, `lint`, `type`, `check_version`, `check_imports`, `benchmark`, `help`
+
+**LangChain packages** (`langchain`, `langchain_v1`):
+- All basic targets plus:
+  - `coverage` — Run tests with coverage report
+  - `coverage_agents` — Run agent tests with coverage (langchain_v1 only)
+  - `test_fast` — Run tests with in-memory services (langchain_v1 only)
+  - `test_watch_extended` — Extended tests in watch mode
+  - `integration_tests` — Run integration tests
+  - `start_services` / `stop_services` — Manage Docker services (langchain_v1 only)
+
+To see all available targets for a package:
+
+```bash
+cd libs/<package_name>
+make help
 ```
 
 ## Multi-Package Targets (libs/Makefile)

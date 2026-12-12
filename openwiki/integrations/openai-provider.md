@@ -13,7 +13,7 @@ sources:
 generated: { by: "openwiki/0.5.0", at: "2026-12-07T08:19:44.984Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-07T08:19:44.984Z
+    at: 2026-12-12T08:18:11.243Z
 ---
 
 # OpenAI Provider Implementation

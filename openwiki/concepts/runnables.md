@@ -14,10 +14,10 @@ sources:
     resource: repo://libs/core/langchain_core/runnables/fallbacks.py
   - id: openwiki-source-7a970e5b49bde2fe4f9be3db
     resource: repo://libs/core/langchain_core/runnables/passthrough.py
-generated: { by: "openwiki/0.5.0", at: "2026-12-07T08:19:44.984Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-12T08:18:11.243Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-07T08:19:44.984Z
+    at: 2026-12-12T08:18:11.243Z
 ---
 
 ## Overview
@@ -638,10 +638,10 @@ async def stream_chain_events():
 **Key features**:
 
 - **Event format**: Each event is a dictionary with `event`, `name`, `run_id`, `parent_ids`, `tags`, `metadata`, and `data` fields.
-- **Event types**: Events follow the pattern `on_[runnable_type]_(start|stream|end)`, e.g., `on_chat_model_stream`, `on_chain_end`.
+- **Event types**: Events follow the pattern `on_[runnable_type]_(start|stream|end|error)`. In v2, when a runnable raises an exception, the event ends with `error` instead of `end`, with the exception in `data["error"]`. Examples: `on_chat_model_stream`, `on_chain_end`, `on_chain_error`.
 - **Filtering**: Filter events by `include_names`, `include_types`, `include_tags` (and their exclude counterparts) to focus on relevant portions of the chain.
-- **Versions**: The `version` parameter selects the event schema (`"v1"`, `"v2"`, or `"v3"`). Version 2 is recommended; `v3` is specialized for chat models and compiled graphs.
-- **Async streaming**: `astream_events()` yields events as they occur, enabling real-time dashboards and observability tools. `stream_events()` is the synchronous variant (v3 only on specialized subclasses).
+- **Versions**: The `version` parameter selects the event schema (`"v1"`, `"v2"`, or `"v3"`, default `"v2"`). Version 2 is recommended for most use cases; `v1` is retained for backwards compatibility and will be deprecated; `v3` is specialized for chat models and LangGraph graphs and is deprecated since langchain-core 1.10.0.
+- **Async streaming**: `astream_events()` yields events asynchronously as they occur, supporting v1, v2, and v3 (v3 only on specialized subclasses like `BaseChatModel`). `stream_events()` is the synchronous variant that only supports v3 on specialized subclasses; v1 and v2 raise `NotImplementedError` on the base `Runnable` class.
 - **Custom events**: Users can emit custom events within runnables for domain-specific observability.
 
 This enables tools to track not just the final output, but also intermediate results, errors, and streaming chunks from every component in the chain.

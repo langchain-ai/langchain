@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9b30d4ca85408b5db3c960b7e9afb5577f51a31b9f8a82955f046a0164eb247a",
+  "pageVersion": "sha256:3c5cbc1e0d2e2e6a82e63e233cfa06e7455d1a517d9472bbe03f1728d584ecb8",
   "claims": [
     {
       "id": "claim_440d269da9d7405796eb025f9a99de80",
@@ -11,10 +11,56 @@
           "version": "repo-lines-v1:sha256:227492d308a6db553ef16d5ee52d126ee27773185b44c9136a232964b6a2c218:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1Y2Y3N2RkZDVhMzllYzk3NGU1ZWQxYmU4YTE4MTNlMzZhNzY5N2ZlNTE0MWU2MTFkZThmMDc3OTY3NzU1NTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhMTg4ZjQ0MWYzN2I5M2IzYzNmOTA2MTc2OTEwZTgzNTAyMWM5ZGJmODU5YTZmODcyOWQ3OGMyYTI0NGFjZDgifQ"
         }
       ]
+    },
+    {
+      "id": "claim_f4bcca8b69c24d99bded74e3c35857cb",
+      "statement": "The LangChain message system implements a streaming protocol through BaseMessageChunk and specialized chunk classes (AIMessageChunk, HumanMessageChunk, etc.) that merge intelligently via the + operator, with tool call chunks accumulating and parsing JSON arguments across streaming frames.",
+      "evidence": [
+        {
+          "resource": "repo://libs/core/langchain_core/messages/ai.py#L418-L510",
+          "version": "repo-lines-v1:sha256:17ea8551e29fb118b4ce059e3fa7793f2cca68ce24357b4b8758d2556dc4d318:eyJzZWxlY3RlZExpbmVDb3VudCI6OTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkZDk1M2U3NmU3YjI4MTJlMjA0ZTA0NTQxNjJjNjNlZmZjMTgwNGQ1MjZkOWExYzdlODE4OGRmOTNiMzM5MGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5MWU2MmVmNzhhNmRkNjRkNDU1ZjEyMTIwMWExNGY2NGZiNDQ3N2Y1NWFlZjcxZTAxMDJmOWE1MTZhZDE5MjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlMTI3MDk5NGJmYzY2MjFhYTE1YzEyZjEyODcwYTVlYmI0MGE2YjhmNTBjZjE5NTE2MGRkNGNhMjA5NzhiMTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzNTJlYWE3ODQ4ZGJhZGZkNDIxYmUyOWQ3ZTAwZmM2NGJlNzM1YjA3YWM1NDM1ZjhhMWVhOTA1NWVlNDJkN2YifQ"
+        },
+        {
+          "resource": "repo://libs/core/langchain_core/messages/base.py#L447-L510",
+          "version": "repo-lines-v1:sha256:17f69d94ff6831249398bf7a11edb5c1546298742fec5fe1478bcd8dc80be27b:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzZGY4MTlmYmUzNzUxYTEyZjFiNTNlNTE3NTExMTZiZmQ5MTc0Y2NkOGI3NzY1YTExOTI1ODQ2ZDJiMGI5NDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQxYjgwOTFkNDNiMWQxYWFmYzk5YmY3YTkyNGQ3NzkzYmZiMmIwN2FmNmQxMmQyZjhlYWEzM2RkMTY1MTA5MzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZiOWMyOGZlMTdkOTQ4MzllZjYwNmRkNzdjN2JhMTVmOTJiMWI1NDNlODIzZTViMzY2ZGJjY2NhYzczYTRmMWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ffea87837b5e4569bb0842defc560699",
+      "statement": "Block translators provide a provider-agnostic translation layer that converts provider-specific message content formats (OpenAI, Anthropic, Google, Bedrock, etc.) to standard LangChain content blocks via registered translator functions in PROVIDER_TRANSLATORS, enabling the .content_blocks property on BaseMessage to use provider-specific translators when model_provider is set in response_metadata.",
+      "evidence": [
+        {
+          "resource": "repo://libs/core/langchain_core/messages/ai.py#L242-L304",
+          "version": "repo-lines-v1:sha256:208010ce60bbc0d99fa6bc3bb69c71f1f0a49dcb80add7e5132cfd51d79ce712:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZDAwY2YyNzA5NjRkNDRhMTNkZmFjODc1MmIwOWZjYzQzNWIwZjE5YjMxNmFiY2Y4MWE3YWE2NGJiMTIyZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhY2ExZGNhNzcwZDMzOTU2MDc1NGI3ZmNmNDlhZTNkMjYxZjljNjc2MGU3YjU3YjIyYWY2MTMxM2FjZGVmNjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2MzcyYjViNGM2ZWYwZWFlMDc5MDJjMWJmMzU4MjkwMzBiYjM4NjU0ZTQwMzczMjdhNmU0YTBmMDNlY2JjMDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmOWU4NTZmNTQxY2Y0MzdlNjI4N2JhMTRkMDg3Yjk5MDg4ZmMzNDU5MmM5YzUzYzdlYjIzOTBjYzRiNWMyMTAifQ"
+        },
+        {
+          "resource": "repo://libs/core/langchain_core/messages/base.py#L228-L250",
+          "version": "repo-lines-v1:sha256:4c67b5a41debfc4f890deb986ef1b80654038194829763ed5947e11771e8a4a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZDAwY2YyNzA5NjRkNDRhMTNkZmFjODc1MmIwOWZjYzQzNWIwZjE5YjMxNmFiY2Y4MWE3YWE2NGJiMTIyZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiN2FkMjA5Mjg5YzY5MTZmNWU3NzNlNDZlNzg1NDNhNTJlNTQyMTg0MDFlODZlNThlN2JkMDVmZmZhNDIzNDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM0YTdmMWU3ODJmYmI5NzI1Y2ZiOTE0NTBkZTIxMmJjY2E3ZDcyOWQ1YWRlMTRkMjNlYmI3ODZjZTY0MDVlNzgifQ"
+        },
+        {
+          "resource": "repo://libs/core/langchain_core/messages/block_translators/__init__.py#L1-L119",
+          "version": "repo-lines-v1:sha256:f3f54e7116bcf3459ea06978de45a05ea855b62b1f25501eee9b8b1920f91f86:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzYjQxNTA0NzA2NzdiODlmYTNmYTkzZmFhNWQ1NTYzYjQxZDE4ODM1ZDMwMzQxMjM5NTZjMDVlYjljNTUzNzhkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIxODQ5OTk1NzkzNmVlZjAyNTczNDgyMGRmNGQ4MTA2ZDM5YTIxMDU5MTdjZDI3MTc3NTYxZWU5OGQ1N2FlNjliIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_5a36251248a14d5b8a63afcf030f17ed",
+      "statement": "BaseMessage.content_blocks property automatically handles provider-specific translation by consulting registered translators based on model_provider in response_metadata, falls back to best-effort parsing, and handles multi-block content normalization including tool calls and reasoning blocks.",
+      "evidence": [
+        {
+          "resource": "repo://libs/core/langchain_core/messages/ai.py#L242-L304",
+          "version": "repo-lines-v1:sha256:208010ce60bbc0d99fa6bc3bb69c71f1f0a49dcb80add7e5132cfd51d79ce712:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZDAwY2YyNzA5NjRkNDRhMTNkZmFjODc1MmIwOWZjYzQzNWIwZjE5YjMxNmFiY2Y4MWE3YWE2NGJiMTIyZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhY2ExZGNhNzcwZDMzOTU2MDc1NGI3ZmNmNDlhZTNkMjYxZjljNjc2MGU3YjU3YjIyYWY2MTMxM2FjZGVmNjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2MzcyYjViNGM2ZWYwZWFlMDc5MDJjMWJmMzU4MjkwMzBiYjM4NjU0ZTQwMzczMjdhNmU0YTBmMDNlY2JjMDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmOWU4NTZmNTQxY2Y0MzdlNjI4N2JhMTRkMDg3Yjk5MDg4ZmMzNDU5MmM5YzUzYzdlYjIzOTBjYzRiNWMyMTAifQ"
+        },
+        {
+          "resource": "repo://libs/core/langchain_core/messages/base.py#L228-L250",
+          "version": "repo-lines-v1:sha256:4c67b5a41debfc4f890deb986ef1b80654038194829763ed5947e11771e8a4a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZDAwY2YyNzA5NjRkNDRhMTNkZmFjODc1MmIwOWZjYzQzNWIwZjE5YjMxNmFiY2Y4MWE3YWE2NGJiMTIyZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiN2FkMjA5Mjg5YzY5MTZmNWU3NzNlNDZlNzg1NDNhNTJlNTQyMTg0MDFlODZlNThlN2JkMDVmZmZhNDIzNDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM0YTdmMWU3ODJmYmI5NzI1Y2ZiOTE0NTBkZTIxMmJjY2E3ZDcyOWQ1YWRlMTRkMjNlYmI3ODZjZTY0MDVlNzgifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-13T08:16:35.902Z"
+    "at": "2026-12-12T08:18:11.243Z"
   }
 }

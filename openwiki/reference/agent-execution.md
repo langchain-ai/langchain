@@ -1,34 +1,174 @@
 ---
 type: Architecture
-title: Agent Execution
-description: The agent execution model orchestrates a structured state-driven loop built on LangGraph StateGraph, with initialization, model invocation, tool dispatch, and middleware hooks for controlling flow and behavior.
-tags: [agent-execution, control-flow, middleware]
+title: Agent Execution API
+description: Reference documentation for invoking and streaming LangChain agents, including compiled graph methods, state input/output, error handling, and event structures.
+tags: [agent-execution, control-flow, middleware, streaming, error-handling]
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-12T08:18:11.243Z
 sources:
   - id: openwiki-source-71e882e1ac9757ea8e959a7c
     resource: repo://libs/langchain_v1/langchain/agents/factory.py
   - id: openwiki-source-03e8ca0eebe37feda8566793
     resource: repo://libs/langchain_v1/langchain/agents/middleware/types.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-10T08:17:41.265Z" }
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
+generated: { by: "openwiki/0.5.0", at: "2026-12-12T08:18:11.243Z" }
 ---
 
 ## Overview
 
-The LangChain agent system (`create_agent` in `factory.py`) builds a compiled LangGraph `StateGraph` that orchestrates a structured, loop-based execution model. An agent processes user input through a sequence of nodes: initialization hooks, model invocation, tool dispatch, and termination logic, all mediated by pluggable middleware that can intercept and modify behavior at each stage.
+The LangChain agent system returns a compiled `CompiledStateGraph` from `create_agent()` that orchestrates a structured state-driven execution loop. This compiled graph is a LangGraph runnable that supports both synchronous and asynchronous invocation patterns. Callers invoke agents using standard LangGraph methods (`invoke()`, `ainvoke()`, `stream()`, `astream()`) with input state containing messages, and receive final state containing processed messages and optional structured responses.
 
-The agent loop operates as a state machine with conditional edges that determine whether to invoke tools, retry the model, jump to alternative nodes, or terminate based on tool results and structured output.
+The agent execution model processes user input through a sequence of nodes: initialization hooks, model invocation, tool dispatch, and termination logic, all mediated by pluggable middleware. The loop operates as a state machine with conditional edges that determine whether to invoke tools, retry the model, jump to alternative nodes, or terminate based on tool results and structured output.
+
+## Compiled Graph Return Type
+
+The `create_agent()` function returns a `CompiledStateGraph[AgentState[ResponseT], ContextT, InputAgentState, OutputAgentState[ResponseT]]` where:
+
+- **StateT** = `AgentState[ResponseT]`: The full runtime state containing messages, structured_response, and jump_to.
+- **ContextT**: The optional runtime context type (defaults to `None` if not specified).
+- **InputAgentState**: The input schema (messages only).
+- **OutputAgentState[ResponseT]**: The output schema (messages + optional structured_response).
+
+This compiled graph is a Runnable and supports all standard LangGraph invocation methods.
+
+## Invocation Methods
+
+### invoke(input, config=None, **kwargs)
+
+Synchronously invokes the agent with the given input.
+
+**Input State:**
+```python
+{
+    "messages": [
+        {"role": "user", "content": "..."},
+        # or HumanMessage(), AIMessage(), ToolMessage(), etc.
+    ]
+}
+```
+
+**Output State:**
+```python
+{
+    "messages": [...],  # Full message history
+    "structured_response": {...}  # Only if response_format was provided
+}
+```
+
+**Configuration (via config parameter):**
+```python
+{
+    "configurable": {
+        "thread_id": "thread-123",  # For multi-turn persistence with checkpointer
+    },
+    "recursion_limit": 9999,  # Default, controls max loop iterations
+    "stream_mode": "updates",  # Allowed in stream(), not invoke()
+}
+```
+
+**Example:**
+```python
+graph = create_agent(model="openai:gpt-4", tools=[...])
+result = graph.invoke(
+    {"messages": [{"role": "user", "content": "What is 2+2?"}]},
+    config={"configurable": {"thread_id": "user-123"}}
+)
+print(result["messages"][-1].content)
+print(result.get("structured_response"))  # None if no response_format
+```
+
+### ainvoke(input, config=None, **kwargs)
+
+Asynchronous version of `invoke()`. Identical interface but returns an awaitable.
+
+```python
+async def run_agent():
+    graph = create_agent(model="openai:gpt-4", tools=[...])
+    result = await graph.ainvoke(
+        {"messages": [{"role": "user", "content": "..."}]},
+    )
+    return result
+```
+
+### stream(input, config=None, stream_mode="updates", **kwargs)
+
+Streams output from the agent in real-time. Useful for displaying progress or intermediate results.
+
+**stream_mode options:**
+
+- **"updates"** (default): Yields `{node_name: state_updates}` for each node execution.
+  ```python
+  for chunk in graph.stream({"messages": [...]}):
+      # chunk = {"model": {"messages": [AIMessage(...)]}}
+      # chunk = {"tools": {"messages": [ToolMessage(...)]}}
+      print(chunk)
+  ```
+
+- **"values"**: Yields the full state after each node.
+  ```python
+  for chunk in graph.stream({"messages": [...]}, stream_mode="values"):
+      # chunk = {"messages": [...], "structured_response": ...}
+      print(chunk)
+  ```
+
+- **"events"** or **"messages"**: Deprecated stream modes for LangSmith event tracing.
+
+**Example with streaming:**
+```python
+graph = create_agent(model="openai:gpt-4", tools=[...])
+for chunk in graph.stream(
+    {"messages": [{"role": "user", "content": "Who won the 2024 election?"}]},
+    stream_mode="updates"
+):
+    print(chunk)
+    # Output:
+    # {"model": {"messages": [AIMessage(...)]}}
+    # {"tools": {"messages": [ToolMessage(...)]}}
+    # {"model": {"messages": [AIMessage(...)]}}
+```
+
+### astream(input, config=None, stream_mode="updates", **kwargs)
+
+Asynchronous version of `stream()`. Yields values via async iteration.
+
+```python
+async def run_streaming():
+    graph = create_agent(model="openai:gpt-4", tools=[...])
+    async for chunk in graph.astream(
+        {"messages": [{"role": "user", "content": "..."}]},
+        stream_mode="updates"
+    ):
+        print(chunk)
+```
 
 ## Agent State and Schema
 
 The agent maintains an `AgentState` with three core fields:
 
-- **`messages`** – The conversation history, reduced via `add_messages` to accumulate messages across loop iterations. Each message is either a `UserMessage`, `AIMessage`, `ToolMessage`, or `SystemMessage`.
-- **`structured_response`** – Optional parsed output when `response_format` is specified; omitted from input schema but available in output.
-- **`jump_to`** – Ephemeral internal field for middleware to request jumping to specific nodes (`"model"`, `"tools"`, or `"end"`).
+- **`messages`** – The conversation history, reduced via `add_messages` to accumulate messages across loop iterations. Each message is either a `UserMessage`, `AIMessage`, `ToolMessage`, or `SystemMessage`. **Always present in input and output.**
+- **`structured_response`** – Optional parsed output when `response_format` is specified; **omitted from input schema but included in output schema when response_format is configured.**
+- **`jump_to`** – Ephemeral internal field for middleware to request jumping to specific nodes (`"model"`, `"tools"`, or `"end"`). Cleared each step.
 
 Middleware can extend this base schema by defining their own `state_schema` typed dict. All schemas are merged during agent creation, with the explicit `state_schema` parameter winning conflicts.
+
+### Input Schema (InputAgentState)
+
+```python
+class InputAgentState(TypedDict):
+    messages: Required[Annotated[list[AnyMessage | dict[str, Any]], add_messages]]
+```
+
+Accepts messages as LangChain message objects or dicts with `role` and `content`.
+
+### Output Schema (OutputAgentState[ResponseT])
+
+```python
+class OutputAgentState(TypedDict):
+    messages: Required[Annotated[list[AnyMessage], add_messages]]
+    structured_response: NotRequired[ResponseT]  # Only if response_format is set
+```
+
+The output always includes full messages history. Structured response is only present if `response_format` was provided during agent creation.
 
 ## Core Execution Flow
 
@@ -79,8 +219,6 @@ sequenceDiagram
     Agent->>User: return final messages + structured_response
     deactivate Agent
 ```
-
-This diagram shows the high-level flow: initialization, the repeating model-invoke-and-dispatch loop mediated by hooks, and final cleanup.
 
 ## Execution Phases
 
@@ -216,9 +354,46 @@ If parsing a structured output schema fails:
 - If configured to retry, a `ToolMessage` with the error is added; the loop repeats.
 - If not configured to retry, the validation error is raised.
 
+**Error Handling Options:**
+```python
+# Retry on all errors
+response_format = ToolStrategy(schema=MySchema, handle_errors=True)
+
+# Retry on specific error types
+response_format = ToolStrategy(
+    schema=MySchema, 
+    handle_errors=(ValueError, ValidationError)
+)
+
+# Custom error message
+response_format = ToolStrategy(
+    schema=MySchema,
+    handle_errors="Please provide valid data matching the required format."
+)
+
+# No retry
+response_format = ToolStrategy(schema=MySchema, handle_errors=False)
+```
+
 ### Dynamic Tool Errors
 
-If middleware adds tools via `wrap_model_call` that weren't registered upfront, a `ValueError` is raised unless `wrap_tool_call` is defined to handle dynamic tool execution.
+If middleware adds tools via `wrap_model_call` that weren't registered upfront, a `ValueError` is raised with guidance:
+
+```
+Middleware added tools that the agent doesn't know how to execute.
+
+Unknown tools: [...]
+Registered tools: [...]
+
+This happens when middleware modifies `request.tools` in `wrap_model_call` to include
+tools that weren't passed to `create_agent()`.
+
+Option 1: Register tools at agent creation
+    Pass tools to `create_agent(tools=[...])` or set them on middleware.tools
+
+Option 2: Handle dynamic tools in middleware
+    Implement `wrap_tool_call` to execute tools added dynamically
+```
 
 ## Graph Structure
 
@@ -253,7 +428,7 @@ Contains all information needed to invoke the model:
 - **response_format** – Optional structured output specification.
 - **state** – The full agent state.
 - **runtime** – LangGraph `Runtime` for access to context and store.
-- **model_settings** – Additional kwargs to pass to `model.bind_tools()`.
+- **model_settings** – Additional kwargs to pass to `model.bind()`.
 
 Middleware can use `request.override()` to create a new request with selective modifications (immutable pattern).
 
@@ -302,6 +477,30 @@ If no tools are provided and no middleware adds tools, the graph consists of jus
 
 When a `checkpointer` is provided, the graph persists state to disk or a remote store. Each invocation with a `thread_id` in the config retrieves the prior state and resumes from there, enabling multi-turn conversations and pause-resume workflows.
 
+**Example with checkpointing:**
+```python
+from langgraph.checkpoint.memory import MemorySaver
+
+checkpointer = MemorySaver()
+graph = create_agent(
+    model="openai:gpt-4",
+    tools=[...],
+    checkpointer=checkpointer
+)
+
+# First turn
+result1 = graph.invoke(
+    {"messages": [{"role": "user", "content": "My name is Alice"}]},
+    config={"configurable": {"thread_id": "user-1"}}
+)
+
+# Second turn - state is restored from checkpoint
+result2 = graph.invoke(
+    {"messages": [{"role": "user", "content": "What is my name?"}]},
+    config={"configurable": {"thread_id": "user-1"}}
+)
+```
+
 ### Observability and Tracing
 
 - Each middleware hook is wrapped with `@traceable` from LangSmith, capturing inputs, outputs, duration, and errors.
@@ -311,10 +510,10 @@ When a `checkpointer` is provided, the graph persists state to disk or a remote 
 ## Extension Points
 
 1. **Custom middleware** – Subclass `AgentMiddleware` and implement any hooks or wrappers.
-2. **State extensions** – Define a custom `state_schema` TypedDict and merge it via middleware.
+2. **State extensions** – Define a custom `state_schema` TypedDict and merge it via middleware or pass directly to `create_agent`.
 3. **Tool wrapping** – Use `wrap_tool_call` to intercept, retry, or redirect tool execution.
 4. **Model wrapping** – Use `wrap_model_call` for caching, fallback, or retrying model invocations.
-5. **Stream transformers** – Register custom transformer factories to reshape or filter stream output.
+5. **Stream transformers** – Register custom transformer factories to reshape or filter stream output (deprecated for new code).
 6. **Conditional edges** – Middleware can return `jump_to` to override default routing logic.
 7. **Dynamic tools** – Middleware can return tools in `wrap_model_call` if `wrap_tool_call` is defined to handle them.
 
@@ -324,3 +523,22 @@ When a `checkpointer` is provided, the graph persists state to disk or a remote 
 - **Model simulation** – Use `AIMessage` mocks in tests to simulate model responses without calling the actual LLM.
 - **Middleware isolation** – Test individual middleware hooks in isolation by calling them with mock `state` and `runtime`.
 - **Graph inspection** – Use `graph.get_graph()` to inspect the compiled graph structure and edges.
+
+**Example test:**
+```python
+from langchain_core.messages import AIMessage, HumanMessage
+
+def test_agent():
+    # Create agent without actual LLM for testing
+    graph = create_agent(
+        model=FakeModel(),  # Mock model that returns fixed response
+        tools=[...],
+    )
+    
+    result = graph.invoke({
+        "messages": [HumanMessage(content="test")]
+    })
+    
+    assert len(result["messages"]) > 1
+    assert any(isinstance(m, AIMessage) for m in result["messages"])
+```

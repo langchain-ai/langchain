@@ -3,15 +3,15 @@ type: "Workflow"
 title: "Agent Execution: Agentic Loops and State Management"
 description: "Detailed walkthrough of agent lifecycle, execution loops, state management, tool calling, error handling, and observability in LangChain agents."
 tags: ["agents", "agentic-loop", "middleware", "tool-calling", "state-management", "observability"]
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-12T08:18:11.243Z
 sources:
   - id: openwiki-source-71e882e1ac9757ea8e959a7c
     resource: repo://libs/langchain_v1/langchain/agents/factory.py
   - id: openwiki-source-03e8ca0eebe37feda8566793
     resource: repo://libs/langchain_v1/langchain/agents/middleware/types.py
-generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
+generated: { by: "openwiki/0.5.0", at: "2026-12-12T08:18:11.243Z" }
 ---
 
 # Agent Execution: Agentic Loops and State Management
@@ -70,9 +70,29 @@ Middleware can extend `AgentState` via `state_schema` parameter. When multiple m
 
 ## The Agentic Loop
 
-The core loop iterates through three main phases until a stopping condition is met:
+The core loop iterates through phases until a stopping condition is met. The execution flow depends on whether tools are present and whether structured output is configured.
 
-### Phase 1: Model Invocation
+### Loop Routing Strategy
+
+The agent uses a multi-layer routing decision to control execution:
+
+1. **Jump-to override**: If `state["jump_to"]` is set, middleware can explicitly request a destination ("model", "tools", or "end").
+2. **Tool call routing**: After the model returns an `AIMessage`, the agent checks for `tool_calls`.
+3. **Structured output handling**: If a structured output tool was called, the agent routes to termination instead of looping.
+4. **Return-direct exit**: If any executed tool has `return_direct=True`, the loop terminates immediately.
+
+### Phase 1: Model Invocation (Before Entry)
+
+If `before_agent` middleware hooks exist, they run once before the first loop iteration. These hooks can:
+- Inject initial system context into messages.
+- Validate or augment the initial state.
+- Apply global transformations before any model calls.
+
+**Execution:**
+1. `before_agent` middleware hooks run once in order (state updates applied via reducers).
+2. After `before_agent`, the loop begins with `before_model` hooks.
+
+### Phase 2: Model Invocation (In Loop)
 
 The model node calls the language model with the current message history and bound tools. Returns an `AIMessage` with optional `tool_calls`.
 
@@ -84,7 +104,7 @@ The model node calls the language model with the current message history and bou
 5. `after_model` middleware hooks execute in reverse order (state updates applied).
 6. Response is handled: structured output parsed, invalid tool repair applied.
 
-### Phase 2: Conditional Routing
+### Phase 3: Conditional Routing
 
 After the model produces a response, the agent decides what to do next:
 
@@ -95,7 +115,7 @@ After the model produces a response, the agent decides what to do next:
 - **If structured output tool was called**: Route to termination (instead of looping).
 - **If no tool calls and no structured output**: Terminate.
 
-### Phase 3: Tool Execution
+### Phase 4: Tool Execution (If Needed)
 
 If routing to tools, the agent:
 
@@ -108,7 +128,7 @@ If routing to tools, the agent:
    - If a structured output tool completed successfully → terminate.
    - Otherwise → loop back to `before_model`.
 
-### Loop Termination
+### Phase 5: Termination (After Loop)
 
 The agent stops when:
 

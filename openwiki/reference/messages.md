@@ -1,28 +1,36 @@
 ---
 type: "API Reference"
 title: "Messages API Reference"
-description: "Complete API reference for LangChain message types, serialization utilities, content blocks, and notification metadata functions for marking system-generated messages in conversations."
-tags: ["messages", "api", "serialization", "notification-metadata", "content-blocks"]
+description: "Complete API reference for LangChain message types, content blocks, serialization utilities, block translators, and notification metadata for constructing and processing language model conversations."
+tags: ["messages", "api", "serialization", "content-blocks", "streaming", "block-translators"]
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-13T08:16:35.902Z
+    at: 2026-12-12T08:18:11.243Z
 sources:
+  - id: openwiki-source-77dc1fb726463969f9d53658
+    resource: repo://libs/core/langchain_core/messages/ai.py
+  - id: openwiki-source-b32b84365d17276620c41ebc
+    resource: repo://libs/core/langchain_core/messages/base.py
+  - id: openwiki-source-2e77747f30fe980d17d5d1a2
+    resource: repo://libs/core/langchain_core/messages/block_translators/__init__.py
   - id: openwiki-source-85004ebd4eba7aec1e145503
     resource: repo://libs/langchain/langchain_classic/schema/messages.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-13T08:16:35.902Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-12T08:18:11.243Z" }
 ---
 
 # Messages API Reference
 
-This reference documents the public APIs for working with messages in LangChain: message types, serialization/deserialization functions, content block structures, utility functions for filtering and merging, and notification metadata for marking system-generated messages.
+This reference documents the public APIs for working with messages in LangChain: message types (including streaming variants), content blocks, serialization, block translators for provider-specific conversion, utility functions for filtering and merging, and notification metadata for marking system-generated messages.
 
 ## Overview
 
 Messages are the fundamental I/O abstraction for language model interactions. The API provides:
 
 - **Message types**: `BaseMessage`, `HumanMessage`, `AIMessage`, `SystemMessage`, `ToolMessage`, `ChatMessage`, `FunctionMessage`, `RemoveMessage`, and streaming variants
-- **Serialization**: `message_to_dict()`, `messages_to_dict()`, `messages_from_dict()`, `_message_from_dict()`
+- **Streaming protocol**: `BaseMessageChunk` and chunk variants that merge intelligently via `+` operator
 - **Content blocks**: Standardized multimodal content (text, images, audio, video, files, tool calls, reasoning, refusals)
+- **Block translators**: Provider-specific converters to and from standard content blocks (OpenAI, Anthropic, Google, Bedrock, etc.)
+- **Serialization**: `message_to_dict()`, `messages_to_dict()`, `messages_from_dict()`, `_message_from_dict()`
 - **Utilities**: `filter_messages()`, `merge_message_runs()`, `message_chunk_to_message()`, `trim_messages()`, `get_buffer_string()`
 - **Notification metadata**: `NotificationMetadata`, `add_notification_metadata()`, `get_notification_metadata()` for marking agent-added messages
 
@@ -87,8 +95,8 @@ class BaseMessage:
 **Key methods and properties**:
 
 - `is_lc_serializable()` → `True`: Messages are always serializable
-- `.text` property: Extracts text content from both string and list-based content
-- `.content_blocks` property: Parses message content into typed `ContentBlock` objects
+- `.text` property: Extracts text content from both string and list-based content (backward compatible via `TextAccessor`)
+- `.content_blocks` property: Parses message content into typed `ContentBlock` objects, using provider-specific translators when available
 - `model_copy(update={...})`: Create a shallow copy with updated fields
 - `model_dump()`: Convert to a plain dict for serialization
 
@@ -140,7 +148,16 @@ msg = AIMessage(
     usage_metadata={
         "input_tokens": 350,
         "output_tokens": 240,
-        "total_tokens": 590
+        "total_tokens": 590,
+        "input_token_details": {
+            "audio": 10,
+            "cache_creation": 200,
+            "cache_read": 100,
+        },
+        "output_token_details": {
+            "audio": 5,
+            "reasoning": 50,
+        }
     }
 )
 ```
@@ -234,6 +251,65 @@ remove = RemoveMessage(id="msg_to_delete")
 - **`type`**: Always `"remove"`
 - Cannot contain `content`; raises `ValueError` if provided
 
+## Streaming Protocol: Message Chunks
+
+Message chunks enable efficient streaming from language models and are designed to merge intelligently during accumulation.
+
+### BaseMessageChunk
+
+Base class for streaming messages. Chunks support concatenation via `+`:
+
+```python
+from langchain_core.messages import AIMessageChunk
+
+chunk1 = AIMessageChunk(content="Hello")
+chunk2 = AIMessageChunk(content=" World")
+
+merged = chunk1 + chunk2
+# merged.content == "Hello World"
+```
+
+**Merging behavior**:
+- String content concatenates directly
+- List content (content blocks) merges via utility functions that handle nested structures
+- `additional_kwargs` and `response_metadata` merge intelligently, combining dicts
+- For `AIMessageChunk`: tool call chunks with matching non-`None` `index` merge their `args` strings
+
+### AIMessageChunk
+
+Streaming AI message with chunked tool calls:
+
+```python
+from langchain_core.messages import AIMessageChunk
+
+# Content chunk
+chunk = AIMessageChunk(content="Thinking...")
+
+# Tool call chunk (during streaming)
+chunk = AIMessageChunk(
+    content="",
+    tool_call_chunks=[
+        {
+            "type": "tool_call_chunk",
+            "id": "call_1",
+            "name": "search",
+            "args": '{"query": "py',  # JSON fragment
+            "index": 0,  # Used for merging
+        }
+    ]
+)
+
+# Accumulate chunks
+accumulated = chunk1 + chunk2 + chunk3
+# When all chunks received, tool_calls property parses completed JSON
+```
+
+**Unique fields**:
+- **`tool_call_chunks`**: `list[ToolCallChunk]` — Streaming tool call data
+- **`chunk_position`**: `Literal["last"] | None` — Marks final chunk; triggers tool call completion
+
+**Streaming completion**: When `chunk_position == "last"`, tool call chunks are parsed into complete `tool_calls`.
+
 ## Serialization
 
 ### message_to_dict()
@@ -313,6 +389,22 @@ msg = _message_from_dict({
 ## Content Blocks
 
 Content blocks represent standardized, provider-agnostic message content. Each block is a `TypedDict` with a `type` discriminator.
+
+The `.content_blocks` property on `BaseMessage` automatically handles provider-specific translation:
+
+```python
+from langchain_core.messages import AIMessage
+
+msg = AIMessage(
+    content=[{"type": "text", "text": "Hello"}],
+    response_metadata={"model_provider": "openai"}
+)
+
+# Uses OpenAI translator if provider is set
+blocks = msg.content_blocks
+```
+
+If a provider-specific translator is registered and available, it converts native provider output to standard content blocks. Otherwise, best-effort parsing is used.
 
 ### TextContentBlock
 
@@ -450,6 +542,104 @@ block: NonStandardContentBlock = {
     "type": "custom_provider_type",
     "value": {...},  # Provider-specific structure
 }
+```
+
+## Block Translators
+
+Block translators convert between provider-specific content formats and the standard LangChain content block format. This allows applications to work with a unified content model while supporting any LLM provider.
+
+### Registration and Discovery
+
+Translators are registered per provider in `PROVIDER_TRANSLATORS`:
+
+```python
+from langchain_core.messages.block_translators import (
+    register_translator,
+    get_translator,
+)
+
+# Get translator for a provider
+translator = get_translator("openai")
+# translator = {
+#     "translate_content": <function>,
+#     "translate_content_chunk": <function>,
+# }
+
+# Register a custom translator
+def translate_custom_content(message):
+    # Convert message.content (provider-specific) to list[ContentBlock]
+    return [...]
+
+register_translator(
+    provider="custom_provider",
+    translate_content=translate_custom_content,
+    translate_content_chunk=translate_custom_content_chunk,
+)
+```
+
+### Built-in Translators
+
+LangChain provides translators for major providers:
+
+- **OpenAI** (`openai`): Translates chat completion and vision format
+- **Anthropic** (`anthropic`): Converts native Anthropic content format
+- **Google GenAI** (`google_genai`): Handles Google AI format
+- **Google Vertex AI** (`google_vertexai`): Vertex AI specific format
+- **AWS Bedrock** (`bedrock`, `bedrock_converse`): Bedrock conversation format
+- **Groq** (`groq`): Groq LLM format
+
+### Custom Provider Integration
+
+To integrate a custom provider:
+
+1. **Implement translator functions**:
+
+```python
+from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.messages.content import ContentBlock
+
+def translate_content(message: AIMessage) -> list[ContentBlock]:
+    """Convert message.content (provider format) to standard blocks."""
+    blocks = []
+    # Parse message.content (provider-specific format)
+    if isinstance(message.content, str):
+        blocks.append({"type": "text", "text": message.content})
+    elif isinstance(message.content, list):
+        for item in message.content:
+            # Convert each item based on provider schema
+            ...
+    return blocks
+
+def translate_content_chunk(chunk: AIMessageChunk) -> list[ContentBlock]:
+    """Convert chunk content to standard blocks (may be partial)."""
+    # Similar logic for streaming
+    ...
+```
+
+2. **Register the translator**:
+
+```python
+from langchain_core.messages.block_translators import register_translator
+
+register_translator(
+    provider="my_provider",
+    translate_content=translate_content,
+    translate_content_chunk=translate_content_chunk,
+)
+```
+
+3. **Use in messages**:
+
+```python
+from langchain_core.messages import AIMessage
+
+msg = AIMessage(
+    content=[...],  # Provider-specific format
+    response_metadata={"model_provider": "my_provider"}
+)
+
+# Automatic translation via .content_blocks
+blocks = msg.content_blocks  # Uses translator
 ```
 
 ## Tool Calling
@@ -1099,7 +1289,7 @@ print(updated_dicts[0]["data"]["additional_kwargs"])
 
 2. **Notification metadata only for HumanMessage**: Only call `add_notification_metadata()` on `HumanMessage` instances. It is designed to mark user-like input that was actually generated by the system.
 
-3. **Content blocks over raw dicts**: Prefer `.content_blocks` property for accessing structured content instead of manually parsing raw content lists.
+3. **Content blocks over raw dicts**: Prefer `.content_blocks` property for accessing structured content instead of manually parsing raw content lists. It automatically uses provider-specific translators.
 
 4. **Message filtering before inference**: Use `filter_messages()` to remove internal metadata (tool calls, artifacts) before sending to downstream models.
 
@@ -1110,3 +1300,5 @@ print(updated_dicts[0]["data"]["additional_kwargs"])
 7. **Metadata for auditability**: Use notification metadata to mark and track system-generated input, but do not rely on it for security decisions.
 
 8. **Chunk accumulation**: When streaming, accumulate `MessageChunk` objects (using `+`) until streaming is complete, then convert to non-chunk messages via `message_chunk_to_message()`.
+
+9. **Provider-specific translation**: Set `model_provider` in `response_metadata` when available; this enables `.content_blocks` to use registered translators for more accurate content conversion.

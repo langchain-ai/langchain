@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fbacf67a381cdb56cedfbe54cf4799a44886dbca769dbef905cb9ddb4b07b01f",
+  "pageVersion": "sha256:e82b4291c8d7b26d12afaa2769ceaf69e117225ed4bff3ba09c8ced8725f0efa",
   "claims": [
     {
       "id": "claim_3ad3740cfbd545d8ba64cdf277cd6364",
@@ -12,7 +12,7 @@
         },
         {
           "resource": "repo://libs/partners/anthropic/langchain_anthropic/chat_models.py",
-          "version": "repo-file-v1:sha256:7094e423deafc61dca6d354448f298006bd0aa324a79559ddb4cd9c1ccf606d1"
+          "version": "repo-file-v1:sha256:de4cbb6bd443678d476cdfa5f816dd924890b86b7ab9ab6c79cb825b7c17998b"
         },
         {
           "resource": "repo://libs/partners/openai/langchain_openai/__init__.py",
@@ -85,6 +85,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-07T08:19:44.984Z"
+    "at": "2026-12-12T08:18:11.243Z"
   }
 }

@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:dfa75c224982674243f574d4ac37c041929e7ed2b6f7039e28ae1d3ecfc050fd",
+  "pageVersion": "sha256:3cd24ae4b0c49982123b4e47cf05923af7a300d22a7dc17e0ef2284f2e090ace",
   "claims": [
     {
       "id": "claim_87d5d462354440a7bccb6dbe992c60d3",
-      "statement": "BaseChatModel.stream() yields AIMessageChunk objects as they are produced, checking streaming support via _should_stream() and falling back to invoke() if not supported. It manages the callback lifecycle: on_chat_model_start at initiation (line 827), on_llm_new_token per chunk (line 867), and on_llm_end or on_llm_error at completion. A final empty chunk with chunk_position='last' is yielded to signal stream completion and finalize tool call chunks.",
+      "statement": "BaseChatModel.stream() yields AIMessageChunk objects as they are produced, checking streaming support via _should_stream(async_api=False) and falling back to invoke() if not supported. It manages the callback lifecycle: on_chat_model_start at initiation (line 943), on_llm_new_token per chunk (line 983), and on_llm_end or on_llm_error at completion. A final empty chunk with chunk_position='last' is yielded to signal stream completion and finalize tool call chunks. Stream completeness is validated via _raise_if_stream_incomplete() when require_finish_signal=True.",
       "evidence": [
         {
-          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L781-L913",
-          "version": "repo-lines-v1:sha256:06be6d309850084579d5333ee0e4c9e751b652357d5bf39ad736f27c7b78b6c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2ZDAyZmNjYzVhNWFhZDlkMmZkZjc1NmZjN2ZlNjkzNDBmMWQzNzgwMTc0MDE2NjM4MzI0MGMzZWE2YzFmNDRmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJkY2QzNjk0NWMxOWUwNDMwZjU4OTFkNWM0NDU3MzEyNTlhOWQ4MjJhMjFmYWFiNWNjMjZmNWNlMmE2YjU0YTkzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxYWFjOTNhNjQzOWE2NDQxYTAyMTUwYzIyNmQ4MzdmYTI1YTQ2YzI1YTY3NzkzYjQyYjQ2YTVhMjk0ZjhkZTM4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNzE4MGY2YWMyMmI1N2I1ZDI1N2FhMWYwMTljNmU2ODhlNjgxMDYxNGI4MTRhNTc4M2ZlOWViMzcyNDVlMzdmIn0"
+          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L897-L1032",
+          "version": "repo-lines-v1:sha256:ed4f14d474eb76e1e384407eb70c71df907223cdb9eb213bf7c7214b4055e5f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2ZDAyZmNjYzVhNWFhZDlkMmZkZjc1NmZjN2ZlNjkzNDBmMWQzNzgwMTc0MDE2NjM4MzI0MGMzZWE2YzFmNDRmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxYWFjOTNhNjQzOWE2NDQxYTAyMTUwYzIyNmQ4MzdmYTI1YTQ2YzI1YTY3NzkzYjQyYjQ2YTVhMjk0ZjhkZTM4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2MWRlNTAwZjdhMmRmNzQ1ZGFjN2NjYzYzZDlmMGFhNzNlNTRjY2EwNTc5ZmE1YjRhNzI1MjI4YzQ4MjBlMjBiIn0"
         }
       ]
     },
     {
       "id": "claim_6325590438b0489892a1599786f86f7e",
-      "statement": "BaseChatModel.astream() is the async variant of stream(), mirroring synchronous logic but using async/await for callbacks and AsyncCallbackManager. It iterates via async for over self._astream() and acquires rate limits asynchronously.",
+      "statement": "BaseChatModel.astream() is the async variant of stream(), mirroring synchronous logic but using async/await for callbacks and AsyncCallbackManager. It iterates via async for over self._astream() (line 1104), acquires rate limits asynchronously (line 1093), fires on_llm_new_token with await (line 1126), checks stream completeness (line 1131), yields final chunk with chunk_position='last' (lines 1134-1150), and manages callback lifecycle with await on_llm_end or on_llm_error (lines 1151-1172).",
       "evidence": [
         {
-          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L916-L1052",
-          "version": "repo-lines-v1:sha256:769f8f41feebf6cf87de46cee33c958ee31608710bccc194995004ffd24f491c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzNGU4YzYzMWQ3M2ZkMDAzMjFkNmUyY2IyNzUwZWE2M2VhYmVlOGIzNjc2YmMwYTEzZjMwZmQ1NDY0NjUwM2NiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1OTA5YTUzYTYxOGQwMjhlMWQzMDAwYzBhN2FiY2VlY2JlNWZiMzdmNGU1MTFlZmU0NjY0M2ZhZDZlNjY4NzJmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3Mjc2ZmE5ODdiZGNkNTJkOTZhNjQ5YjNiNTcyYmRiMjZiOWU5MjcxYTNmMjljZjc0MTI1NDBkNzM1YjJkM2Q0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI5ZGYxYTdhNTVlNzBlNDQ2YzhjY2RkYzkxZjRjOWY2ZDg5YTc4ZmVjMDNlZTQyN2U1MTA5MWVkOGRhMmJiYzM5In0"
+          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L1034-L1172",
+          "version": "repo-lines-v1:sha256:2305a8bf53d9e32d4a2c64198dcaf3838b484c6e47ce6d33e707b473c9e80bae:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzNGU4YzYzMWQ3M2ZkMDAzMjFkNmUyY2IyNzUwZWE2M2VhYmVlOGIzNjc2YmMwYTEzZjMwZmQ1NDY0NjUwM2NiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1OTA5YTUzYTYxOGQwMjhlMWQzMDAwYzBhN2FiY2VlY2JlNWZiMzdmNGU1MTFlZmU0NjY0M2ZhZDZlNjY4NzJmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3Mjc2ZmE5ODdiZGNkNTJkOTZhNjQ5YjNiNTcyYmRiMjZiOWU5MjcxYTNmMjljZjc0MTI1NDBkNzM1YjJkM2Q0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI5ZGYxYTdhNTVlNzBlNDQ2YzhjY2RkYzkxZjRjOWY2ZDg5YTc4ZmVjMDNlZTQyN2U1MTA5MWVkOGRhMmJiYzM5In0"
         }
       ]
     },
@@ -78,11 +78,11 @@
     },
     {
       "id": "claim_0888246b7f1c4834a3af1a55fc2f1009",
-      "statement": "invoke() waits for the entire model response before returning, consuming no intermediate memory but blocking responsiveness. stream() yields the first token as soon as available, enabling real-time feedback in interactive applications. The model produces tokens at the same rate in both cases; the difference is when tokens are delivered to the caller.",
+      "statement": "invoke() waits for the entire model response before returning, consuming no intermediate memory but blocking responsiveness. stream() yields the first token as soon as available (line 985), enabling real-time feedback in interactive applications. The model produces tokens at the same rate in both cases; the difference is when tokens are delivered to the caller.",
       "evidence": [
         {
-          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L781-L913",
-          "version": "repo-lines-v1:sha256:06be6d309850084579d5333ee0e4c9e751b652357d5bf39ad736f27c7b78b6c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2ZDAyZmNjYzVhNWFhZDlkMmZkZjc1NmZjN2ZlNjkzNDBmMWQzNzgwMTc0MDE2NjM4MzI0MGMzZWE2YzFmNDRmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJkY2QzNjk0NWMxOWUwNDMwZjU4OTFkNWM0NDU3MzEyNTlhOWQ4MjJhMjFmYWFiNWNjMjZmNWNlMmE2YjU0YTkzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxYWFjOTNhNjQzOWE2NDQxYTAyMTUwYzIyNmQ4MzdmYTI1YTQ2YzI1YTY3NzkzYjQyYjQ2YTVhMjk0ZjhkZTM4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNzE4MGY2YWMyMmI1N2I1ZDI1N2FhMWYwMTljNmU2ODhlNjgxMDYxNGI4MTRhNTc4M2ZlOWViMzcyNDVlMzdmIn0"
+          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L897-L1032",
+          "version": "repo-lines-v1:sha256:ed4f14d474eb76e1e384407eb70c71df907223cdb9eb213bf7c7214b4055e5f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2ZDAyZmNjYzVhNWFhZDlkMmZkZjc1NmZjN2ZlNjkzNDBmMWQzNzgwMTc0MDE2NjM4MzI0MGMzZWE2YzFmNDRmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxYWFjOTNhNjQzOWE2NDQxYTAyMTUwYzIyNmQ4MzdmYTI1YTQ2YzI1YTY3NzkzYjQyYjQ2YTVhMjk0ZjhkZTM4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2MWRlNTAwZjdhMmRmNzQ1ZGFjN2NjYzYzZDlmMGFhNzNlNTRjY2EwNTc5ZmE1YjRhNzI1MjI4YzQ4MjBlMjBiIn0"
         }
       ]
     },
@@ -98,15 +98,15 @@
     },
     {
       "id": "claim_6019aef1fe5d4c46b2d814b6739259f9",
-      "statement": "BaseChatModel.stream_events(version='v3') returns ChatModelStream, which exposes typed projection properties (.text, .reasoning, .tool_calls, .output) that accumulate protocol events. The .output projection provides the final assembled AIMessage; usage information is accessed via .output.usage_metadata. This is distinct from token streaming and fires on_stream_event callbacks for each protocol event, providing detailed event-level visibility into streaming operations.",
+      "statement": "BaseChatModel.stream_events(version='v3') returns ChatModelStream, which exposes typed projection properties (.text, .reasoning, .tool_calls, .output) that accumulate protocol events. The .output projection provides the final assembled AIMessage; usage information is accessed via .output.usage_metadata. This is distinct from token streaming (stream() / astream()) and fires on_stream_event callbacks for each protocol event, providing detailed event-level visibility into streaming operations. The v3 streaming API is deprecated since langchain-core 1.10.0.",
       "evidence": [
         {
-          "resource": "repo://libs/core/langchain_core/language_models/chat_model_stream.py#L1200-L1309",
-          "version": "repo-lines-v1:sha256:300b3b3e071c987a2c5f4eb9941c494a56f5394d7f0240f41fbd5994f0b23c1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxZmQwZDA5NTU4YTYwODFlNjE1MzdlMTJlYTE4ZWUzMTI2OTU3MzAxNmVlZTA3OTlmY2ZiODg5Y2QwMzc1ZDdmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2YmE4YmNiNTQ0Y2VjZTk4MmJkYTRmNDJkNjQ2Njk5ZmFmNDNlY2FjYzgyZTYzNzUxMTZmYzlmMzYxZjlkYzJkIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwODI2NzZjODg4YzFhNGQ5ZmE3NzJmY2RjMzAyZjc3M2JjNzI5MGVlYmZmOWRhMzZhMzlmNDRjMzIxMTk4Mzg1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0Y2U2OGU4ZmViOTdiNDVkOTg5OWY5YjM2NDAyOTM0N2M0ZjgxZDQ4MWIyZWM1YzhiNDkyOWE1YmVkZjRhZTY1In0"
+          "resource": "repo://libs/core/langchain_core/language_models/chat_model_stream.py#L1200-L1316",
+          "version": "repo-lines-v1:sha256:a00e6dd4a217de35cbc2ffb7a23290049d26b68e478102372cec2215c65d88ab:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxZmQwZDA5NTU4YTYwODFlNjE1MzdlMTJlYTE4ZWUzMTI2OTU3MzAxNmVlZTA3OTlmY2ZiODg5Y2QwMzc1ZDdmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2YmE4YmNiNTQ0Y2VjZTk4MmJkYTRmNDJkNjQ2Njk5ZmFmNDNlY2FjYzgyZTYzNzUxMTZmYzlmMzYxZjlkYzJkIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwODI2NzZjODg4YzFhNGQ5ZmE3NzJmY2RjMzAyZjc3M2JjNzI5MGVlYmZmOWRhMzZhMzlmNDRjMzIxMTk4Mzg1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0Y2U2OGU4ZmViOTdiNDVkOTg5OWY5YjM2NDAyOTM0N2M0ZjgxZDQ4MWIyZWM1YzhiNDkyOWE1YmVkZjRhZTY1In0"
         },
         {
-          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L1369-L1422",
-          "version": "repo-lines-v1:sha256:964782f8af3d1b911e4ebfb1400c95c990451188266e91021b09ab336e3b2a5e:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYmI2ZDFmYzMxYjdhMTg3YTczYzQ4NmI5MTNlMjMzYjEyMWIzZmQ0ZTI3MGI5M2JiOGVjZWY4YTYzNzBjMjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4NDZlMGVkNGU4M2E1MWNjZDBkYmZlMzdjMmU0NjQxZTBhMjA2NDdhOWM3MDkzMWY5YzhmYTc1YmRiNzMxNmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU2MWI5OTdlNDViN2Y5Nzk3MjY3ZGNjNDY1ODdhOGI4OTFhZThiM2ZkZmY0NWU4OGEzY2YyZmFjOWJhNzZiYmYifQ"
+          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L1497-L1540",
+          "version": "repo-lines-v1:sha256:a0eb19a2b1e1944ad6ef802341b85a05adf6b9894607f1b72cb7088142b64ebf:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYmI2ZDFmYzMxYjdhMTg3YTczYzQ4NmI5MTNlMjMzYjEyMWIzZmQ0ZTI3MGI5M2JiOGVjZWY4YTYzNzBjMjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlNGU4YWNlYjgyYzI1NjFmNDEwODA5ZDA5ZjkyZmIyYmRhOWYzMWY3MWNmZjk2YzcxMzMyMWQ0ZDVlYjY2YzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4NDZlMGVkNGU4M2E1MWNjZDBkYmZlMzdjMmU0NjQxZTBhMjA2NDdhOWM3MDkzMWY5YzhmYTc1YmRiNzMxNmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM1MzM2YzY2ZTJhYTZiNmExNDkxM2M4OTI2ZDlkZjE4NzQ1NTZjZmJmZmZmMjFjYjg1NDdhNzJjZmUxNDM3OGUifQ"
         }
       ]
     },
@@ -184,15 +184,15 @@
     },
     {
       "id": "claim_ae44c1b200d14618acc3f4b493058651",
-      "statement": "During streaming, the callback lifecycle fires on_chat_model_start at initiation, on_llm_new_token for each chunk (passing token string/content blocks, full chunk object, run_id, parent_run_id, and tags), accumulates chunks in memory, and fires on_llm_end with merged result on success or on_llm_error with partial accumulation on failure. LangSmith automatically captures this lifecycle for token-level observability.",
+      "statement": "During streaming, the callback lifecycle fires on_chat_model_start at initiation (line 943), on_llm_new_token for each chunk (line 983, passing token string/content blocks, full chunk object with response_metadata and tool_call_chunks, run_id, parent_run_id, and tags), accumulates chunks in memory (line 984), and fires on_llm_end with merged result on success (line 1031) or on_llm_error with partial accumulation on failure (lines 1009-1023). LangSmith automatically captures this lifecycle for token-level observability.",
       "evidence": [
         {
           "resource": "repo://libs/core/langchain_core/callbacks/base.py#L65-L88",
           "version": "repo-lines-v1:sha256:e4bed7227dc627f01db18cbf919a34691f2f85f4e0b4ead3a90c7dc43ae5f17e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4MTNjMjlmY2U0NTdjZDgwNGMwZWQ0NjRjZDE5ZThjZjE5MjFkZjMxMGExNmY0MTAzMzc1NWNhZjM1NjM3ZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwZGUyNTg3MTk2MTQ5MjYwNzFjOGZiMTlmZDg2NjE1MDU1NWYxYjAxMzU0ZjhjZDE2MDNhMTA5YTdkZGFlNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmMTA5NTBiNWFmZGI1NGU1NDc1NWM3MzNiYWI5ZTliMjc2N2JkZjBiMWJmNjdlNWY5NzUyMzY3YjVhNDg3ZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1NGJmYWQyNTY4MDMxOGIwMTEzYzljYWFiZTA1MjczOTc2YmQ2NDMyMGI5ZmVhMTM5ODNjOWJkY2ZkNWZiOWYifQ"
         },
         {
-          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L827-L913",
-          "version": "repo-lines-v1:sha256:092a801a8044288809d76e2b7c73bfb534c05838fb360981cdc6358b0a1dc425:eyJzZWxlY3RlZExpbmVDb3VudCI6ODcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjOTQ0N2JjMmFjN2Y0YTBhNGE3MzJiMmVhNGI1ZDIwNjYwOWNmOWI2N2NkNmY3NWUyOTFiYmQ1MDNiYzZhZTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjZDM2OTQ1YzE5ZTA0MzBmNTg5MWQ1YzQ0NTczMTI1OWE5ZDgyMmEyMWZhYWI1Y2MyNmY1Y2UyYTZiNTRhOTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ1NDNiZDUzN2M1Y2FjN2NjYzQ3ZGVmOTE2M2ZjZWI3YWI5NWZhNTE1YTcxZWU1MWU5ZTZkM2IwYzhmODk5YWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3MTgwZjZhYzIyYjU3YjVkMjU3YWExZjAxOWM2ZTY4OGU2ODEwNjE0YjgxNGE1NzgzZmU5ZWIzNzI0NWUzN2YifQ"
+          "resource": "repo://libs/core/langchain_core/language_models/chat_models.py#L897-L1032",
+          "version": "repo-lines-v1:sha256:ed4f14d474eb76e1e384407eb70c71df907223cdb9eb213bf7c7214b4055e5f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2ZDAyZmNjYzVhNWFhZDlkMmZkZjc1NmZjN2ZlNjkzNDBmMWQzNzgwMTc0MDE2NjM4MzI0MGMzZWE2YzFmNDRmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxYWFjOTNhNjQzOWE2NDQxYTAyMTUwYzIyNmQ4MzdmYTI1YTQ2YzI1YTY3NzkzYjQyYjQ2YTVhMjk0ZjhkZTM4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2MWRlNTAwZjdhMmRmNzQ1ZGFjN2NjYzYzZDlmMGFhNzNlNTRjY2EwNTc5ZmE1YjRhNzI1MjI4YzQ4MjBlMjBiIn0"
         }
       ]
     },
@@ -213,6 +213,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-07T08:19:44.984Z"
+    "at": "2026-12-12T08:18:11.243Z"
   }
 }

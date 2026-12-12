@@ -3,9 +3,6 @@ type: Concept
 title: "Callbacks: Instrumentation & Observability"
 description: "Callbacks are an event-driven instrumentation system that enables monitoring, tracing, and custom logic in LangChain applications. Handler classes respond to component lifecycle events (start/end/error), managers coordinate dispatch and context propagation (tags, metadata, run IDs), and built-in handlers integrate with LangSmith for production tracing."
 tags: [callbacks, observability, tracing, langsmith, run_id, instrumentation]
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-11-18T08:17:15.497Z
 sources:
   - id: openwiki-source-96c73d2c05223b0b46abdbe9
     resource: repo://libs/core/langchain_core/callbacks/__init__.py
@@ -22,6 +19,9 @@ sources:
   - id: openwiki-source-bfd8b1aa6ad00852a2e99762
     resource: repo://libs/core/langchain_core/tracers/context.py
 generated: { by: "openwiki/0.5.0", at: "2026-11-18T08:17:15.497Z" }
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-12T08:18:11.243Z
 ---
 
 ## Overview

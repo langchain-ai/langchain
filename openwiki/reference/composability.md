@@ -14,10 +14,10 @@ sources:
     resource: repo://libs/langchain_v1/langchain/agents/middleware/types.py
   - id: openwiki-source-363977308087d996c7530860
     resource: repo://libs/langchain_v1/tests/unit_tests/agents/test_subagent_transformer.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-13T08:16:35.902Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-12T08:18:11.243Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
+    at: 2026-12-12T08:18:11.243Z
 ---
 
 ## Overview
@@ -194,7 +194,7 @@ class ToolCallRequest:
 
 ## Decorator-based Middleware
 
-Lightweight middleware can be created with decorators; each wraps a function to auto-generate an `AgentMiddleware` subclass.
+Lightweight middleware can be created with function decorators; each auto-generates an `AgentMiddleware` subclass. Decorators support both sync and async functions automatically and can accept optional parameters for configuration.
 
 ### `@before_model`
 
@@ -206,10 +206,13 @@ def my_hook(state: MyState, runtime: Runtime[ContextT]) -> dict | Command | None
     return None
 ```
 
+Runs before each model invocation. Parameters:
 - `state_schema`: Custom state type (defaults to `AgentState`)
 - `tools`: List of tools registered by this middleware
-- `can_jump_to`: Valid destinations for routing (enables conditional edges in graph)
-- `name`: Middleware identifier
+- `can_jump_to`: Valid destinations for routing (enables conditional edges in graph); values are `'tools'`, `'model'`, `'end'`
+- `name`: Middleware identifier (defaults to function name)
+
+Can return `dict` for state updates, `Command` for control flow, or `None`.
 
 ### `@after_model`
 
@@ -220,7 +223,7 @@ async def after_hook(state: AgentState, runtime: Runtime) -> None:
     print(f"Model returned: {last_msg}")
 ```
 
-Same parameters as `@before_model`.
+Runs after each model invocation. Accepts same parameters as `@before_model`. Can inspect structured output or filter tool calls via state updates.
 
 ### `@before_agent` / `@after_agent`
 
@@ -230,17 +233,9 @@ async def init_agent(state: AgentState, runtime: Runtime) -> None:
     runtime.stream_writer({"type": "status", "message": "Starting..."})
 ```
 
-Runs once at agent start/end. Useful for setup, teardown, and streaming custom events.
+Runs once at agent start/end respectively. Useful for setup, teardown, and streaming custom events via `runtime.stream_writer()`. Supports same decorator parameters as `@before_model`.
 
-### `@dynamic_prompt`
 
-```python
-@dynamic_prompt
-def get_system_message(request: ModelRequest[ContextT]) -> str | SystemMessage:
-    return f"You are an expert in {request.state.get('domain', 'general')}"
-```
-
-Returns the system message to inject before each model call (overriding static `system_prompt`).
 
 ### `@wrap_model_call`
 
@@ -256,7 +251,7 @@ def retry_on_error(request: ModelRequest, handler: Callable) -> ModelResponse:
             print(f"Retry {attempt + 1}")
 ```
 
-Standalone function decorator for intercepting model calls without a full middleware class.
+Standalone function decorator for intercepting model calls. Supports both sync and async functions; decorators auto-handle both paths. Can return `ModelResponse`, `AIMessage` (converted automatically), or `ExtendedModelResponse` for state mutations.
 
 ### `@wrap_tool_call`
 
@@ -269,7 +264,30 @@ def validate_tool_args(request: ToolCallRequest, handler: Callable) -> ToolMessa
     return handler(request)
 ```
 
-Standalone function decorator for intercepting tool execution.
+Standalone function decorator for intercepting tool execution. Supports both sync and async functions. Can modify `request` via `request.override(tool_call=..., tool=...)` or call `handler` multiple times for retry logic.
+
+### `@dynamic_prompt`
+
+```python
+@dynamic_prompt
+def get_system_message(request: ModelRequest[ContextT]) -> str | SystemMessage:
+    return f"You are an expert in {request.state.get('domain', 'general')}"
+```
+
+Returns the system message to inject before each model call (overriding static `system_prompt`). Accepts `ModelRequest` with access to state and runtime context. Supports both sync and async functions.
+
+### `@hook_config`
+
+```python
+class MyMiddleware(AgentMiddleware):
+    @hook_config(can_jump_to=["end", "model"])
+    def before_model(self, state: AgentState) -> dict[str, Any] | None:
+        if some_condition(state):
+            return {"jump_to": "end"}
+        return None
+```
+
+Decorator for use on `before_model` or `after_model` class methods to specify valid jump destinations, establishing conditional edges in the agent graph. Alternative to passing `can_jump_to` parameter to function decorators.
 
 ---
 
