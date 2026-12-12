@@ -1001,6 +1001,11 @@ class QdrantVectorStore(VectorStore):
         """Normalize the distance to a score on a scale `[0, 1]`."""
         return (distance + 1.0) / 2.0
 
+    @staticmethod
+    def _manhattan_relevance_score_fn(distance: float) -> float:
+        """Normalize the distance to a score on a scale `[0, 1]`."""
+        return 1.0 / (1.0 + distance)
+
     def _select_relevance_score_fn(self) -> Callable[[float], float]:
         """Your "correct" relevance function may differ depending on a few things.
 
@@ -1016,7 +1021,9 @@ class QdrantVectorStore(VectorStore):
             return self._max_inner_product_relevance_score_fn
         if self.distance == models.Distance.EUCLID:
             return self._euclidean_relevance_score_fn
-        msg = "Unknown distance strategy, must be COSINE, DOT, or EUCLID."
+        if self.distance == models.Distance.MANHATTAN:
+            return self._manhattan_relevance_score_fn
+        msg = "Unknown distance strategy, must be COSINE, DOT, EUCLID, or MANHATTAN."
         raise ValueError(msg)
 
     @classmethod
