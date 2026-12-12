@@ -563,7 +563,12 @@ class MakeASandwich(BaseModel):
 
 
 def test_tool_use() -> None:
-    llm = ChatOpenAI(model="gpt-6-luna", reasoning_effort="none", temperature=0)
+    llm = ChatOpenAI(
+        model="gpt-6-luna",
+        reasoning_effort="none",
+        temperature=0,
+        use_responses_api=False,
+    )
     llm_with_tool = llm.bind_tools(tools=[GenerateUsername], tool_choice=True)
     msgs: list = [HumanMessage("Sally has green hair, what would her username be?")]
     ai_msg = llm_with_tool.invoke(msgs)
