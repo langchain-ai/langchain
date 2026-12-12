@@ -93,7 +93,10 @@ from langchain_openai.chat_models._compat import (
     _convert_to_v03_ai_message,
 )
 from langchain_openai.chat_models.base import (
+    OpenAIInvalidRequestError,
+    OpenAIPermissionDeniedError,
     OpenAIRefusalError,
+    OpenAIStreamPolicyBlockedError,
     OpenAIStreamServerError,
     _construct_lc_result_from_responses_api,
     _construct_responses_api_input,
@@ -5342,6 +5345,107 @@ async def test_openai_in_stream_invalid_request_error_is_unchanged(
     for error in (sync_exc.value, async_exc.value):
         assert type(error) is openai.APIError
         assert error.code == "invalid_function_parameters"
+
+
+_CYBER_FLAG = (
+    "This content was flagged for possible cybersecurity risk. If this seems wrong, "
+    "try rephrasing your request."
+)
+_CYBER_POLICY_ERROR = {
+    "message": _CYBER_FLAG,
+    "type": "invalid_request_error",
+    "param": None,
+    "code": "cyber_policy",
+}
+
+
+@pytest.mark.parametrize(
+    ("status_code", "sdk_error_cls", "expected_error_cls"),
+    [
+        (400, openai.BadRequestError, OpenAIInvalidRequestError),
+        (403, openai.PermissionDeniedError, OpenAIPermissionDeniedError),
+    ],
+)
+@pytest.mark.parametrize(
+    ("body", "is_refusal"),
+    [
+        (_CYBER_POLICY_ERROR, True),
+        ({**_CYBER_POLICY_ERROR, "code": None}, True),
+        ({"message": "Request rejected", "type": "content_policy_violation"}, True),
+        ({"message": "Request rejected", "error": {"code": "content_filter"}}, True),
+        ({**_CYBER_POLICY_ERROR, "code": "invalid_prompt"}, False),
+        (_INVALID_REQUEST_ERROR, False),
+    ],
+)
+def test_openai_policy_block_is_a_refusal(
+    status_code: int,
+    sdk_error_cls: type[openai.APIStatusError],
+    expected_error_cls: type[openai.APIStatusError],
+    body: dict[str, Any],
+    is_refusal: bool,
+) -> None:
+    """Policy blocks preserve the original error category and add refusal handling."""
+    llm = ChatOpenAI(api_key=SecretStr("test"))
+    error = sdk_error_cls(
+        message=body["message"], response=MagicMock(status_code=status_code), body=body
+    )
+
+    with (  # noqa: PT012
+        patch.object(llm.client, "with_raw_response") as mock_client,
+        pytest.raises(expected_error_cls) as exc_info,
+    ):
+        mock_client.create.side_effect = error
+        llm.invoke("test")
+
+    assert isinstance(exc_info.value, ModelRefusalError) is is_refusal
+    assert exc_info.value.response is error.response
+    assert exc_info.value.body is body
+    assert exc_info.value.__cause__ is error
+    if is_refusal:
+        assert isinstance(exc_info.value, ModelRefusalError)
+        assert exc_info.value.is_retryable is False
+
+
+@pytest.mark.parametrize("use_responses_api", [False, True])
+@pytest.mark.parametrize("code", ["cyber_policy", "content_filter"])
+async def test_openai_in_stream_policy_block_is_a_refusal(
+    use_responses_api: bool, code: str
+) -> None:
+    """A policy block sent mid-stream is raised as a refusal."""
+    policy_error = {**_CYBER_POLICY_ERROR, "message": "Request rejected", "code": code}
+    if use_responses_api:
+        events = [
+            _RESPONSES_CREATED,
+            {"type": "error", "sequence_number": 1, "error": policy_error},
+        ]
+    else:
+        events = [_CHAT_CHUNK, {"error": policy_error}]
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        return _sse_stream(*events)
+
+    async def arespond(request: httpx.Request) -> httpx.Response:
+        return _sse_stream(*events)
+
+    model = ChatOpenAI(
+        model="gpt-4o-mini",
+        api_key=SecretStr("test"),
+        max_retries=0,
+        use_responses_api=use_responses_api,
+        http_client=httpx.Client(transport=httpx.MockTransport(respond)),
+        http_async_client=httpx.AsyncClient(transport=httpx.MockTransport(arespond)),
+    )
+
+    with pytest.raises(ModelRefusalError) as sync_exc:
+        list(model.stream("test"))
+    with pytest.raises(ModelRefusalError) as async_exc:
+        async for _ in model.astream("test"):
+            pass
+
+    for error in (sync_exc.value, async_exc.value):
+        assert isinstance(error, OpenAIStreamPolicyBlockedError)
+        assert error.message == policy_error["message"]
+        assert type(error.__cause__) is openai.APIError
 
 
 def test_metadata_versions() -> None:
