@@ -134,7 +134,7 @@ class TextSplitter(BaseDocumentTransformer, ABC):
             index = 0
             previous_chunk_len = 0
             for chunk in self.split_text(text):
-                metadata = copy.deepcopy(metadatas_[i])
+                metadata = copy.deepcopy(metadatas_[i]) if i < len(metadatas_) else {}
                 if self._add_start_index:
                     offset = index + previous_chunk_len - self._chunk_overlap
                     index = text.find(chunk, max(0, offset))

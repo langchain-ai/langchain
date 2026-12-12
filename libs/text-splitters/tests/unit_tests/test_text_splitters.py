@@ -443,6 +443,19 @@ def test_create_documents_with_metadata() -> None:
     assert docs == expected_docs
 
 
+def test_create_documents_with_fewer_metadatas_than_texts() -> None:
+    """Test that texts without a matching metadata entry get empty metadata."""
+    texts = ["foo bar", "baz"]
+    splitter = CharacterTextSplitter(separator=" ", chunk_size=3, chunk_overlap=0)
+    docs = splitter.create_documents(texts, [{"source": "1"}])
+    expected_docs = [
+        Document(page_content="foo", metadata={"source": "1"}),
+        Document(page_content="bar", metadata={"source": "1"}),
+        Document(page_content="baz", metadata={}),
+    ]
+    assert docs == expected_docs
+
+
 @pytest.mark.parametrize(
     ("splitter", "text", "expected_docs"),
     [
