@@ -3,15 +3,15 @@ type: "Reference"
 title: "MCPAdapter API Reference"
 description: "API reference documentation for MCPAdapter, the main entry point for integrating MCP (Model Context Protocol) servers with LangChain agents, covering target types, method signatures, and lifecycle management."
 tags: [mcp, protocol, tools, adapter, api-reference, fastmcp, langchain]
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-11-13T08:16:35.902Z
 sources:
   - id: openwiki-source-0a3228970b0eadc4bcadbb5d
     resource: repo://libs/langchain_v1/langchain/mcp/adapter.py
   - id: openwiki-source-3cde861e631d90545bbebcaa
     resource: repo://libs/langchain_v1/tests/unit_tests/mcp/test_adapter.py
 generated: { by: "openwiki/0.5.0", at: "2026-11-13T08:16:35.902Z" }
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-12T08:18:11.243Z
 ---
 
 ## Overview

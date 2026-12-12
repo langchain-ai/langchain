@@ -3,15 +3,15 @@ type: API Reference
 title: Agent Factory (create_agent) Reference
 description: Complete reference documentation for the create_agent function signature, all overloads, parameters, return types, and exception types for building LangChain agents.
 tags: [agents, factory, api-reference, create_agent, state-machine]
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-11-18T08:17:15.497Z
 sources:
   - id: openwiki-source-71e882e1ac9757ea8e959a7c
     resource: repo://libs/langchain_v1/langchain/agents/factory.py
   - id: openwiki-source-ec30ab6256dd50cc670919f6
     resource: repo://libs/langchain_v1/langchain/agents/structured_output.py
 generated: { by: "openwiki/0.5.0", at: "2026-11-10T08:17:41.265Z" }
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-12T08:18:11.243Z
 ---
 
 ## Function Signature Overview

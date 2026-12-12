@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4d44d0c43fbb579dd35f7d27ad197924c703e2216cdc6fa613dc745632ffbfe7",
+  "pageVersion": "sha256:b059ca3ab49ece1ff8c320d1cbebcea92513ed45d0d9168d894810d2013b5ffe",
   "claims": [
     {
       "id": "claim_7425c73f5e4c4667b8babba66c3663a0",
@@ -12,7 +12,7 @@
         },
         {
           "resource": "repo://libs/langchain_v1/langchain/__init__.py",
-          "version": "repo-file-v1:sha256:b66cae3920b5db11abceb689775ae3abe866acb97d0516d770903e566451919a"
+          "version": "repo-file-v1:sha256:71edca5ae332fe75b8ee99cf2e532dc43d2f91228fe9956576bca302cba4d775"
         },
         {
           "resource": "repo://libs/partners/openai/langchain_openai/__init__.py",
@@ -30,7 +30,7 @@
         },
         {
           "resource": "repo://libs/core/langchain_core/language_models/chat_models.py",
-          "version": "repo-file-v1:sha256:df7620f86f79306d04cc7245adc590f77705ab9fd07ca5653b0c9123df3007e4"
+          "version": "repo-file-v1:sha256:8b9b89417847b55de2501171525da6427f6ea0fc52d58df32d706626e2a1dffb"
         },
         {
           "resource": "repo://libs/core/langchain_core/messages/__init__.py",
@@ -60,11 +60,11 @@
       "evidence": [
         {
           "resource": "repo://libs/langchain_v1/langchain/agents/factory.py",
-          "version": "repo-file-v1:sha256:0a287d547df87cdc772140e54afdadd0c5c36351d2ee953aa47259f159e595d5"
+          "version": "repo-file-v1:sha256:e4be4bbc46b15c7e4d5855260c5fc5a3d4db2ad9ac3876df7bb0c0e3afdc78ff"
         },
         {
           "resource": "repo://libs/langchain_v1/langchain/agents/middleware/__init__.py",
-          "version": "repo-file-v1:sha256:b442784cecad802b1e49de0766e8a4ed4d230b7e22abde800dc02d063b5231e6"
+          "version": "repo-file-v1:sha256:b6164200053e43163aa0b80d27701c09738974f18c038860acc978311bf9b69a"
         },
         {
           "resource": "repo://libs/langchain_v1/langchain/chat_models/__init__.py",
@@ -152,7 +152,7 @@
       "evidence": [
         {
           "resource": "repo://libs/langchain_v1/langchain/agents/factory.py",
-          "version": "repo-file-v1:sha256:0a287d547df87cdc772140e54afdadd0c5c36351d2ee953aa47259f159e595d5"
+          "version": "repo-file-v1:sha256:e4be4bbc46b15c7e4d5855260c5fc5a3d4db2ad9ac3876df7bb0c0e3afdc78ff"
         }
       ]
     },
@@ -183,6 +183,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-07T08:19:44.984Z"
+    "at": "2026-12-12T08:18:11.243Z"
   }
 }

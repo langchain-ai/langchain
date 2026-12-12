@@ -6,12 +6,16 @@ tags: [integration-tests, testing, vcr-cassettes, pytest, ci-cd, chat-models]
 sources:
   - id: openwiki-source-9069a5dd5fbb579fbd5470ce
     resource: repo://.github/workflows/integration_tests.yml
-  - id: openwiki-source-711811fb8df6b32329091d23
-    resource: repo://libs/partners/openai/tests/integration_tests/chat_models/test_base_standard.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-13T08:16:35.902Z" }
+  - id: openwiki-source-9a9f29414e5bd045f28c0081
+    resource: repo://libs/partners/openai/Makefile
+  - id: openwiki-source-db02c1dda8563ab005cd9d62
+    resource: repo://libs/standard-tests/langchain_tests/conftest.py
+  - id: openwiki-source-f7c26a6473517c7b426ef023
+    resource: repo://libs/standard-tests/langchain_tests/integration_tests/chat_models.py
+generated: { by: "openwiki/0.5.0", at: "2026-12-12T08:18:11.243Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-07T08:19:44.984Z
+    at: 2026-12-12T08:18:11.243Z
 ---
 
 ## Overview
@@ -20,7 +24,7 @@ LangChain integration tests exercise partner library implementations and chat mo
 
 ## Test Classification System
 
-Integration tests are classified into categories using pytest markers, enabling selective execution in different contexts:
+Integration tests are classified into execution contexts using pytest markers and CI environment configuration:
 
 ### VCR-Backed Tests
 
@@ -32,24 +36,24 @@ Tests marked with `@pytest.mark.vcr` use recorded HTTP interactions (VCR cassett
 - Require explicit filtering of sensitive headers (authorization, API keys) before cassette storage
 - Are performed by the `pytest-recording` plugin using custom VCR configuration from `langchain_tests.conftest`
 
-### Scheduled Live Tests
+### Live API Tests (Scheduled Context)
 
-Tests marked with `@pytest.mark.scheduled` execute against live provider APIs:
+Unmarked tests execute against live provider APIs when run in scheduled or manual workflow contexts where credentials are available:
 
 - Run on a daily schedule (1 PM UTC / 9 AM EDT / 6 AM PDT) automatically via GitHub Actions
 - Can be manually triggered for specific libraries or all libraries via workflow dispatch
-- Require valid API credentials injected as GitHub secrets at test time
-- Are part of the partner library test matrix alongside unit tests
+- Require valid API credentials injected as GitHub secrets at test time (GitHub Actions "Scheduled testing" environment)
+- Include full integration test suites (both cassette-backed and live) run via `make integration_tests`
 - Provide continuous validation that implementations remain compatible with upstream provider APIs
 
-### Unmarked Offline Tests
+### Offline Unit Tests
 
-Tests without `@pytest.mark.vcr` or `@pytest.mark.scheduled`:
+Unmarked tests executed in unit test contexts run with socket networking disabled (`--disable-socket`):
 
-- Execute as offline unit-like tests without requiring API access
-- Run in standard unit test suites with socket networking disabled (`--disable-socket`)
 - Test core functionality, error handling, and local behavior independent of API availability
 - Form the baseline test suite executable in any environment without secrets or credentials
+- Use locally available fixtures and mocks instead of real API responses
+- Run in pull request checks and local development workflows via `make test`
 
 ## VCR Cassette System
 
@@ -60,7 +64,22 @@ The integration testing framework uses VCR (Video Cassette Recorder) to record a
 - Cassettes are stored in `tests/cassettes/` directories within each partner library
 - Files are compressed YAML format (gzip-compressed `.yaml.gz` files)
 - Custom `CustomSerializer` and `CustomPersister` classes in `langchain_tests.conftest` handle serialization using `yaml.safe_dump()` and gzip compression, ensuring cassettes are human-inspectable after decompression
-- Cassette naming corresponds to test module and function paths for easy tracking
+
+### Cassette Naming Conventions
+
+Cassette file names follow a predictable pattern for easy discovery:
+
+- **Test module + method**: `TestClassName.test_method_name.yaml.gz`
+- **Parameterized tests**: `TestClassName.test_method_name[param0].yaml.gz`
+- **Top-level function tests**: `test_function_name.yaml.gz`
+
+Examples from the OpenAI partner library:
+
+- `TestOpenAIStandard.test_stream_time.yaml.gz` - standard streaming test with VCR
+- `TestChatOpenAICodexStandard.test_tool_calling[model0].yaml.gz` - parameterized tool calling test
+- `test_agent_loop.yaml.gz` - standalone integration test
+
+Cassette names are automatically generated from test paths by pytest-recording's default VCR configuration, using `VCR.ensure_suffix(".yaml.gz")` to standardize file extensions. Custom cassette names can be configured via pytest-recording's `vcr` fixture if needed to handle collisions or complex parameterization.
 
 ### Recording and Playback Configuration
 
@@ -113,6 +132,49 @@ class TestOpenAIStandard(ChatModelIntegrationTests):
     def enable_vcr_tests(self) -> bool:
         return True
 ```
+
+### VCR Test Opt-In via enable_vcr_tests
+
+The `enable_vcr_tests` property controls whether cassette-backed variants of tests are run:
+
+- When `False` (default), tests marked with `@pytest.mark.vcr` skip execution via `pytest.skip("VCR not set up.")`
+- When `True`, VCR tests execute with recorded cassettes and require `conftest.py` configuration
+- Partner implementations override this property to enable cassette testing for performance-sensitive tests (e.g., benchmarking)
+
+To enable VCR tests for a partner implementation:
+
+1. Set `enable_vcr_tests` to `True` in the test class
+2. Create `tests/conftest.py` with VCR configuration:
+
+```python
+import pytest
+from langchain_tests.conftest import base_vcr_config, CustomSerializer, CustomPersister
+from vcr import VCR
+
+@pytest.fixture(scope="session")
+def vcr_config() -> dict:
+    config = base_vcr_config()
+    # Add provider-specific filters for sensitive headers
+    config.setdefault("filter_headers", []).extend([
+        ("provider-auth", "PLACEHOLDER"),
+    ])
+    # Enable gzip compression if desired
+    config["serializer"] = "yaml.gz"
+    config["path_transformer"] = VCR.ensure_suffix(".yaml.gz")
+    return config
+
+def pytest_recording_configure(config: dict, vcr: VCR) -> None:
+    vcr.register_persister(CustomPersister())
+    vcr.register_serializer("yaml.gz", CustomSerializer())
+```
+
+3. Record cassettes once with live API credentials:
+
+```bash
+pytest tests/integration_tests/ -m vcr --record-mode=new_episodes
+```
+
+4. Cassettes are then replayed in `make test_vcr` runs without API keys needed.
 
 ## CI/CD Workflow Architecture
 
@@ -199,8 +261,8 @@ make integration_tests
 # Run only VCR-backed tests (no API keys required)
 make test_vcr
 
-# Run specific test with live API
-pytest tests/integration_tests/chat_models/test_base.py::test_chat_openai -m scheduled
+# Run specific test with live API (requires OPENAI_API_KEY set)
+OPENAI_API_KEY=sk-... pytest tests/integration_tests/chat_models/test_base.py::TestOpenAIStandard::test_invoke
 ```
 
 ### Cassette Recording
@@ -213,6 +275,125 @@ pytest tests/integration_tests/ --record-mode=new_episodes
 ```
 
 Recorded cassettes are committed to the repository; team members later use playback-only (`--record-mode=none`) to avoid redundant API calls.
+
+## Response Assertions and Message Validation
+
+Integration test methods validate chat model responses through consistent assertion patterns:
+
+### Message Type Assertions
+
+Standard tests verify responses are instances of expected message types:
+
+```python
+result = model.invoke("Hello")
+assert result is not None
+assert isinstance(result, AIMessage)
+```
+
+### Content Validation
+
+For streaming and tool-calling scenarios, tests validate content structure:
+
+```python
+# Tool call validation
+def _validate_tool_call_message(message: BaseMessage) -> None:
+    assert isinstance(message, AIMessage)
+    assert len(message.tool_calls) == 1
+    
+    tool_call = message.tool_calls[0]
+    assert tool_call["name"] == "magic_function"
+    assert tool_call["args"] == {"input": 3}
+    assert tool_call["id"] is not None
+```
+
+### Model Metadata Validation
+
+Tests verify provider-specific metadata in `response_metadata`:
+
+```python
+model_name = result.response_metadata.get("model_name")
+assert model_name is not None
+assert override_model in model_name
+```
+
+## Async Test Handling
+
+Integration tests support both synchronous and asynchronous invocation patterns:
+
+### Async Methods
+
+The `ChatModelIntegrationTests` base class provides async counterparts for key operations:
+
+- `test_ainvoke` - async variant of `test_invoke`
+- `test_astream` - async variant of `test_stream`
+- `test_abatch` - async variant of `test_batch`
+- `test_ainvoke_with_model_override` - async variant with model parameter override
+
+Async tests follow the same assertion patterns as synchronous tests:
+
+```python
+async def test_ainvoke(self, model: BaseChatModel) -> None:
+    result = await model.ainvoke("Hello")
+    assert isinstance(result, AIMessage)
+```
+
+Async streaming tests use `async for` to consume chunks:
+
+```python
+async def test_astream(self, model: BaseChatModel) -> None:
+    full: AIMessageChunk | None = None
+    async for chunk in model.astream("Hello"):
+        full = chunk if full is None else full + chunk
+    assert full is not None
+    assert isinstance(full, AIMessageChunk)
+```
+
+### Event Stream Validation
+
+Tests validate event stream structure using `assert_valid_event_stream()` helper:
+
+```python
+from langchain_tests.utils.stream_lifecycle import assert_valid_event_stream
+
+async def test_astream_events_v3(self, model: BaseChatModel) -> None:
+    events = []
+    async for event in model.astream_events(...):
+        events.append(event)
+    assert_valid_event_stream(events)
+```
+
+## Timeout and Execution Context
+
+Integration test execution has explicit timeout handling:
+
+### Workflow-Level Timeouts
+
+The GitHub Actions workflow sets per-job timeouts:
+
+- `integration-tests` job: 30 minutes (accommodates multiple libraries, Python versions)
+- `test-dependents` job: 30 minutes (external package testing)
+
+This prevents hung tests from consuming runner resources indefinitely.
+
+### Local Test Execution
+
+When running tests locally with live APIs:
+
+```bash
+# Full integration tests with default timeout
+cd libs/partners/openai
+make integration_tests
+
+# With custom timeout (pytest default is no timeout)
+pytest tests/integration_tests/ --timeout=60
+```
+
+For VCR cassette playback (no network timeout risk):
+
+```bash
+# Cassette playback is fast and reliable
+make test_vcr  # ~20 second timeout in CI
+```
 
 ## Best Practices
 

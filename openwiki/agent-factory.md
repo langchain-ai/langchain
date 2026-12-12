@@ -1,6 +1,6 @@
 ---
 type: "Reference"
-title: "Agent Factory and create_agent"
+title: "Agent Factory and create_agent()"
 description: "The agent factory constructs state machines that orchestrate conversation flow between a language model, tool execution, and middleware layers. The create_agent function handles tool binding, structured output, state schema resolution, and graph compilation."
 tags: [agents, factory, state-machine, middleware, langgraph]
 sources:
@@ -12,10 +12,10 @@ sources:
     resource: repo://libs/langchain_v1/langchain/agents/middleware/_trace_policy.py
   - id: openwiki-source-03e8ca0eebe37feda8566793
     resource: repo://libs/langchain_v1/langchain/agents/middleware/types.py
-generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-12T08:18:11.243Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
+    at: 2026-12-12T08:18:11.243Z
 ---
 
 ## Overview
@@ -55,7 +55,7 @@ flowchart TD
     ENTRY --> LOOP["Loop Entry<br/>(before_model or model)"]
     LOOP --> MODEL["Model Node<br/>(LLM Call)"]
     MODEL --> AFTER["After Model<br/>(after_model middleware)"]
-    AFTER --> ROUTER{Has Tool Calls?}
+    AFTER --> ROUTER{Has Pending<br/>Tool Calls?}
     ROUTER -->|No| EXIT["Exit Node<br/>(after_agent or END)"]
     ROUTER -->|Yes| TOOLS["Tools Node<br/>(Execute Tools)"]
     TOOLS --> CHECK{Exit?}
@@ -473,9 +473,7 @@ Edges are added based on:
 - Middleware hook configuration
 - Tool return_direct flags
 
-Conditional edges use routing functions:
-- `model_to_tools`: Routes from model/after_model to tools or end based on tool_calls, structured output, and jump_to
-- `tools_to_model`: Routes from tools back to loop_entry or end based on return_direct, structured output, and remaining tool calls
+Conditional edges use routing functions that check: (1) explicit jump_to directives, (2) presence of tool_calls, (3) structured output status, (4) pending tool call filtering (excluding already-answered and structured output tool calls). The factory ensures that tools already answered by previous ToolMessages or handled as structured output are never sent to the tools node again.
 
 ### Middleware Node Integration
 

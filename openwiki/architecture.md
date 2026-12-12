@@ -34,10 +34,10 @@ sources:
     resource: repo://libs/partners/README.md
   - id: openwiki-source-7da6afe7fe64c6589cf1fed0
     resource: repo://libs/README.md
-generated: { by: "openwiki/0.5.0", at: "2026-12-07T08:19:44.984Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-12T08:18:11.243Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-07T08:19:44.984Z
+    at: 2026-12-12T08:18:11.243Z
 ---
 
 ## Overview
@@ -60,8 +60,8 @@ Users typically import from `langchain` (the actively maintained package) to acc
 graph TB
     User["User Applications"]
     
-    User -->|imports from| LangChain["langchain<br/>(Orchestration & Agents)<br/>v1.5.2"]
-    User -->|may use directly| Core["langchain-core<br/>(Base Abstractions)<br/>v1.9.2"]
+    User -->|imports from| LangChain["langchain<br/>(Orchestration & Agents)<br/>v1.6.0"]
+    User -->|may use directly| Core["langchain-core<br/>(Base Abstractions)<br/>v1.9.4"]
     
     LangChain -->|depends on| Core
     LangChain -->|depends on| LangGraph["LangGraph<br/>(State Graph Engine)"]
@@ -123,8 +123,8 @@ graph TB
 - **Agent State Management**: The `AgentState` schema, message accumulation with reducers, and ephemeral control fields (e.g., `jump_to` for middleware-driven routing).
 
 **Dependencies**:
-- Requires langchain-core for abstractions (Runnable, BaseChatModel, tools, messages)
-- Requires LangGraph for state management and graph compilation
+- Requires langchain-core (>=1.9.4,<2.0.0) for abstractions (Runnable, BaseChatModel, tools, messages)
+- Requires LangGraph (>=1.3.2,<1.4.0) for state management and graph compilation
 - Partner packages loaded on-demand via init_chat_model
 
 **Location**: `/libs/langchain_v1/langchain/agents/`, `/libs/langchain_v1/langchain/chat_models/` (published as `langchain` package)
@@ -292,9 +292,9 @@ The core layer (langchain-core) is intentionally minimal and stable. Orchestrati
 
 ## Versioning and Release Policy
 
-- **langchain-core** (`v1.9.2`): Stable base abstractions. Major version bumps are rare and announced in advance. Deprecations carry multiple minor versions of notice. This is the "least-moving" part of the ecosystem.
+- **langchain-core** (`v1.9.4`): Stable base abstractions. Major version bumps are rare and announced in advance. Deprecations carry multiple minor versions of notice. This is the "least-moving" part of the ecosystem.
 
-- **langchain** (`v1.5.2`): Main user-facing package. Minor versions may add new agent patterns, middleware types, or orchestration improvements. Patch versions fix bugs. Requires specific langchain-core version (e.g., `>=1.8.0,<2.0.0`) and LangGraph version (e.g., `>=1.2.16,<1.3.0`).
+- **langchain** (`v1.6.0`): Main user-facing package. Minor versions may add new agent patterns, middleware types, or orchestration improvements. Patch versions fix bugs. Requires langchain-core (>=1.9.4,<2.0.0) and LangGraph (>=1.3.2,<1.4.0).
 
 - **langchain-classic** (`v1.1.0`): Legacy package for backward compatibility. Provides old chains, `langchain-community` re-exports, and deprecated APIs. New projects should use `langchain` instead.
 
@@ -379,9 +379,9 @@ Tools are bound to agents at creation time and made available to the model for i
 | Package | Depends On | Role |
 |---------|-----------|------|
 | **langchain-core** | langsmith, httpx, tenacity, pydantic, PyYAML | Base abstractions; stable |
-| **langchain** | langchain-core, langgraph, pydantic | Agent orchestration; user-facing |
+| **langchain** | langchain-core (>=1.9.4), langgraph (>=1.3.2), pydantic | Agent orchestration; user-facing |
 | **langchain-classic** | langchain-core, langchain-text-splitters, pydantic | Legacy chains and community re-exports |
-| **langchain-openai** | langchain-core, openai SDK | OpenAI integration (ChatOpenAI, embeddings) |
+| **langchain-openai** | langchain-core (>=1.9.4), openai SDK | OpenAI integration (ChatOpenAI, embeddings) |
 | **langchain-anthropic** | langchain-core, anthropic SDK | Anthropic integration (ChatAnthropic) |
 | **langchain-ollama** | langchain-core, ollama SDK | Ollama integration (ChatOllama) |
 | **langchain-groq** | langchain-core, groq SDK | Groq integration (ChatGroq) |

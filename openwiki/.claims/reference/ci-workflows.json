@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f2ffe8fd4a7aafbd12c876aaba8afea0bbd704225399360b71449f28db2a11dc",
+  "pageVersion": "sha256:e9d4638c19dc10be13bcbb8af42199f6a79dd5926e9e2a9af8d9fda444845630",
   "claims": [
     {
       "id": "claim_582624e6ba514810bdb789729d4765b2",
@@ -19,10 +19,94 @@
           "version": "repo-file-v1:sha256:aeb3f190aadc03884fca6e0962e63c898547fa84209f032292bc07d238d65f6d"
         }
       ]
+    },
+    {
+      "id": "claim_7a0114ad5dd047fe8f25b8e263911df3",
+      "statement": "The check_diffs.yml build job performs monorepo-aware change detection by analyzing modified files, building a dependency graph from pyproject.toml and extended_testing_deps.txt, cascading changes through dependents, and generating Python version matrices (3.11-3.14 for core, 3.11/3.14 for others) with Pydantic compatibility variants determined by intersection of package and core's supported versions.",
+      "evidence": [
+        {
+          "resource": "repo://.github/scripts/check_diff.py#L1-L395",
+          "version": "repo-lines-v1:sha256:a572903b7b7d16bd875a83680fea915c1641548752f4f543d270eabd0c78f0d7:eyJzZWxlY3RlZExpbmVDb3VudCI6Mzk1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkMTVkNmNjYTE5MzIyZTFlMGM4NzhkZjc3NTc4OGVkZDhkNzExZGZiMjgwZWZiNWFmZjJkNjJlNGQyYTAxOGEzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjNWU1M2ZmNzhhNjQzNDFiZGE5Y2E2YWUxMDk3YjEwYmM1YmU3ZDJkMjU2MzA3YzA2YjEzMTc5ZDY4NjYxNTJmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        },
+        {
+          "resource": "repo://.github/workflows/check_diffs.yml#L43-L93",
+          "version": "repo-lines-v1:sha256:53fef2fed62e00b1cf07610c1e4fe12521e81678d6d6850f9f9f5e507209663d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlZTNjNjBkYjI1M2NiY2VhNzI0YWFkZDkxOGViOTQ2NjRmN2M2N2U3ODRmNzk2Zjc4NGNmMTAyMjA3ZDI2YmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhMTNmYzNjNGY4YjNlYzk5ZGIzNzVjYmE1YjhmMTU1ZjNjOTRiZDZhNzkxYjEwYTEwYTI2ODA4ODBiNDY1NTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYxNTdmYTE2N2Q5ZmU2YmIyNmRjOWMzNjdlZDkzOWIxNjM1MDMxM2E3YmIxMTUxNmYyMDUyODA4MTA2ODIyYzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk3ZDZlYzkyMDBiY2I1OTllNmE1MzRjNDhiOWFlMDE0NzQ2MGE1Nzg3ZDY0MmY4ODFiNzM0YzBkZjYzNTkxZjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e403c6a1d9b2499586dae6656a1a22f8",
+      "statement": "LangChain uses five reusable test workflows (_lint.yml, _test.yml, _test_pydantic.yml, _compile_integration_test.yml, _test_vcr.yml) invoked via matrix-based job parallelization from check_diffs.yml, each handling a specific testing concern: linting, unit tests with minimum versions, Pydantic compatibility, integration test compilation (without execution), and VCR cassette playback respectively.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/_compile_integration_test.yml",
+          "version": "repo-file-v1:sha256:79fd5034f5f18f22c0d239890f27e420c240564cb6b8ce5ff4a9c775cf540802"
+        },
+        {
+          "resource": "repo://.github/workflows/_lint.yml",
+          "version": "repo-file-v1:sha256:fb33c9af65a879efb7ceb1f73f66585a6ef71217ab9d2cc3648aba80673cc25a"
+        },
+        {
+          "resource": "repo://.github/workflows/_test.yml#L1-L85",
+          "version": "repo-lines-v1:sha256:c8b66a87e4f78fad14d6132b89a46335d8ea8de37901955bf8c28c2847549d66:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0YzM4ZTRiNTdjNjcyMzg1MTkxYWM0NGVkYmMxMjgxZTRkNTRmMzllZWJhNmQ4NDk0ZjA5NWM1NWNmYzRlMzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNjMzMwYzU3MjBjZjQ4Mjg1MGQ0NWFkY2IyZmQ1MmVmNzdmY2VmOTkxNWY0MDE0ZWEwMjJhY2ZjMTU4MzEyMTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/_test_pydantic.yml",
+          "version": "repo-file-v1:sha256:55c42873c6aef62b5096d18f8211187bf1253f9e316f3daeae38863bcd5f8fd8"
+        },
+        {
+          "resource": "repo://.github/workflows/_test_vcr.yml",
+          "version": "repo-file-v1:sha256:69050e686a468c8ea429a563b7050fe40dd39acb7ab90334b481bc7bc0a37762"
+        }
+      ]
+    },
+    {
+      "id": "claim_bd896dc5e51f4eb4a5e44ff8cb7b82b2",
+      "statement": "The integration_tests.yml workflow handles external partner repositories (langchain-google, langchain-aws) by checking them out separately, reorganizing their directory structure into the monorepo, and overlaying local editable installs after uv sync to test against current branch code rather than PyPI releases.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/integration_tests.yml#L176-L250",
+          "version": "repo-lines-v1:sha256:ce99929dfdd35ba1e059e1c4f7001ce8dc47c74697b48fabd4afed2ae7398251:eyJzZWxlY3RlZExpbmVDb3VudCI6NzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjNGU4ZGEzZjZhYTI4YWY2OGFjMzFjMTdiYzQzMWIzMjIzNTg1MGIzMTYzMjg3NmEzNDMyNzcwYmQ2NmU1YzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlMDZjZWFjOThkYzI0NWZjNzA4MGVlNTE5ZGYyZjVlZjg2ZjMzZDE5YTMzZTRhNGI5NjA3MGE3ZGZmMDgxYzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxNDhiNDM4NWI5ZjQ4OTVmOWIyZTAzZWJkYjYyMGM4MTNhZmUyOGQ2MDczNDU3ZjU4MGIxZDcyYjJjNGUzNGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0NzgwYWYyMTMwODFjZjE3NWQ0Y2Q2MWRmYWI2OWEwMjdlMTE4OTMxMWM2NTdiYzkyMTlkYzYyNTY5NmMyOTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8dfe8e61b89345599502a75c0fc890cf",
+      "statement": "The _release.yml workflow implements security-critical separation by isolating the build job (read-only, no cache) from the publish job (trusted publishing with PyPI credentials), with sequential approval gates after version validation, pre-release checks (including minimum version testing), test-pypi publication, and backward compatibility verification of published partner packages.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/_release.yml#L150-L303",
+          "version": "repo-lines-v1:sha256:efd4069c566440b1d81b3508eae822a24a5764646d6bc2d0ec1a1f05f1ae6524:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlOWQ4MDE1NGVkNDJmYzVjNzc5YjEzMzE1NzhiNThiODljODAxZWFjZTc0ZjI0Y2Q0OGViNGEyMzU3OTQwYTk1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmZTI2M2M2ZjcxYjczMDJiNmQ5MjhmODc2MjdlMjU3MmIxNDA2YmM3M2U3MzAzZmE1Mzc3YTI1MDMzNWFmOWJlIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIzM2EwMjkwMmM4YTU4OTI4ZTg4YzQwMzQ4ZGU2MTA4MjM5ODhlMTc1NjAwYmMxY2RkMWY1YmI2YzZlMDQ2YjRjIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_af49a339410d4360a54c2c6b2d2db0f4",
+      "statement": "Changes to .github/workflows/, .github/actions/, or .github/scripts/check_diff.py trigger extended-tests on all core packages (libs/core, libs/langchain, libs/text-splitters, libs/langchain_v1) as a safety measure to catch unexpected side effects from CI infrastructure modifications.",
+      "evidence": [
+        {
+          "resource": "repo://.github/scripts/check_diff.py#L296-L315",
+          "version": "repo-lines-v1:sha256:2554bac578c7206d5df799714ee4b8149f779c6a3f4be2d61977c538e34b53ca:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmNzE5NmM4MzA5NTQ1NGViMTFiNmUwNjU4OTU5YWZjNjMzMjA3MTA1ZGM2MjBlY2E3NzliYTcxNzEwNTQ0MzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0YTFiODk1MTU5M2YwZDA0ZWU0OWY2NjFlYjk3YzczYjhiOTBjNGY3ZjY1OTMwYzYzMTRlY2ZhMTA4MjNmNTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzZGM4ZDMxODk0YmFiODU5MWVhMWYyNjAwOTViY2Y4Mjk5MjVjMjBjNDQ5N2IxMzUwNzE1MDYxODFhYjczMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAzNWU3NzJlZGQxZmUyZDRmZGUzZTg1ZjI5YmMzM2YwZjgzN2QwOTk5MzdkZmJiNDI4MmVkNmU2N2NjNGM5OTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7fc378ac98e34b06af474110d835c4ed",
+      "statement": "PR CI (check_diffs.yml) cancels redundant in-progress runs (concurrency: cancel-in-progress: true) to save runner capacity, while scheduled integration tests use no-cancellation concurrency per (working-directory, python-version) pair to prevent live API credential conflicts between manual and scheduled runs.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/check_diffs.yml#L29-L31",
+          "version": "repo-lines-v1:sha256:6f79323ff7651198d2cb4f36b3e36647a0fb78d66d612dba7074733b8f1f5f82:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODRhZmUyNGRhZjM0ZDFiNWNmODNmY2FhM2Y1NmFhNGMxMDdjMDU4MDM5Yzg1N2JjYjZkNTE2ZDYyMTk0N2YwNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzRhNzk2YTAxZjg0NThjODk5ZDViMjI4OTBlNWRmNDQ4MDNjYTRkODAxN2MzODc4ZDdmODc5NDQ0OTEyMGM4YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWNmMGQ0N2M1ZmU5M2UzYzQyMDVlMGY1NjM1NDE2N2MwNzkwYzZlNWRmZTQ0N2YzYTIxMDhhZjlkMzdmNDAzMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2UyNzQyMjRlOTgyODgxZDk4MWI4YWRkZmRkYzk4ODBiMmYxZDA3ODAzMTVkNzBkNWQ1MTkxYzc1Zjk1YTViMiJ9"
+        },
+        {
+          "resource": "repo://.github/workflows/integration_tests.yml#L167-L169",
+          "version": "repo-lines-v1:sha256:3d6593a664b26701854836b156f986ff035a3a64017553d5dea100afc4dcf1bb:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzQyNTM1NGUxYTM0MDU1MTM1N2Q5MTA0ZDNmMzU2YTcwMWViYjI5ZmFiM2NlODFjYzNiMmUwZTFmYjU5N2MyZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzlhYjc4MmJhNTZhMzRjMjVjZTEyNWI3OGJjOGM3ZjQyZDE0YjBkMTViYzEyMzcxZjVhMWFlMWU0N2ZiMzBiNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTE2NDRlMjQwZDZjNGRjMGU5MzkzNmUyNWUxMTE0ZjVhNTg3YTE4ZmQwNzE1ZjYwNmQwZmUyMGRlMGMyYzVhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTE5ODNmNGMyMTFhMWI0NmFmOTliOWQ2ZWIyYzJhMDU4OGM1MTI4YTBiZDIyY2JlMmEzNDU3ZDg4MWJmNjBiNCJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-07T08:19:44.984Z"
+    "at": "2026-12-12T08:18:11.243Z"
   }
 }

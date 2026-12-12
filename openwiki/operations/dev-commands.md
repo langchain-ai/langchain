@@ -5,7 +5,7 @@ description: "Comprehensive reference for uv, make, and pytest commands for loca
 tags: [development, build, testing, linting, typing, uv, make, pre-commit, CI/CD, GitHub Actions]
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-07T08:19:44.984Z
+    at: 2026-12-12T08:18:11.243Z
 sources:
   - id: openwiki-source-f35e7c44cc1805709393a581
     resource: repo://.github/workflows/_lint.yml

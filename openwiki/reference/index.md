@@ -1,6 +1,6 @@
 # Files
 
-- [Agent Execution](agent-execution.md) - The agent execution model orchestrates a structured state-driven loop built on LangGraph StateGraph, with initialization, model invocation, tool dispatch, and middleware hooks for controlling flow and behavior.
+- [Agent Execution API](agent-execution.md) - Reference documentation for invoking and streaming LangChain agents, including compiled graph methods, state input/output, error handling, and event structures.
 - [Agent Factory (create_agent) Reference](agent-factory.md) - Complete reference documentation for the create_agent function signature, all overloads, parameters, return types, and exception types for building LangChain agents.
 - [Callbacks API Reference](callbacks.md) - Complete API reference for callback handlers, managers, and run managers in LangChain's instrumentation system.
 - [Chat Models API Reference](chat-models.md) - Complete API reference for BaseChatModel, covering all methods, parameters, return types, and protocol implementation contracts for chat model integration in LangChain.
@@ -9,7 +9,7 @@
 - [Development Commands Reference](dev-commands.md) - Complete reference for make targets and uv package management commands used in the LangChain Python monorepo for testing, linting, formatting, and type checking.
 - [Integration Tests](integration-tests.md) - LangChain's integration testing framework for partner libraries and chat models, including VCR cassette recording, pytest markers for test classification, and scheduled CI/CD execution against live APIs.
 - [MCPAdapter API Reference](mcp-integration.md) - API reference documentation for MCPAdapter, the main entry point for integrating MCP (Model Context Protocol) servers with LangChain agents, covering target types, method signatures, and lifecycle management.
-- [Messages API Reference](messages.md) - Complete API reference for LangChain message types, serialization utilities, content blocks, and notification metadata functions for marking system-generated messages in conversations.
+- [Messages API Reference](messages.md) - Complete API reference for LangChain message types, content blocks, serialization utilities, block translators, and notification metadata for constructing and processing language model conversations.
 - [Agent Middleware System](middleware.md) - Reference guide to agent middleware hooks, composition semantics, request/response types, and handler lifecycle in LangChain agents.
 - [Model Initialization API Reference](model-initialization.md) - Complete API reference for init_chat_model factory function, covering function signature, provider registry, model parsing, configuration, and runtime behavior.
 - [ChatOpenAI API Reference](openai-provider.md) - Reference documentation for ChatOpenAI and BaseChatOpenAI class signatures, configuration parameters, and core behaviors for OpenAI chat model integration.

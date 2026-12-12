@@ -5,7 +5,7 @@ description: "Complete reference for Runnable protocol methods, lifecycle, and c
 tags: [runnable, lcel, api-reference, execution, protocol]
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-13T08:16:35.902Z
+    at: 2026-12-12T08:18:11.243Z
 sources:
   - id: openwiki-source-a1981e868973f6fd7f71e12e
     resource: repo://libs/core/langchain_core/runnables/base.py

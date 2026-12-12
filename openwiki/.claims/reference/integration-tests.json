@@ -1,24 +1,32 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6995ed9a68c2b20a44a515217d95850b1baffc6a8e48afeec57731b4518a3bf8",
+  "pageVersion": "sha256:d6f00ca596fe6743105af060bbdad3a71fb9519f957107c0d5b3c07951fb643c",
   "claims": [
     {
-      "id": "claim_c1d6f70cda0643ccb05317c0f9f2d663",
-      "statement": "LangChain uses pytest markers to classify integration tests into three categories: @pytest.mark.vcr for cassette-backed tests using recorded HTTP interactions, @pytest.mark.scheduled for live API tests run in scheduled daily workflows, and unmarked tests for offline unit-like tests without API calls.",
+      "id": "claim_d574c2a970864cd2a05094cbce338ff6",
+      "statement": "LangChain integration tests use @pytest.mark.vcr to classify cassette-backed tests for recorded HTTP playback, while unmarked tests execute against live APIs in scheduled/manual CI contexts where credentials are available, and unmarked tests run offline in unit test contexts with socket networking disabled.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/integration_tests.yml",
-          "version": "repo-file-v1:sha256:aeb3f190aadc03884fca6e0962e63c898547fa84209f032292bc07d238d65f6d"
+          "resource": "repo://.github/workflows/integration_tests.yml#L57-L58",
+          "version": "repo-lines-v1:sha256:ab47ab3e252d067fdd623ce50ddd22f47d8817402b95858e47d0fbd3e8ec70ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTI4ODQwYTZiN2U2MDMwM2Q4N2JlNGQ0ZDgyYTUwYjMzMjg0MjkwZGVjNGUzNDI4ZDQ3ZDkzZmJlZmQxYzU5MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODE2MDg1ZWI2NTcwYzllMTBlMTVjYjQxNzkxNGU1YTc3Y2YwZmYxZDYxZTFmMDY5YzNhYmNmM2E1Y2QwMmU2ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDA5ZGZjY2UxZGQ1ZWZiNmFhM2EyMWFjYmQzOWQ1MDcwMGFkMmM5NjhkNTVmZmI2NGRmYzZiNjMxZDdiM2YzYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2UyNzQyMjRlOTgyODgxZDk4MWI4YWRkZmRkYzk4ODBiMmYxZDA3ODAzMTVkNzBkNWQ1MTkxYzc1Zjk1YTViMiJ9"
         },
         {
-          "resource": "repo://libs/partners/openai/tests/integration_tests/chat_models/test_base_standard.py",
-          "version": "repo-file-v1:sha256:f6f971c5c6be3c9c40e635b5af66a08bd58aac8b6fcf353caf300441864bcace"
+          "resource": "repo://libs/partners/openai/Makefile#L42-L43",
+          "version": "repo-lines-v1:sha256:a89064fa8dd1b12141142e68849ca29e4d68d88925e54daa2156b7f5d79bb320:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDViNzkzY2QxZWM5Y2ZkOGUzZDQ4ZmZhNDkwNmE5MjNkMmUzNTc3Y2M3YzYzMGM4ZDg0ODIxNTE1NTI1OWIwMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDhiZTQwMTJkYzZlODBmMGRhYTAwNWMwYWI5MDBkODY0M2UyMWE5NTVkNDZiYTlkZGJiZDk2ZDVmNDM5Zjg1ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjcwMjY4ZTU0MzhhMDliMzRlNjMyYzA5MWQ1NjVhZjY1MzI2OTg0YWQxNzg4NWM0ODFhYTQxMTdjMWM0OWU2MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmNlNGVlYjJlZGM5OWFiNzIxYTJmNTJhOGZhODc5YjM0ODY1MzUzNWViZTA4ZTUxNDdmZmE2MzkwM2IxZjRkNSJ9"
+        },
+        {
+          "resource": "repo://libs/standard-tests/langchain_tests/conftest.py#L130-L143",
+          "version": "repo-lines-v1:sha256:0144da3602191e08b1c7c3a3d0ea02abb6d35b5ffbf3a7e28f89554b904f1087:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxNzhlNTQ1YjAyMTRlNDM2NDIxYTRiMzBiZDQ0NThjNDgxZGY5OTY5NWRkNjRmZjhkNmM1MDkxMTZjMmE5NTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzZDE3MWRlNzU0MzFhMDIxYTBkOTRmYTc2ZmFiZjBkNzEzOWM4OThjMWEwYjQ0YjQzY2E2MDkwM2ZhMWI4NDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyMzc1ZjdjZDVkMWMzYWI1YzFlMjE1N2ViNjFhNjRhMDRlOTZiZDA1YTg1NThkYmY0MWRmZWUxMTE4YjcxMDcifQ"
+        },
+        {
+          "resource": "repo://libs/standard-tests/langchain_tests/integration_tests/chat_models.py#L3442-L3480",
+          "version": "repo-lines-v1:sha256:66dc4ec4c2fddaf84d450a426ea1b94e3d79330acb7a2a7cfc8fa3757c4d25de:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjYTE2MWY5MDRiZWMwNDQ4YmYwZjQxZWE1ZmY1YjQ3ZGJkZmYyZjA2YTQyZDU3MDRiYjczZDMyYTUyNzZmOTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2YjQ0ZWExNjA1YTI5NGRmYTdmODk5OTIyNTFjMTc4ZDZmMzk2ZmM0NmE4OGQxMGMxMDRkMDVhMTkyMTgyNTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQzZTJhYmM3MGNlZTNiOWVmMzUzZjU5YjNjZmQwMzQ3NWY4MGIyNWFjMGM2ZWNiMWI1MzlkOGU5NzIxNzZmNzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4MmNjNjYyZTEzMzMxYmNhOTY4OTNlZTRkNzY2ZmVkOTBhMmZiMjNjMDY2YjA3YjFlNzliOGIyMjVmYzA1MTQifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-07T08:19:44.984Z"
+    "at": "2026-12-12T08:18:11.243Z"
   }
 }
