@@ -563,7 +563,12 @@ class MakeASandwich(BaseModel):
 
 
 def test_tool_use() -> None:
-    llm = ChatOpenAI(model="gpt-6-luna", reasoning_effort="none", temperature=0)
+    llm = ChatOpenAI(
+        model="gpt-6-luna",
+        reasoning_effort="none",
+        temperature=0,
+        use_responses_api=False,
+    )
     llm_with_tool = llm.bind_tools(tools=[GenerateUsername], tool_choice=True)
     msgs: list = [HumanMessage("Sally has green hair, what would her username be?")]
     ai_msg = llm_with_tool.invoke(msgs)
@@ -592,7 +597,10 @@ def test_tool_use() -> None:
     assert len(gathered.tool_call_chunks) == 1
     tool_call_chunk = gathered.tool_call_chunks[0]
     assert "args" in tool_call_chunk
-    assert gathered.content_blocks == gathered.tool_calls
+    tool_call_blocks = [
+        block for block in gathered.content_blocks if block["type"] == "tool_call"
+    ]
+    assert tool_call_blocks == gathered.tool_calls
 
     streaming_tool_msg = ToolMessage(
         "sally_green_hair", tool_call_id=gathered.tool_calls[0]["id"]
