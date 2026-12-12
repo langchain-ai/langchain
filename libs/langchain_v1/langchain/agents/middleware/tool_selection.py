@@ -13,7 +13,7 @@ from langgraph.constants import TAG_NOSTREAM
 from pydantic import Field, TypeAdapter
 from typing_extensions import TypedDict
 
-from langchain.agents.middleware.internal_call_transformer import internal_call_metadata
+from langchain.agents.middleware.internal_call_transformer import _internal_call_metadata
 from langchain.agents.middleware.types import (
     AgentMiddleware,
     AgentState,
@@ -404,7 +404,7 @@ class LLMToolSelectorMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT,
             selection_request.last_user_message,
         ]
         config: RunnableConfig = {
-            "metadata": {"lc_source": "tool_selection", **internal_call_metadata()},
+            "metadata": {"lc_source": "tool_selection", **_internal_call_metadata()},
             "tags": [TAG_NOSTREAM],
         }
 
@@ -472,7 +472,7 @@ class LLMToolSelectorMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT,
             selection_request.last_user_message,
         ]
         config: RunnableConfig = {
-            "metadata": {"lc_source": "tool_selection", **internal_call_metadata()},
+            "metadata": {"lc_source": "tool_selection", **_internal_call_metadata()},
             "tags": [TAG_NOSTREAM],
         }
 

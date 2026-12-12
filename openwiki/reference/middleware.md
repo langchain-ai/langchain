@@ -3,15 +3,55 @@ type: Reference
 title: "Agent Middleware System"
 description: "Reference guide to agent middleware hooks, composition semantics, request/response types, and handler lifecycle in LangChain agents."
 tags: [agent-middleware, lifecycle-hooks, request-interception, composition]
-verified:
-  - by: openwiki/0.5.0
-    at: 2026-11-18T08:17:15.497Z
 sources:
   - id: openwiki-source-71e882e1ac9757ea8e959a7c
     resource: repo://libs/langchain_v1/langchain/agents/factory.py
+  - id: openwiki-source-07e634f5cd5f00c636010306
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/__init__.py
+  - id: openwiki-source-1892925ac1b5fd9ebdd27556
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/auto_mode.py
+  - id: openwiki-source-597bcb7f05949abaf6f859e3
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/context_editing.py
+  - id: openwiki-source-6bd5f219ac7bd5685ed8d337
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/file_search.py
+  - id: openwiki-source-bc95cc8fff4e07f74e50ce8b
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/human_in_the_loop.py
+  - id: openwiki-source-7078abd81eeb5367603eaa4d
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/model_call_limit.py
+  - id: openwiki-source-ff20bfd119c5b0fb5dd72b6d
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/model_fallback.py
+  - id: openwiki-source-1fd6c3891c02cc1f1554eb81
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/model_refusal.py
+  - id: openwiki-source-c29f7722b0a4bcc0d760335e
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/model_retry.py
+  - id: openwiki-source-ec1890b01f7c28600b05a66e
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/model_router.py
+  - id: openwiki-source-f602b70412db913371269411
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/pii.py
+  - id: openwiki-source-737abffff349404aff61cdc1
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/provider_tool_search.py
+  - id: openwiki-source-f1d3cb6b47edd942204a0d6b
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/shell_tool.py
+  - id: openwiki-source-c6f9d38acc9416ca8b6a1629
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/summarization.py
+  - id: openwiki-source-356bcac29d2aec8e79331e98
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/todo.py
+  - id: openwiki-source-50108ce202a6d5d98d232aba
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/tool_call_limit.py
+  - id: openwiki-source-9de06fd4a71e5bbf586b7388
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/tool_emulator.py
+  - id: openwiki-source-219798683681ccdced950f4d
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/tool_error.py
+  - id: openwiki-source-ca5686c3f30a4e08bba10929
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/tool_retry.py
+  - id: openwiki-source-a5eb2874945fdc55df0c578f
+    resource: repo://libs/langchain_v1/langchain/agents/middleware/tool_selection.py
   - id: openwiki-source-03e8ca0eebe37feda8566793
     resource: repo://libs/langchain_v1/langchain/agents/middleware/types.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-18T08:17:15.497Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-07T08:19:44.984Z" }
+verified:
+  - by: openwiki/0.5.0
+    at: 2026-12-07T08:19:44.984Z
 ---
 
 ## Overview
@@ -497,87 +537,88 @@ Alternative: Use the `can_jump_to` parameter in `@before_model`, `@after_model`,
 
 LangChain provides several out-of-the-box middleware implementations for common patterns. See individual middleware documentation for details:
 
+### Execution Control and Error Handling
+
 - **ModelRetryMiddleware**: Retries model calls with exponential backoff on transient errors
 - **ModelFallbackMiddleware**: Falls back to alternative model on failure
-- **ToolRetryMiddleware**: Retries tool execution with configurable logic
+- **ModelRefusalMiddleware**: Raises exceptions for model refusals instead of treating them as answers
+- **ToolRetryMiddleware**: Retries tool execution with configurable retry logic
 - **ToolErrorMiddleware**: Converts tool errors to messages or interrupts
-- **HumanInTheLoopMiddleware**: Interrupts agent for human approval of tool calls or actions
-- **ModelCallLimitMiddleware**: Enforces maximum number of model calls
-- **ToolCallLimitMiddleware**: Enforces maximum number of tool calls
-- **PIIMiddleware**: Detects and masks personally identifiable information
-- **SummarizationMiddleware**: Summarizes long conversation histories
-- **ModelRouterMiddleware**: Routes to different models based on conditions
-- **ToolSelectorMiddleware**: Dynamically selects tools based on context
-- **ToolEmulatorMiddleware**: Emulates tools with language model responses
+- **ModelCallLimitMiddleware**: Enforces model call count limits
+- **ToolCallLimitMiddleware**: Enforces tool call count limits
 
-## Examples
+### Model and Tool Routing
 
-### Complete Retry and Fallback Middleware
+- **ModelRouterMiddleware**: Routes between different models based on conditions
+- **LLMToolSelectorMiddleware**: Uses an LLM to select which tools are relevant to the query
+- **ProviderToolSearchMiddleware**: Defers tools behind provider-native tool search (Anthropic, OpenAI)
+- **AutoModeMiddleware**: Allows low-risk tool calls and blocks risky calls using a decision model
 
-```python
-class RobustModelMiddleware(AgentMiddleware):
-    def __init__(self, max_retries: int = 2, fallback_model=None):
-        self.max_retries = max_retries
-        self.fallback_model = fallback_model
-    
-    def wrap_model_call(self, request, handler):
-        # Try primary model with retries
-        for attempt in range(self.max_retries + 1):
-            try:
-                return handler(request)
-            except (TimeoutError, ConnectionError) as e:
-                if attempt < self.max_retries:
-                    import time
-                    time.sleep(0.5 * (2 ** attempt))
-                elif self.fallback_model:
-                    # Try fallback model
-                    new_request = request.override(model=self.fallback_model)
-                    return handler(new_request)
-                else:
-                    raise
-```
+### Conversation and State Management
 
-### State-Aware Tool Validation
+- **HumanInTheLoopMiddleware**: Pauses for human approval before tool execution, with support for edits and rejections
+- **ContextEditingMiddleware**: Edits conversation context (messages/state)
+- **SummarizationMiddleware**: Summarizes conversation history to reduce context window usage
+- **TodoListMiddleware**: Provides task planning and todo list management
+
+### Security and Data Protection
+
+- **PiiMiddleware**: Detects and redacts personally identifiable information
+- **ShellToolMiddleware**: Provides safe shell command execution with configurable execution policies
+
+### Integration and Testing
+
+- **FilesystemFileSearchMiddleware**: Integrates file search capabilities for local file retrieval
+- **LLMToolEmulator**: Emulates tools using an LLM instead of executing them (useful for testing)
+
+## Tracing and Observability
+
+Middleware hook execution (lifecycle and interception hooks) is traced through LangSmith. Each hook receives a trace span that can be customized via the `trace_policy` attribute:
 
 ```python
-@wrap_tool_call
-def validate_tool_access(request: ToolCallRequest, handler) -> ToolMessage:
-    # Check if user is authorized for this tool
-    user_id = request.runtime.context.get("user_id")
-    tool_name = request.tool_call["name"]
-    
-    if not is_user_authorized(user_id, tool_name):
-        return ToolMessage(
-            content=f"Access denied to tool {tool_name}",
-            tool_call_id=request.tool_call["id"],
-            name=tool_name,
-            status="error"
-        )
-    
-    return handler(request)
+from langgraph.types import TracePolicy, omit_payload
+
+class MyMiddleware(AgentMiddleware):
+    trace_policy = TracePolicy(process_inputs=omit_payload)
+    # Traces will omit input payloads to reduce data size
 ```
 
-### Composing Middleware for Complex Behavior
+This is useful for:
+- Filtering sensitive data from traces
+- Reducing tracing overhead
+- Focusing traces on latency or errors rather than full payloads
+
+## Extension Points and Custom State
+
+Middleware can define custom state schemas by setting the `state_schema` attribute. This allows middleware to read and write domain-specific state fields:
 
 ```python
-# Create agent with multiple middleware for different concerns
-agent = create_agent(
-    model=ChatOpenAI(),
-    tools=[web_search, calculator],
-    middleware=[
-        # Outermost: Catch all errors and log
-        error_logger_middleware,
-        
-        # Retry with backoff on transient errors
-        ModelRetryMiddleware(max_retries=2),
-        
-        # Validate tool calls before execution
-        validate_tool_access,
-        
-        # Innermost: Dynamic prompts based on context
-        context_aware_prompt_middleware,
-    ]
-)
+class MyCustomState(AgentState):
+    custom_field: str
+
+class CustomMiddleware(AgentMiddleware):
+    state_schema = MyCustomState
+    
+    def before_model(self, state: MyCustomState, runtime: Runtime) -> dict[str, Any] | None:
+        # Access custom field
+        return {"custom_field": "updated"}
 ```
 
-The order ensures that error logging wraps retries, which wrap validation, which wraps the dynamic prompt logic.
+Middleware can also contribute tools and stream transformers, allowing them to:
+- Register new tools dynamically
+- Transform streamed events
+- Integrate external systems
+
+## Important Invariants and Failure Modes
+
+1. **Command Ordering**: Commands from inner middleware are applied before commands from outer middleware. For non-reducer fields, outer middleware values override inner ones.
+
+2. **State Consistency**: Middleware that updates state must ensure updates are compatible with the graph's reducers. The `add_messages` reducer for the messages field means assignments are additive.
+
+3. **Immutable Request Objects**: Both `ModelRequest` and `ToolCallRequest` are immutable. Direct assignment raises warnings and doesn't prevent mutation but directs developers to use `override()`.
+
+4. **Handler Callback Contract**: The `handler` callback in interception hooks must be called if middleware wants the wrapped operation to execute. Calling it multiple times enables retry logic; not calling it short-circuits the operation.
+
+5. **Jump Destinations**: Only declared `can_jump_to` destinations are valid. Using undeclared destinations will not create graph edges and may cause execution errors.
+
+6. **Sync/Async Matching**: The execution context (sync or async) must match the middleware method signatures. Missing implementations raise `NotImplementedError`.

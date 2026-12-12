@@ -1,5 +1,11 @@
 """Compat bridge: convert `AIMessageChunk` streams to protocol events.
 
+!!! warning "Deprecated v3 streaming API"
+
+    Part of the v3 streaming API (`stream_events(version="v3")` and
+    `on_stream_event`), which is deprecated since `langchain-core` 1.10.0 and
+    will be removed in 2.0.0.
+
 The bridge trusts `AIMessageChunk.content_blocks` as the single
 protocol view of any chunk.  That property runs the three-tier lookup
 (`output_version == "v1"` short-circuit, registered translator, or

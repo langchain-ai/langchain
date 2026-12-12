@@ -139,6 +139,11 @@ class LLMManagerMixin:
         Also fires for the async equivalent
         (`astream_events(version="v3")`).
 
+        !!! warning "Deprecated v3 streaming API"
+
+            Part of the v3 streaming API, which is deprecated since
+            `langchain-core` 1.10.0 and will be removed in 2.0.0.
+
         Fires once per `MessagesData` event — `message-start`, per-block
         `content-block-start` / `content-block-delta` /
         `content-block-finish`, and `message-finish`. Analogous to
@@ -703,6 +708,11 @@ class AsyncCallbackHandler(BaseCallbackHandler):
         **kwargs: Any,
     ) -> None:
         """Run on each protocol event produced by `astream_events(version="v3")`.
+
+        !!! warning "Deprecated v3 streaming API"
+
+            Part of the v3 streaming API, which is deprecated since
+            `langchain-core` 1.10.0 and will be removed in 2.0.0.
 
         See :meth:`LLMManagerMixin.on_stream_event` for the full contract.
         Fires once per `MessagesData` event at event granularity, uniformly

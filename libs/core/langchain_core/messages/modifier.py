@@ -31,3 +31,19 @@ class RemoveMessage(BaseMessage):
             raise ValueError(msg)
 
         super().__init__("", id=id, **kwargs)
+
+    def __eq__(self, other: object) -> bool:
+        """Compare field by field, including a target `id` that looks auto-generated.
+
+        A `RemoveMessage` has no content, so its `id` is what tells two apart.
+        """
+        if isinstance(other, RemoveMessage) and self.id != other.id:
+            return False
+        return super().__eq__(other)
+
+    __hash__ = None
+
+    @classmethod
+    def _lc_load_kwargs(cls, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """Leave a missing id missing: `RemoveMessage` requires one."""
+        return kwargs

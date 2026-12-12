@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
+import asyncio
+import time
 from typing import Any, Literal, cast
 from unittest.mock import AsyncMock
 
+import httpx2
 import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.client.client import CallToolResult
 from fastmcp.exceptions import ToolError
+from mcp import MCPError, UrlElicitationRequiredError
 from mcp.types import (
+    INVALID_PARAMS,
     AudioContent,
     BlobResourceContents,
+    ElicitRequestURLParams,
     EmbeddedResource,
     ImageContent,
     ResourceLink,
@@ -43,18 +49,20 @@ async def _one_tool(
     server: FastMCP[None],
     *,
     elicitation: Literal["interrupt"] | None = None,
+    client_timeout: float | None = None,
 ) -> tuple[Any, Client[Any]]:
     """Convert the single tool an in-process server exposes.
 
     Routing is read off the client, so `elicitation='interrupt'` is exercised by
-    arming the client the way the adapter would.
+    arming the client the way the adapter would and converting while connected,
+    since the route depends on the negotiated protocol version.
     """
-    client: Client[Any] = Client(server)
+    client: Client[Any] = Client(server, timeout=client_timeout)
     if elicitation == "interrupt":
         _arm_for_interrupts(client)
     async with client:
         [mcp_tool] = await client.list_tools()
-    return await as_langchain_tool(mcp_tool, client), client
+        return await as_langchain_tool(mcp_tool, client), client
 
 
 @pytest.mark.asyncio
@@ -111,10 +119,10 @@ async def test_tool_error_reaches_the_model_as_failed_output(
 
 
 @pytest.mark.asyncio
-async def test_client_failure_raises_instead_of_becoming_tool_output(
+async def test_unrecognized_client_failure_still_raises(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Failures without an MCP result must retain normal tool error behavior."""
+    """Only connection and protocol failures become tool output; others raise."""
     server: FastMCP[None] = FastMCP("unavailable")
 
     @server.tool
@@ -123,10 +131,153 @@ async def test_client_failure_raises_instead_of_becoming_tool_output(
         return "pong"
 
     tool, client = await _one_tool(server)
-    msg = "connection lost"
-    monkeypatch.setattr(client, "call_tool", AsyncMock(side_effect=RuntimeError(msg)))
+    msg = "malformed resume"
+    monkeypatch.setattr(client, "call_tool", AsyncMock(side_effect=ValueError(msg)))
 
-    with pytest.raises(RuntimeError, match=msg):
+    with pytest.raises(ValueError, match=msg):
+        await tool.ainvoke({"name": "ping", "args": {}, "id": "call-1", "type": "tool_call"})
+
+
+def _ping_server() -> FastMCP[None]:
+    server: FastMCP[None] = FastMCP("ping")
+
+    @server.tool
+    def ping() -> str:
+        """Return a response."""
+        return "pong"
+
+    return server
+
+
+@pytest.mark.parametrize("elicitation", [None, "interrupt"], ids=["fastmcp", "interrupt"])
+async def test_call_over_the_client_time_limit_reaches_the_model_as_failed_output(
+    elicitation: Literal["interrupt"] | None,
+) -> None:
+    server: FastMCP[None] = FastMCP("slow")
+
+    @server.tool
+    async def wait(seconds: float) -> str:
+        """Sleep, then answer."""
+        await asyncio.sleep(seconds)
+        return "done"
+
+    tool, _ = await _one_tool(server, elicitation=elicitation, client_timeout=0.2)
+
+    started = time.monotonic()
+    message = await tool.ainvoke(
+        {"name": "wait", "args": {"seconds": 30}, "id": "call-1", "type": "tool_call"}
+    )
+
+    assert time.monotonic() - started < 10
+    assert message.status == "error"
+    [block] = _blocks_without_ids(message.content)
+    assert "MCP tool 'wait' timed out." in block["text"]
+
+    # The cut-off call leaves the client usable for the next one.
+    message = await tool.ainvoke(
+        {"name": "wait", "args": {"seconds": 0}, "id": "call-2", "type": "tool_call"}
+    )
+    assert message.status == "success"
+    assert _blocks_without_ids(message.content) == [{"type": "text", "text": "done"}]
+
+
+async def test_transport_failure_reaches_the_model_without_its_message(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The model learns the failure's type, never text that may hold credentials."""
+    tool, client = await _one_tool(_ping_server())
+    url = "https://mcp.example.com/sse?token=sk-secret"
+    failure = MCPError(-32000, f"SSE stream failed at {url}")
+    monkeypatch.setattr(client, "call_tool", AsyncMock(side_effect=failure))
+
+    message = await tool.ainvoke({"name": "ping", "args": {}, "id": "call-1", "type": "tool_call"})
+
+    assert message.status == "error"
+    [block] = _blocks_without_ids(message.content)
+    assert "MCP tool 'ping' failed with MCPError" in block["text"]
+    assert "sk-secret" not in block["text"]
+
+
+async def test_unreachable_server_reaches_the_model_as_failed_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FastMCP wraps a refused connection in a `RuntimeError`; its cause is reported."""
+    tool, client = await _one_tool(_ping_server())
+    failure = RuntimeError("Client failed to connect: All connection attempts failed")
+    failure.__cause__ = httpx2.ConnectError("All connection attempts failed")
+    monkeypatch.setattr(client, "call_tool", AsyncMock(side_effect=failure))
+
+    message = await tool.ainvoke({"name": "ping", "args": {}, "id": "call-1", "type": "tool_call"})
+
+    assert message.status == "error"
+    [block] = _blocks_without_ids(message.content)
+    assert "MCP tool 'ping' failed with ConnectError" in block["text"]
+
+
+@pytest.mark.parametrize("status", [401, 403])
+async def test_refused_credentials_reach_the_model_without_retry_advice(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    """An SSE server that rejects the key fails the same way on retry."""
+    tool, client = await _one_tool(_ping_server())
+    request = httpx2.Request("GET", "https://mcp.example.com/sse?token=sk-secret")
+    response = httpx2.Response(status, request=request)
+    failure = httpx2.HTTPStatusError("refused", request=request, response=response)
+    monkeypatch.setattr(client, "call_tool", AsyncMock(side_effect=failure))
+
+    message = await tool.ainvoke({"name": "ping", "args": {}, "id": "call-1", "type": "tool_call"})
+
+    assert message.status == "error"
+    [block] = _blocks_without_ids(message.content)
+    assert f"refused access by the server (HTTP {status})" in block["text"]
+    assert "Retrying will not help" in block["text"]
+    assert "sk-secret" not in block["text"]
+
+
+async def test_json_rpc_error_reaches_the_model_by_code_without_retry_advice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A protocol rejection fails the same way on retry, so the model is not told to."""
+    tool, client = await _one_tool(_ping_server())
+    failure = MCPError(INVALID_PARAMS, "argument 'x' must be positive")
+    monkeypatch.setattr(client, "call_tool", AsyncMock(side_effect=failure))
+
+    message = await tool.ainvoke({"name": "ping", "args": {}, "id": "call-1", "type": "tool_call"})
+
+    assert message.status == "error"
+    [block] = _blocks_without_ids(message.content)
+    assert f"MCP tool 'ping' failed with JSON-RPC error {INVALID_PARAMS}." in block["text"]
+    assert "retry" not in block["text"].lower()
+    assert "must be positive" not in block["text"]
+
+
+async def test_configuration_error_still_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    """FastMCP wraps a missing stdio command the way it wraps a refused connection."""
+    tool, client = await _one_tool(_ping_server())
+    failure = RuntimeError("Client failed to connect: No such file or directory")
+    failure.__cause__ = FileNotFoundError("/nonexistent/mcp-server")
+    monkeypatch.setattr(client, "call_tool", AsyncMock(side_effect=failure))
+
+    with pytest.raises(RuntimeError, match="Client failed to connect"):
+        await tool.ainvoke({"name": "ping", "args": {}, "id": "call-1", "type": "tool_call"})
+
+
+async def test_url_elicitation_request_still_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only a human can complete a URL elicitation, so it is not handed to the model."""
+    tool, client = await _one_tool(_ping_server())
+    failure = UrlElicitationRequiredError(
+        [
+            ElicitRequestURLParams(
+                mode="url",
+                message="Authorize access.",
+                url="https://auth.example.com/authorize",
+                elicitation_id="auth-1",
+            )
+        ]
+    )
+    monkeypatch.setattr(client, "call_tool", AsyncMock(side_effect=failure))
+
+    with pytest.raises(UrlElicitationRequiredError):
         await tool.ainvoke({"name": "ping", "args": {}, "id": "call-1", "type": "tool_call"})
 
 

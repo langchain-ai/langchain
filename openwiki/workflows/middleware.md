@@ -18,12 +18,14 @@ sources:
     resource: repo://libs/partners/anthropic/langchain_anthropic/middleware/bash.py
   - id: openwiki-source-c0cf139319b8143cbff81996
     resource: repo://libs/partners/anthropic/langchain_anthropic/middleware/file_search.py
+  - id: openwiki-source-ad44edf4e80546fdb276644b
+    resource: repo://libs/partners/anthropic/langchain_anthropic/middleware/pause_turn.py
   - id: openwiki-source-c62e502917422540257fa9b7
     resource: repo://libs/partners/anthropic/langchain_anthropic/middleware/prompt_caching.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-06T08:17:28.425Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-07T08:19:44.984Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-18T08:17:15.497Z
+    at: 2026-12-07T08:19:44.984Z
 ---
 
 # Middleware: Intercepting and Modifying Execution
@@ -839,6 +841,32 @@ agent = create_agent(model, tools=[], middleware=middleware)
 - Search tools provide fast pattern matching (glob) and content search (grep).
 - Works with state-based file storage, enabling multi-turn file management.
 - Designed for coding, data analysis, and document processing tasks.
+
+#### `AnthropicPauseTurnMiddleware`
+
+Continues model turns paused by Anthropic's server tools (web search, web fetch) when the model returns `stop_reason: "pause_turn"`.
+
+```python
+from langchain_anthropic import ChatAnthropic
+from langchain_anthropic.middleware import AnthropicPauseTurnMiddleware
+from langchain.agents import create_agent
+
+agent = create_agent(
+    model=ChatAnthropic(
+        model="claude-sonnet-5-5",
+        reuse_last_container=True  # Required for code execution tools
+    ),
+    tools=[{"type": "web_search_20260209", "name": "web_search"}],
+    middleware=[AnthropicPauseTurnMiddleware()],
+)
+```
+
+**Key features:**
+- Automatically continues paused turns without adding user messages.
+- Sends multiple continuation requests (configurable via `max_continuations`).
+- Collects all turn responses (paused + final) and returns them in order.
+- Raises `PauseTurnLimitExceededError` if turn remains paused after max continuations (carries collected responses).
+- Requires `reuse_last_container=True` on `ChatAnthropic` for server tools that use code execution containers.
 
 #### Memory and File Tools
 
