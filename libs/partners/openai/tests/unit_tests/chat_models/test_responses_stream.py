@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import logging
 from itertools import zip_longest
 from typing import Any, cast
@@ -15,11 +16,15 @@ from openai.types.responses import (
     ResponseContentPartAddedEvent,
     ResponseContentPartDoneEvent,
     ResponseCreatedEvent,
+    ResponseCustomToolCall,
+    ResponseCustomToolCallInputDeltaEvent,
+    ResponseCustomToolCallInputDoneEvent,
     ResponseErrorEvent,
     ResponseFailedEvent,
     ResponseFunctionCallArgumentsDeltaEvent,
     ResponseFunctionCallArgumentsDoneEvent,
     ResponseFunctionToolCallItem,
+    ResponseIncompleteEvent,
     ResponseInProgressEvent,
     ResponseOutputItemAddedEvent,
     ResponseOutputItemDoneEvent,
@@ -1746,3 +1751,325 @@ async def test_responses_stream_server_error_is_retryable(failure_event: Any) ->
         assert isinstance(error, ValueError)
         assert isinstance(error, ModelAPIError)
         assert error.is_retryable is True
+
+
+def _custom_tool_stream(
+    deltas: list[str],
+    full_input: str,
+    *,
+    include_added: bool = True,
+    include_input_done: bool = True,
+    include_item_done: bool = True,
+    incomplete: bool = False,
+) -> list[Any]:
+    item_id = "ctc_123"
+    call_id = "call_ctc_123"
+    events: list[Any] = [
+        ResponseCreatedEvent(
+            response=_function_call_response("in_progress", []),
+            sequence_number=0,
+            type="response.created",
+        )
+    ]
+    if include_added:
+        events.append(
+            ResponseOutputItemAddedEvent(
+                item=ResponseCustomToolCall(
+                    id=item_id,
+                    call_id=call_id,
+                    name="eval",
+                    input="",
+                    type="custom_tool_call",
+                ),
+                output_index=0,
+                sequence_number=0,
+                type="response.output_item.added",
+            )
+        )
+    for delta in deltas:
+        events.append(
+            ResponseCustomToolCallInputDeltaEvent(
+                delta=delta,
+                item_id=item_id,
+                output_index=0,
+                sequence_number=0,
+                type="response.custom_tool_call_input.delta",
+            )
+        )
+    if include_input_done:
+        events.append(
+            ResponseCustomToolCallInputDoneEvent(
+                input=full_input,
+                item_id=item_id,
+                output_index=0,
+                sequence_number=0,
+                type="response.custom_tool_call_input.done",
+            )
+        )
+    final_item = ResponseCustomToolCall.model_validate(
+        {
+            "type": "custom_tool_call",
+            "id": item_id,
+            "call_id": call_id,
+            "name": "eval",
+            "input": full_input,
+            # The API marks a call cut off by the output limit on the item itself.
+            **({"status": "incomplete"} if incomplete else {}),
+        }
+    )
+    if include_item_done:
+        events.append(
+            ResponseOutputItemDoneEvent(
+                item=final_item,
+                output_index=0,
+                sequence_number=0,
+                type="response.output_item.done",
+            )
+        )
+    if incomplete:
+        events.append(
+            ResponseIncompleteEvent(
+                response=_function_call_response("incomplete", [final_item]),
+                sequence_number=0,
+                type="response.incomplete",
+            )
+        )
+    else:
+        events.append(
+            ResponseCompletedEvent(
+                response=_function_call_response("completed", [final_item]),
+                sequence_number=0,
+                type="response.completed",
+            )
+        )
+    for seq, event in enumerate(events):
+        event.sequence_number = seq
+    return events
+
+
+@pytest.mark.parametrize("output_version", ["responses/v1", "v1"])
+@pytest.mark.parametrize(
+    ("include_added", "include_input_done", "include_item_done"),
+    [
+        (True, True, True),
+        (True, False, True),
+        (True, False, False),
+        (False, False, True),
+    ],
+)
+async def test_responses_stream_custom_tool_call_deltas(
+    output_version: str,
+    include_added: bool,
+    include_input_done: bool,
+    include_item_done: bool,
+) -> None:
+    """Custom tool calls stream incremental input deltas and assemble cleanly."""
+    deltas = ['console.log("hi\\n', 'there");\n', 'const x = `a"b`;']
+    full_input = "".join(deltas)
+    stream = _custom_tool_stream(
+        deltas if include_added else [],
+        full_input,
+        include_added=include_added,
+        include_input_done=include_input_done,
+        include_item_done=include_item_done,
+    )
+
+    llm = ChatOpenAI(model=MODEL, use_responses_api=True, output_version=output_version)
+    mock_client = MagicMock()
+
+    def mock_create(*_args: Any, **_kwargs: Any) -> MockSyncContextManager:
+        return MockSyncContextManager(stream)
+
+    mock_client.responses.create = mock_create
+
+    async def mock_acreate(*_args: Any, **_kwargs: Any) -> MockAsyncContextManager:
+        return MockAsyncContextManager(stream)
+
+    mock_async_client = MagicMock()
+    mock_async_client.responses.create = mock_acreate
+
+    with patch.object(llm, "root_client", mock_client):
+        sync_chunks = list(llm.stream("test"))
+    with patch.object(llm, "root_async_client", mock_async_client):
+        async_chunks = [c async for c in llm.astream("test")]
+
+    for chunks in (sync_chunks, async_chunks):
+        tool_chunks = [c for c in chunks if c.tool_call_chunks]
+        if include_added:
+            assert len(tool_chunks) >= len(deltas) + 1
+        full: BaseMessageChunk | None = None
+        for chunk in chunks:
+            full = chunk if full is None else full + chunk
+        assert isinstance(full, AIMessageChunk)
+        assert not full.invalid_tool_calls
+        assert full.tool_calls == [
+            {
+                "type": "tool_call",
+                "name": "eval",
+                "args": {"__arg1": full_input},
+                "id": "call_ctc_123",
+            }
+        ]
+        if output_version == "responses/v1":
+            blocks = [
+                b
+                for b in full.content
+                if isinstance(b, dict) and b.get("type") == "custom_tool_call"
+            ]
+            assert len(blocks) == 1
+            assert blocks[0]["input"] == full_input
+            assert blocks[0]["call_id"] == "call_ctc_123"
+            assert blocks[0]["name"] == "eval"
+
+
+@pytest.mark.parametrize(
+    "include_done_events",
+    [True, False],
+    ids=["cut_off_by_output_limit", "stream_ends_before_done_events"],
+)
+async def test_responses_stream_incomplete_custom_tool_call(
+    include_done_events: bool,
+) -> None:
+    """A truncated custom tool call keeps its partial input and reads as incomplete.
+
+    Cut off by the output limit, the API still sends the call's `input.done` and
+    `output_item.done` events, with the item marked `incomplete`, so the wrapper
+    closes and the block carries that status. A stream that ends before those
+    events leaves the wrapper unclosed.
+    """
+    deltas = ['console.log("cut']
+    stream = _custom_tool_stream(
+        deltas,
+        deltas[0],
+        include_added=True,
+        include_input_done=include_done_events,
+        include_item_done=include_done_events,
+        incomplete=True,
+    )
+    llm = ChatOpenAI(model=MODEL, use_responses_api=True, output_version="responses/v1")
+    mock_client = MagicMock()
+
+    def mock_create(*_args: Any, **_kwargs: Any) -> MockSyncContextManager:
+        return MockSyncContextManager(stream)
+
+    mock_client.responses.create = mock_create
+
+    full: BaseMessageChunk | None = None
+    with patch.object(llm, "root_client", mock_client):
+        for chunk in llm.stream("test"):
+            full = chunk if full is None else full + chunk
+
+    assert isinstance(full, AIMessageChunk)
+    assert full.response_metadata["status"] == "incomplete"
+    assert len(full.tool_call_chunks) == 1
+    args = full.tool_call_chunks[0]["args"] or ""
+    blocks = [
+        b
+        for b in full.content
+        if isinstance(b, dict) and b.get("type") == "custom_tool_call"
+    ]
+    assert len(blocks) == 1
+    assert blocks[0]["input"] == deltas[0]
+    if include_done_events:
+        assert json.loads(args) == {"__arg1": deltas[0]}
+        assert blocks[0]["status"] == "incomplete"
+    else:
+        with pytest.raises(json.JSONDecodeError):
+            json.loads(args)
+
+
+async def test_responses_stream_custom_tool_call_preserves_metadata_and_status() -> (
+    None
+):
+    """Streaming custom tool calls preserves metadata and reconciles final status."""
+    added_item = ResponseCustomToolCall.model_validate(
+        {
+            "type": "custom_tool_call",
+            "id": "ctc_meta_1",
+            "call_id": "call_meta_1",
+            "name": "execute_code",
+            "input": "",
+            "namespace": "sandbox",
+            "async": True,
+            "status": "in_progress",
+        }
+    )
+    done_item = ResponseCustomToolCall.model_validate(
+        {
+            "type": "custom_tool_call",
+            "id": "ctc_meta_1",
+            "call_id": "call_meta_1",
+            "name": "execute_code",
+            "input": "print(1)",
+            "namespace": "sandbox",
+            "async": True,
+            "caller": {"type": "program", "caller_id": "prog_1"},
+            "status": "completed",
+        }
+    )
+    events: list[Any] = [
+        ResponseCreatedEvent(
+            response=_function_call_response("in_progress", []),
+            sequence_number=0,
+            type="response.created",
+        ),
+        ResponseOutputItemAddedEvent(
+            item=added_item,
+            output_index=0,
+            sequence_number=1,
+            type="response.output_item.added",
+        ),
+        ResponseCustomToolCallInputDeltaEvent(
+            delta="print(1)",
+            item_id="ctc_meta_1",
+            output_index=0,
+            sequence_number=2,
+            type="response.custom_tool_call_input.delta",
+        ),
+        ResponseCustomToolCallInputDoneEvent(
+            input="print(1)",
+            item_id="ctc_meta_1",
+            output_index=0,
+            sequence_number=3,
+            type="response.custom_tool_call_input.done",
+        ),
+        ResponseOutputItemDoneEvent(
+            item=done_item,
+            output_index=0,
+            sequence_number=4,
+            type="response.output_item.done",
+        ),
+        ResponseCompletedEvent(
+            response=_function_call_response("completed", [done_item]),
+            sequence_number=5,
+            type="response.completed",
+        ),
+    ]
+    llm = ChatOpenAI(model=MODEL, use_responses_api=True, output_version="responses/v1")
+    mock_client = MagicMock()
+    mock_client.responses.create = lambda *_a, **_kw: MockSyncContextManager(events)
+
+    full: BaseMessageChunk | None = None
+    with patch.object(llm, "root_client", mock_client):
+        for chunk in llm.stream("test"):
+            full = chunk if full is None else full + chunk
+
+    assert isinstance(full, AIMessageChunk)
+    blocks = [
+        b
+        for b in full.content
+        if isinstance(b, dict) and b.get("type") == "custom_tool_call"
+    ]
+    assert len(blocks) == 1
+    assert blocks[0] == {
+        "type": "custom_tool_call",
+        "id": "ctc_meta_1",
+        "call_id": "call_meta_1",
+        "name": "execute_code",
+        "input": "print(1)",
+        "namespace": "sandbox",
+        "async": True,
+        "caller": {"type": "program", "caller_id": "prog_1"},
+        "status": "completed",
+        "index": 0,
+    }
