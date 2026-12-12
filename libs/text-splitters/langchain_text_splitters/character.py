@@ -132,7 +132,7 @@ class RecursiveCharacterTextSplitter(TextSplitter):
         good_splits = []
         separator_ = "" if self._keep_separator else separator
         for s in splits:
-            if self._length_function(s) < self._chunk_size:
+            if self._length_function(s) <= self._chunk_size:
                 good_splits.append(s)
             else:
                 if good_splits:

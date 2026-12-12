@@ -392,6 +392,38 @@ def test_recursive_character_text_splitter_keep_separators() -> None:
     assert result == ["Apple,", "banana,", "orange and tomato."]
 
 
+def test_recursive_splitter_accepts_split_equal_to_chunk_size() -> None:
+    """Splits whose length equals `chunk_size` are accepted directly (#42435).
+
+    The output is unchanged; only the unnecessary recursion into single
+    characters (and its `length_function` calls) is avoided.
+    """
+    calls = 0
+
+    def counting_length(text: str) -> int:
+        nonlocal calls
+        calls += 1
+        return len(text)
+
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=5, chunk_overlap=0, length_function=counting_length
+    )
+    assert splitter.split_text("hello world") == ["hello", "worl", "d"]
+    # 31 calls before the fix: "hello" was recursively split into single
+    # characters and re-merged instead of being accepted as an exact-size split.
+    assert calls == 22
+
+    calls = 0
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=5,
+        chunk_overlap=0,
+        length_function=counting_length,
+        keep_separator=False,
+    )
+    assert splitter.split_text("hello world") == ["hello", "world"]
+    assert calls == 6
+
+
 def test_character_text_splitting_args() -> None:
     """Test invalid arguments."""
     with pytest.raises(
