@@ -244,7 +244,8 @@ def _warn_stream_events_v3_deprecated(method: str, replacement: str) -> None:
         message=(
             f'Calling `{method}(version="v3")` on a chat model is deprecated and '
             f"will be removed in langchain-core 2.0.0. Use `{replacement}()` "
-            "instead. Migration guide: "
+            "instead, which streams the same text, reasoning, tool calls, and "
+            "usage as message chunks and stays supported. Migration guide: "
             "https://docs.langchain.com/oss/python/migrate/event-streaming"
         ),
         removal="2.0.0",

@@ -1719,7 +1719,9 @@ def test_stream_events_v3_warns_deprecated() -> None:
         stream = model.stream_events("hi", version="v3")
     expected = (
         'Calling `stream_events(version="v3")` on a chat model is deprecated and '
-        "will be removed in langchain-core 2.0.0. Use `stream()` instead. "
+        "will be removed in langchain-core 2.0.0. Use `stream()` instead, which "
+        "streams the same text, reasoning, tool calls, and usage as message chunks "
+        "and stays supported. "
         "Migration guide: https://docs.langchain.com/oss/python/migrate/event-streaming"
     )
     assert [str(warning.message) for warning in record] == [expected]
@@ -1733,7 +1735,9 @@ async def test_astream_events_v3_warns_deprecated() -> None:
         stream = await model.astream_events("hi", version="v3")
     expected = (
         'Calling `astream_events(version="v3")` on a chat model is deprecated and '
-        "will be removed in langchain-core 2.0.0. Use `astream()` instead. "
+        "will be removed in langchain-core 2.0.0. Use `astream()` instead, which "
+        "streams the same text, reasoning, tool calls, and usage as message chunks "
+        "and stays supported. "
         "Migration guide: https://docs.langchain.com/oss/python/migrate/event-streaming"
     )
     assert [str(warning.message) for warning in record] == [expected]
