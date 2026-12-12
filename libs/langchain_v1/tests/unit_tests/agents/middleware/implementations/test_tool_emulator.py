@@ -21,7 +21,7 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import LLMToolEmulator
 from langchain.agents.middleware.internal_call_transformer import (
     INTERNAL_CALL_METADATA_KEY,
-    internal_call_metadata,
+    _internal_call_metadata,
 )
 from langchain.messages import AIMessage, ToolMessage
 from tests.unit_tests.agents.model import FakeToolCallingModel
@@ -730,7 +730,7 @@ class TestLLMToolEmulatorInternalCallMetadata:
         assert config["metadata"]["lc_source"] == "tool_emulation"
         assert (
             config["metadata"][INTERNAL_CALL_METADATA_KEY]
-            == internal_call_metadata()[INTERNAL_CALL_METADATA_KEY]
+            == _internal_call_metadata()[INTERNAL_CALL_METADATA_KEY]
         )
         assert TAG_NOSTREAM in config["tags"]
 
@@ -761,7 +761,7 @@ class TestLLMToolEmulatorInternalCallMetadata:
         assert config["metadata"]["lc_source"] == "tool_emulation"
         assert (
             config["metadata"][INTERNAL_CALL_METADATA_KEY]
-            == internal_call_metadata()[INTERNAL_CALL_METADATA_KEY]
+            == _internal_call_metadata()[INTERNAL_CALL_METADATA_KEY]
         )
         assert TAG_NOSTREAM in config["tags"]
 
