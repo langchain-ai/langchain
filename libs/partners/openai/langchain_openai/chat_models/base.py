@@ -29,6 +29,7 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
+from contextvars import ContextVar
 from functools import partial
 from io import BytesIO
 from json import JSONDecodeError
@@ -185,6 +186,11 @@ if TYPE_CHECKING:
     from openai.types.responses import Response
 
 logger = logging.getLogger(__name__)
+
+_PROMPT_CACHE_KEY: ContextVar[str | None] = ContextVar(
+    "openai_prompt_cache_key", default=None
+)
+_PROMPT_CACHE_HOSTS = {"api.openai.com", "gateway.smith.langchain.com"}
 
 # This SSL context is equivalent to the default `verify=True`.
 # https://www.python-httpx.org/advanced/ssl/#configuring-client-instances
@@ -2118,6 +2124,21 @@ class BaseChatOpenAI(BaseChatModel):
             return True
         return _use_responses_api(payload)
 
+    def _apply_prompt_cache_key(self, payload: dict[str, Any]) -> None:
+        """Apply a middleware default only to known compatible endpoints."""
+        key = _PROMPT_CACHE_KEY.get()
+        if key is None or "prompt_cache_key" in payload:
+            return
+        extra_body = payload.get("extra_body")
+        if isinstance(extra_body, Mapping) and "prompt_cache_key" in extra_body:
+            return
+        clients = (self.root_client, self.root_async_client)
+        for client in clients:
+            url = urlparse(str(getattr(client, "base_url", "")))
+            if url.scheme != "https" or url.hostname not in _PROMPT_CACHE_HOSTS:
+                return
+        payload["prompt_cache_key"] = key
+
     def _get_request_payload(
         self,
         input_: LanguageModelInput,
@@ -2131,6 +2152,7 @@ class BaseChatOpenAI(BaseChatModel):
         default_strict_off = not kwargs.pop(_LEAVE_STRICT_UNSET_KWARG, False)
 
         payload = {**self._default_params, **kwargs}
+        self._apply_prompt_cache_key(payload)
 
         if self._use_responses_api(payload):
             if self.use_previous_response_id:
