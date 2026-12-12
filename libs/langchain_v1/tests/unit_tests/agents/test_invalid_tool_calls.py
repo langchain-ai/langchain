@@ -2,12 +2,15 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from langchain_core.callbacks import CallbackManagerForLLMRun
+from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.output_parsers.openai_tools import make_invalid_tool_call, parse_tool_call
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel, Field
 
 from langchain.agents import create_agent
+from langchain.agents.factory import _MAX_INVALID_TOOL_CALL_ERROR_CHARS
 from langchain.agents.structured_output import ToolStrategy
 from langchain.tools import tool
 from tests.unit_tests.agents.model import FakeToolCallingModel
@@ -119,7 +122,10 @@ def test_create_agent_answers_invalid_tool_calls_on_next_turn() -> None:
     assert tool_message.tool_call_id == "call_1"
     assert tool_message.name == "get_weather"
     assert tool_message.status == "error"
-    assert "malformed or truncated" in tool_message.text
+    assert tool_message.text == (
+        "Tool call get_weather with id call_1 could not be executed - "
+        "arguments were malformed or truncated.\nError: Invalid JSON"
+    )
     assert [type(message) for message in result["messages"]] == [
         HumanMessage,
         AIMessage,
@@ -221,11 +227,85 @@ def test_invalid_structured_tool_call_does_not_end_agent() -> None:
     assert model.index == 2
     assert result["structured_response"] == WeatherResponse(city="Paris")
     answered = {
-        message.tool_call_id: message.status
+        message.tool_call_id: message
         for message in model.received_messages
         if isinstance(message, ToolMessage)
     }
-    assert answered == {"structured": "error", "weather": "success"}
+    assert {call_id: message.status for call_id, message in answered.items()} == {
+        "structured": "error",
+        "weather": "success",
+    }
+    assert answered["structured"].text.endswith("\nError: Invalid JSON")
+
+
+def _answer_to_invalid_tool_call(error: str | None) -> ToolMessage:
+    model = InvalidToolCallingModel(invalid_tool_call_id=None)
+    agent = create_agent(model, [get_weather])
+    invalid_message = AIMessage(
+        content="",
+        invalid_tool_calls=[
+            {
+                "name": "get_weather",
+                "args": '{"city":',
+                "id": "historical_call",
+                "error": error,
+            }
+        ],
+    )
+
+    agent.invoke({"messages": [HumanMessage("Weather?"), invalid_message]})
+
+    tool_message = model.received_messages[-1]
+    assert isinstance(tool_message, ToolMessage)
+    return tool_message
+
+
+GENERIC_INVALID_TOOL_CALL_TEXT = (
+    "Tool call get_weather with id historical_call could not be executed - "
+    "arguments were malformed or truncated."
+)
+
+
+@pytest.mark.parametrize("error", [None, "", " \n"])
+def test_invalid_tool_call_without_error_gets_generic_answer(error: str | None) -> None:
+    assert _answer_to_invalid_tool_call(error).text == GENERIC_INVALID_TOOL_CALL_TEXT
+
+
+def test_invalid_tool_call_answer_includes_error() -> None:
+    error = "The call was cut off at the output limit. Redo the work in smaller calls."
+
+    tool_message = _answer_to_invalid_tool_call(f"{error}\n")
+
+    assert tool_message.text == f"{GENERIC_INVALID_TOOL_CALL_TEXT}\nError: {error}"
+
+
+def test_invalid_tool_call_answer_keeps_error_at_length_limit() -> None:
+    error = "e" * _MAX_INVALID_TOOL_CALL_ERROR_CHARS
+
+    tool_message = _answer_to_invalid_tool_call(error)
+
+    assert tool_message.text == f"{GENERIC_INVALID_TOOL_CALL_TEXT}\nError: {error}"
+
+
+def test_invalid_tool_call_answer_shortens_long_parse_error() -> None:
+    raw_tool_call = {
+        "id": "historical_call",
+        "function": {"name": "get_weather", "arguments": '{"city": "' + "x" * 20_000},
+    }
+    with pytest.raises(OutputParserException) as exc_info:
+        parse_tool_call(raw_tool_call)
+    error = make_invalid_tool_call(raw_tool_call, str(exc_info.value))["error"]
+    assert error is not None
+
+    tool_message = _answer_to_invalid_tool_call(error)
+
+    prefix = f"{GENERIC_INVALID_TOOL_CALL_TEXT}\nError: "
+    assert tool_message.text.startswith(prefix)
+    shortened = tool_message.text.removeprefix(prefix)
+    assert len(shortened) <= _MAX_INVALID_TOOL_CALL_ERROR_CHARS
+    assert shortened.startswith("Function get_weather arguments:")
+    assert shortened.endswith(error.strip()[-200:])
+    assert "Received JSONDecodeError" in shortened
 
 
 @pytest.mark.parametrize(("tool_call_id", "patched"), [(None, False), ("", True)])

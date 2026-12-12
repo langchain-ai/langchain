@@ -678,16 +678,35 @@ def _handle_structured_output_error(
     return True, handle_errors(exception)
 
 
+_MAX_INVALID_TOOL_CALL_ERROR_CHARS = 1000
+_ELIDED_ERROR_MARKER = "\n... [truncated] ...\n"
+
+
+def _shorten_invalid_tool_call_error(error: str) -> str:
+    """Bound an invalid tool call's error, keeping its start and end.
+
+    JSON parse errors from `langchain_core` embed the raw arguments between a
+    header naming the function and the decoder's reason, so the middle is cut.
+    """
+    if len(error) <= _MAX_INVALID_TOOL_CALL_ERROR_CHARS:
+        return error
+    keep = (_MAX_INVALID_TOOL_CALL_ERROR_CHARS - len(_ELIDED_ERROR_MARKER)) // 2
+    return f"{error[:keep]}{_ELIDED_ERROR_MARKER}{error[-keep:]}"
+
+
 def _invalid_tool_call_message(tool_call: InvalidToolCall) -> ToolMessage | None:
     tool_call_id = tool_call.get("id")
     if tool_call_id is None:
         return None
     name = tool_call.get("name") or "unknown"
+    content = (
+        f"Tool call {name} with id {tool_call_id} could not be executed - "
+        "arguments were malformed or truncated."
+    )
+    if error := (tool_call.get("error") or "").strip():
+        content += f"\nError: {_shorten_invalid_tool_call_error(error)}"
     return ToolMessage(
-        content=(
-            f"Tool call {name} with id {tool_call_id} could not be executed - "
-            "arguments were malformed or truncated."
-        ),
+        content=content,
         name=name,
         tool_call_id=tool_call_id,
         status="error",
