@@ -1271,6 +1271,8 @@ class AgentExecutor(Chain):
         self,
         values: NextStepOutput,
     ) -> AgentFinish | list[tuple[AgentAction, str]]:
+        if not values:
+            return []
         if isinstance(values[-1], AgentFinish):
             if len(values) != 1:
                 msg = "Expected a single AgentFinish output, but got multiple values."
