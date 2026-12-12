@@ -1928,8 +1928,8 @@ class BaseChatOpenAI(BaseChatModel):
         """
         stream_usage_sources = [  # order of precedence
             stream_usage,
-            kwargs.get("stream_options", {}).get("include_usage"),
-            self.model_kwargs.get("stream_options", {}).get("include_usage"),
+            (kwargs.get("stream_options") or {}).get("include_usage"),
+            (self.model_kwargs.get("stream_options") or {}).get("include_usage"),
             self.stream_usage,
         ]
         for source in stream_usage_sources:

@@ -694,6 +694,25 @@ def test_openai_stream(mock_openai_completion: list) -> None:
         assert "stream_options" not in call_kwargs[-1]
 
 
+@pytest.mark.parametrize("model_kwargs", [{}, {"stream_options": None}])
+def test_should_stream_usage_with_none_stream_options(
+    model_kwargs: dict[str, Any],
+) -> None:
+    """A `None` `stream_options` is treated as absent."""
+    llm = ChatOpenAI(model=OPENAI_TEST_MODEL, model_kwargs=model_kwargs)
+
+    assert llm._should_stream_usage(stream_usage=False, stream_options=None) is False
+    assert llm._should_stream_usage(stream_usage=True, stream_options=None) is True
+    assert llm._should_stream_usage(stream_options=None) is bool(llm.stream_usage)
+
+
+def test_should_stream_usage_with_stream_options_dict() -> None:
+    """A `stream_options` mapping still controls usage streaming."""
+    llm = ChatOpenAI(model=OPENAI_TEST_MODEL)
+    assert llm._should_stream_usage(stream_options={"include_usage": False}) is False
+    assert llm._should_stream_usage(stream_options={"include_usage": True}) is True
+
+
 def test_openai_stream_events_v3_lifecycle(mock_openai_completion: list) -> None:
     """`stream_events(version="v3")` on chat completions emits a valid lifecycle."""
     from langchain_tests.utils.stream_lifecycle import assert_valid_event_stream
