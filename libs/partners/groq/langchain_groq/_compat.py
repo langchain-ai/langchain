@@ -27,7 +27,7 @@ def _convert_from_v1_to_groq(
             new_block = {}
             if "args" in block:
                 new_block["arguments"] = json.dumps(block["args"])
-            if idx := block.get("extras", {}).get("index"):
+            if (idx := block.get("extras", {}).get("index")) is not None:
                 new_block["index"] = idx
             if block.get("name") == "web_search":
                 new_block["type"] = "search"
@@ -43,9 +43,9 @@ def _convert_from_v1_to_groq(
                 if "output" in result:
                     new_block["output"] = result["output"]
 
-                if "executed_tools" not in new_additional_kwargs:
-                    new_additional_kwargs["executed_tools"] = []
-                new_additional_kwargs["executed_tools"].append(new_block)
+            if "executed_tools" not in new_additional_kwargs:
+                new_additional_kwargs["executed_tools"] = []
+            new_additional_kwargs["executed_tools"].append(new_block)
         elif block["type"] == "server_tool_result":
             continue
 
