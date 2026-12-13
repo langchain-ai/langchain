@@ -1848,6 +1848,30 @@ Content under custom header 2.
     assert output == expected_output
 
 
+def test_md_header_text_splitter_trailing_newline() -> None:
+    """Test aggregating a header chunk whose content ends with a newline."""
+    markdown_splitter = MarkdownHeaderTextSplitter(
+        headers_to_split_on=[("#", "Header 1"), ("##", "Header 2")],
+        strip_headers=False,
+    )
+    lines = [
+        {"content": "# Header 1\n", "metadata": {"Header 1": "Header 1"}},
+        {
+            "content": "## Header 2",
+            "metadata": {"Header 1": "Header 1", "Header 2": "Header 2"},
+        },
+    ]
+
+    output = markdown_splitter.aggregate_lines_to_chunks(lines)  # type: ignore[arg-type]
+
+    assert output == [
+        Document(
+            page_content="# Header 1\n  \n## Header 2",
+            metadata={"Header 1": "Header 1", "Header 2": "Header 2"},
+        )
+    ]
+
+
 EXPERIMENTAL_MARKDOWN_DOCUMENT = (
     "# My Header 1\n"
     "Content for header 1\n"
