@@ -2,21 +2,37 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
+from urllib.parse import urlparse
 
 from langchain.agents.middleware.types import AgentMiddleware
 from typing_extensions import override
 
-from langchain_openai.chat_models.base import _PROMPT_CACHE_KEY
+from langchain_openai.chat_models import ChatOpenAI
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Iterator
+    from collections.abc import Awaitable, Callable
 
     from langchain.agents.middleware.types import (
         ModelCallResult,
         ModelRequest,
         ModelResponse,
+    )
+
+_PROMPT_CACHE_HOSTS = {"api.openai.com", "gateway.smith.langchain.com"}
+
+
+def _supports_prompt_cache_key(model: ChatOpenAI) -> bool:
+    """Check the actual SDK endpoints, including environment overrides."""
+    clients = [
+        client
+        for client in (model.root_client, model.root_async_client)
+        if client is not None
+    ]
+    urls = (urlparse(str(client.base_url)) for client in clients)
+    return bool(clients) and all(
+        url.scheme == "https" and url.hostname in _PROMPT_CACHE_HOSTS for url in urls
     )
 
 
@@ -26,6 +42,9 @@ class OpenAIPromptCachingMiddleware(AgentMiddleware):
     OpenAI uses the key for cache routing. LangSmith Gateway uses its presence
     to opt Anthropic models in to automatic caching. Explicit request or model
     keys take precedence. Other OpenAI-compatible hosts are left unchanged.
+
+    List this middleware after `ModelFallbackMiddleware` or other middleware
+    that selects a model, so it checks the actual endpoint for each attempt.
     """
 
     def __init__(self, *, prompt_cache_key: str) -> None:
@@ -36,14 +55,22 @@ class OpenAIPromptCachingMiddleware(AgentMiddleware):
             raise ValueError(msg)
         self.prompt_cache_key = prompt_cache_key
 
-    @contextmanager
-    def _cache_scope(self) -> Iterator[None]:
-        """Limit the default to this model call and its fallback attempts."""
-        token = _PROMPT_CACHE_KEY.set(self.prompt_cache_key)
-        try:
-            yield
-        finally:
-            _PROMPT_CACHE_KEY.reset(token)
+    def _with_cache_key(self, request: ModelRequest) -> ModelRequest:
+        """Add the default as a call kwarg without replacing an explicit key."""
+        model = request.model
+        if not isinstance(model, ChatOpenAI) or not _supports_prompt_cache_key(model):
+            return request
+        settings = request.model_settings
+        if "prompt_cache_key" in settings or "prompt_cache_key" in model.model_kwargs:
+            return request
+        extra_body = settings.get(
+            "extra_body", model.model_kwargs.get("extra_body", model.extra_body)
+        )
+        if isinstance(extra_body, Mapping) and "prompt_cache_key" in extra_body:
+            return request
+        return request.override(
+            model_settings={**settings, "prompt_cache_key": self.prompt_cache_key}
+        )
 
     @override
     def wrap_model_call(
@@ -52,8 +79,7 @@ class OpenAIPromptCachingMiddleware(AgentMiddleware):
         handler: Callable[[ModelRequest], ModelResponse],
     ) -> ModelCallResult:
         """Supply the cache key during a synchronous model call."""
-        with self._cache_scope():
-            return handler(request)
+        return handler(self._with_cache_key(request))
 
     @override
     async def awrap_model_call(
@@ -62,5 +88,4 @@ class OpenAIPromptCachingMiddleware(AgentMiddleware):
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
     ) -> ModelCallResult:
         """Supply the cache key during an asynchronous model call."""
-        with self._cache_scope():
-            return await handler(request)
+        return await handler(self._with_cache_key(request))
