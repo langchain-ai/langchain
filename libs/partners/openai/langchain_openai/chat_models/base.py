@@ -893,11 +893,18 @@ def _apply_configuration_fallback(
             **(text if isinstance(text, dict) else {}),
             "format": text_format,
         }
-    elif text_format.get("type") == "json_schema":
-        json_schema = {k: v for k, v in text_format.items() if k != "type"}
-        payload["response_format"] = {"type": "json_schema", "json_schema": json_schema}
     elif text_format.get("type") != "text":
-        payload["response_format"] = text_format
+        if text_format.get("type") == "json_schema":
+            json_schema = {k: v for k, v in text_format.items() if k != "type"}
+            text_format = {"type": "json_schema", "json_schema": json_schema}
+        # Sent through `extra_body`: a top-level `response_format` would route the
+        # request to the SDK's `parse` / `beta.chat.completions.stream`, which
+        # reject non-strict tools and drop response headers.
+        extra_body = payload.get("extra_body")
+        payload["extra_body"] = {
+            **(extra_body if isinstance(extra_body, dict) else {}),
+            "response_format": text_format,
+        }
 
 
 _BM = TypeVar("_BM", bound=BaseModel)
@@ -1106,7 +1113,8 @@ class BaseChatOpenAI(BaseChatModel):
         mode, `truncation="auto"`, Azure, and Codex), the blocks are dropped from
         the request and the latest effort and format across the conversation are
         sent as request-level `reasoning` / `reasoning_effort` and `text.format` /
-        `response_format` instead. The result is the same, at the cost of a cache
+        `response_format` (in `extra_body`, so tool calls and response headers
+        work as usual) instead. The result is the same, at the cost of a cache
         miss when the configuration changes. These values replace the request-level
         effort and format whether they were set on the model or passed at call
         time, just as an update would natively. The exception is an explicit

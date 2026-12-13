@@ -6246,13 +6246,50 @@ def test_configuration_update_fallback_chat_completions() -> None:
     payload = llm._get_request_payload(_configuration_update_history())
 
     assert payload["reasoning_effort"] == "low"
-    assert payload["response_format"] == {
+    assert "response_format" not in payload
+    assert payload["extra_body"]["response_format"] == {
         "type": "json_schema",
         "json_schema": {k: v for k, v in _JSON_FORMAT.items() if k != "type"},
     }
     assert payload["messages"][-1] == {
         "role": "user",
         "content": [{"type": "text", "text": "Second question"}],
+    }
+
+
+def test_configuration_update_fallback_chat_completions_with_tools(
+    mock_client: MagicMock,
+) -> None:
+    """A format update keeps tool-calling requests on the plain `create` call.
+
+    A top-level `response_format` would route to the SDK's `parse`, which rejects
+    non-strict tools such as those from `bind_tools`.
+    """
+    llm = ChatOpenAI(model="gpt-5.4", use_responses_api=False)
+    mock_root = MagicMock()
+
+    def get_weather(city: str) -> str:
+        """Get the weather for a city."""
+        return city
+
+    with (
+        patch.object(llm, "client", mock_client),
+        patch.object(llm, "root_client", mock_root),
+    ):
+        llm.bind_tools([get_weather]).invoke(
+            _configuration_update_history(), extra_body={"foo": "bar"}
+        )
+
+    mock_root.chat.completions.with_raw_response.parse.assert_not_called()
+    _, call_kwargs = mock_client.with_raw_response.create.call_args
+    assert "response_format" not in call_kwargs
+    assert call_kwargs["tools"][0]["function"]["name"] == "get_weather"
+    assert call_kwargs["extra_body"] == {
+        "foo": "bar",
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {k: v for k, v in _JSON_FORMAT.items() if k != "type"},
+        },
     }
 
 
