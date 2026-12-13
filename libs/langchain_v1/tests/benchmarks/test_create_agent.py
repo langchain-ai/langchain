@@ -41,4 +41,5 @@ def test_create_agent_instantiation_with_middleware(
             middleware=middleware,
         )
 
+
     benchmark(instantiate_agent)
