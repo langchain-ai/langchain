@@ -2,7 +2,10 @@
 
 from langgraph.runtime import Runtime
 
-from langchain.agents.middleware._trace_policy import configure_trace_policy
+from langchain.agents.middleware._trace_policy import (
+    configure_trace_policy,
+    configure_trace_wrap_hooks,
+)
 from langchain.agents.middleware.auto_mode import AutoModeMiddleware
 from langchain.agents.middleware.context_editing import ClearToolUsesEdit, ContextEditingMiddleware
 from langchain.agents.middleware.file_search import FilesystemFileSearchMiddleware
@@ -107,6 +110,7 @@ __all__ = [
     "before_agent",
     "before_model",
     "configure_trace_policy",
+    "configure_trace_wrap_hooks",
     "dynamic_prompt",
     "hook_config",
     "omit_payload",

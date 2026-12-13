@@ -410,6 +410,23 @@ class AgentMiddleware(Generic[StateT, ContextT, ResponseT]):
     what they record -- e.g. `TracePolicy(process_inputs=omit_payload)` to drop the
     conversation `messages`/`state` payload while keeping the span and its timing.
     Messages are still captured on the inner model-call span.
+
+    To drop a wrap-style hook's span altogether, see `trace_wrap_hooks`.
+    """
+
+    trace_wrap_hooks: bool | None = None
+    """Whether this middleware's wrap-style hooks (`wrap_model_call`, `wrap_tool_call`
+    and their async variants) run in a trace span of their own.
+
+    By default (`None`), the process-wide default applies: the hooks are traced unless
+    `configure_trace_wrap_hooks(enabled=False)` turned that off. Set `False` to never
+    trace them -- e.g. for a pass-through layer whose timing is not worth a span around
+    every model and tool call. Set `True` to always trace them, whatever the
+    process-wide default. The value is read when the agent is built.
+
+    The hooks run either way. Without a span of their own, runs started inside them
+    (the model or tool call, inner middleware) are recorded under the nearest enclosing
+    span. Node-style hooks (`before_*`/`after_*`) are not affected.
     """
 
     transformers: Sequence[TransformerFactory] = ()

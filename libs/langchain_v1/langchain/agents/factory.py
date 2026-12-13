@@ -45,6 +45,7 @@ from langchain.agents._subagent_transformer import SubagentTransformer
 from langchain.agents.middleware._trace_policy import (
     _node_trace_policy,
     _resolved_transform,
+    _trace_wrap_hooks_by_default,
 )
 from langchain.agents.middleware.internal_call_transformer import InternalCallTransformer
 from langchain.agents.middleware.types import (
@@ -182,6 +183,37 @@ def _wrap_trace_kwargs(middleware: AgentMiddleware[Any, Any]) -> dict[str, Any]:
         "process_inputs": lambda inputs: process_inputs(_scrub_inputs(inputs)),
         "process_outputs": process_outputs,
     }
+
+
+def _trace_wrap_hook(middleware: AgentMiddleware[Any, Any], hook_name: str) -> Callable[..., Any]:
+    """A middleware's wrap-style hook, run in its own trace span unless that is turned off.
+
+    The middleware's `trace_wrap_hooks` decides when it is set. Otherwise the
+    process-wide default does, read on each call so that `configure_trace_wrap_hooks`
+    applies to agents that are already built.
+
+    Args:
+        middleware: The middleware that defines the hook.
+        hook_name: The hook to return, e.g. `wrap_model_call` or `awrap_tool_call`.
+
+    Returns:
+        The hook as given when it is never traced, so that it costs nothing extra.
+        Otherwise a callable with the hook's signature.
+    """
+    hook: Callable[..., Any] = getattr(middleware, hook_name)
+    if middleware.trace_wrap_hooks is False:
+        return hook
+    traced = traceable(name=f"{middleware.name}.{hook_name}", **_wrap_trace_kwargs(middleware))(
+        hook
+    )
+    if middleware.trace_wrap_hooks is True:
+        return traced
+
+    def by_default(request: Any, handler: Any) -> Any:
+        # An async hook returns its coroutine here, which the caller awaits.
+        return (traced if _trace_wrap_hooks_by_default() else hook)(request, handler)
+
+    return by_default
 
 
 FALLBACK_MODELS_WITH_STRUCTURED_OUTPUT = [
@@ -1113,10 +1145,7 @@ def create_agent(
     # Chain all wrap_tool_call handlers into a single composed handler
     wrap_tool_call_wrapper = None
     if middleware_w_wrap_tool_call:
-        wrappers = [
-            traceable(name=f"{m.name}.wrap_tool_call", **_wrap_trace_kwargs(m))(m.wrap_tool_call)
-            for m in middleware_w_wrap_tool_call
-        ]
+        wrappers = [_trace_wrap_hook(m, "wrap_tool_call") for m in middleware_w_wrap_tool_call]
         wrap_tool_call_wrapper = _chain_tool_call_wrappers(wrappers)
 
     # Collect middleware with awrap_tool_call or wrap_tool_call hooks
@@ -1133,8 +1162,7 @@ def create_agent(
     awrap_tool_call_wrapper = None
     if middleware_w_awrap_tool_call:
         async_wrappers = [
-            traceable(name=f"{m.name}.awrap_tool_call", **_wrap_trace_kwargs(m))(m.awrap_tool_call)
-            for m in middleware_w_awrap_tool_call
+            _trace_wrap_hook(m, "awrap_tool_call") for m in middleware_w_awrap_tool_call
         ]
         awrap_tool_call_wrapper = _chain_async_tool_call_wrappers(async_wrappers)
 
@@ -1219,8 +1247,7 @@ def create_agent(
     wrap_model_call_handler = None
     if middleware_w_wrap_model_call:
         sync_handlers = [
-            traceable(name=f"{m.name}.wrap_model_call", **_wrap_trace_kwargs(m))(m.wrap_model_call)
-            for m in middleware_w_wrap_model_call
+            _trace_wrap_hook(m, "wrap_model_call") for m in middleware_w_wrap_model_call
         ]
         wrap_model_call_handler = _chain_model_call_handlers(sync_handlers)
 
@@ -1228,10 +1255,7 @@ def create_agent(
     awrap_model_call_handler = None
     if middleware_w_awrap_model_call:
         async_handlers = [
-            traceable(name=f"{m.name}.awrap_model_call", **_wrap_trace_kwargs(m))(
-                m.awrap_model_call
-            )
-            for m in middleware_w_awrap_model_call
+            _trace_wrap_hook(m, "awrap_model_call") for m in middleware_w_awrap_model_call
         ]
         awrap_model_call_handler = _chain_async_model_call_handlers(async_handlers)
 
