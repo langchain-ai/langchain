@@ -95,7 +95,7 @@ class _ComposedExtendedModelResponse(Generic[ResponseT]):
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Iterable, Sequence
 
-    from langchain_core.messages import InvalidToolCall
+    from langchain_core.messages import InvalidToolCall, ToolCall
     from langchain_core.runnables import Runnable, RunnableConfig
     from langgraph.cache.base import BaseCache
     from langgraph.graph.state import CompiledStateGraph
@@ -245,7 +245,7 @@ def _build_commands(
             `response_format`. When `True` and no structured response was
             produced, `structured_response` is explicitly cleared to avoid a
             stale value from a previous checkpointed turn.
-        repaired_messages: Complete message history after repairing invalid tool calls.
+        repaired_messages: Complete message history after repairing unanswered tool calls.
 
     Returns:
         List of `Command` objects ready to be returned from a model node.
@@ -679,6 +679,7 @@ def _handle_structured_output_error(
 
 
 def _invalid_tool_call_message(tool_call: InvalidToolCall) -> ToolMessage | None:
+    """Create an error message for an invalid tool call with an ID."""
     tool_call_id = tool_call.get("id")
     if tool_call_id is None:
         return None
@@ -687,6 +688,22 @@ def _invalid_tool_call_message(tool_call: InvalidToolCall) -> ToolMessage | None
         content=(
             f"Tool call {name} with id {tool_call_id} could not be executed - "
             "arguments were malformed or truncated."
+        ),
+        name=name,
+        tool_call_id=tool_call_id,
+        status="error",
+    )
+
+
+def _unanswered_tool_call_message(tool_call: ToolCall) -> ToolMessage | None:
+    """Create an error message for an unanswered tool call with an ID."""
+    tool_call_id = tool_call.get("id")
+    if tool_call_id is None:
+        return None
+    name = tool_call.get("name") or "unknown"
+    return ToolMessage(
+        content=(
+            f"Tool call {name} with id {tool_call_id} could not be executed - no result was found."
         ),
         name=name,
         tool_call_id=tool_call_id,
@@ -709,6 +726,14 @@ def _patch_invalid_tool_calls(messages: Sequence[AnyMessage]) -> list[AnyMessage
             if tool_message := _invalid_tool_call_message(tool_call):
                 patched_messages.append(tool_message)
                 answered_ids.add(tool_message.tool_call_id)
+
+        for call in message.tool_calls:
+            if call.get("id") in answered_ids:
+                continue
+            if tool_message := _unanswered_tool_call_message(call):
+                patched_messages.append(tool_message)
+                answered_ids.add(tool_message.tool_call_id)
+
     return patched_messages
 
 

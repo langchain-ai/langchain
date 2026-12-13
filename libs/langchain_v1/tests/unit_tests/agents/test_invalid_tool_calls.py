@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from langchain_core.callbacks import CallbackManagerForLLMRun
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolCall, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel, Field
@@ -94,6 +94,40 @@ class MixedToolCallingModel(FakeToolCallingModel):
         return ChatResult(generations=[ChatGeneration(message=message)])
 
 
+class UnregisteredToolCallingModel(FakeToolCallingModel):
+    received_messages: list[BaseMessage] = Field(default_factory=list)
+
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: CallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> ChatResult:
+        _ = (stop, run_manager, kwargs)
+        self.received_messages = messages
+        tool_calls: list[ToolCall]
+        if self.index == 0:
+            tool_calls = [
+                {
+                    "name": "get_weather",
+                    "args": {"city": "Paris"},
+                    "id": "unanswered",
+                }
+            ]
+        else:
+            tool_calls = [
+                {
+                    "name": "WeatherResponse",
+                    "args": {"city": "Paris"},
+                    "id": "response",
+                }
+            ]
+        message = AIMessage(content="", tool_calls=tool_calls)
+        self.index += 1
+        return ChatResult(generations=[ChatGeneration(message=message)])
+
+
 def test_create_agent_does_not_patch_model_output() -> None:
     model = InvalidToolCallingModel()
     agent = create_agent(model, [get_weather])
@@ -103,6 +137,61 @@ def test_create_agent_does_not_patch_model_output() -> None:
     assert model.index == 1
     assert len(result["messages"]) == 2
     assert isinstance(result["messages"][-1], AIMessage)
+
+
+def test_create_agent_answers_unregistered_tool_call() -> None:
+    model = UnregisteredToolCallingModel()
+    agent = create_agent(model, response_format=ToolStrategy(WeatherResponse))
+
+    result = agent.invoke({"messages": [HumanMessage("Weather?")]})
+
+    assert model.index == 2
+    tool_message = model.received_messages[-1]
+    assert isinstance(tool_message, ToolMessage)
+    assert tool_message.tool_call_id == "unanswered"
+    assert tool_message.name == "get_weather"
+    assert tool_message.status == "error"
+    assert "no result was found" in tool_message.text
+    assert result["structured_response"] == WeatherResponse(city="Paris")
+
+
+def test_create_agent_does_not_duplicate_answered_tool_calls() -> None:
+    model = UnregisteredToolCallingModel(index=1)
+    agent = create_agent(model, response_format=ToolStrategy(WeatherResponse))
+    answered_call = AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "name": "get_weather",
+                "args": {"city": "Paris"},
+                "id": "answered",
+            }
+        ],
+    )
+    existing_result = ToolMessage(
+        content="Already answered",
+        name="get_weather",
+        tool_call_id="answered",
+    )
+
+    result = agent.invoke(
+        {
+            "messages": [
+                HumanMessage("Weather?"),
+                answered_call,
+                existing_result,
+            ]
+        }
+    )
+
+    assert result["structured_response"] == WeatherResponse(city="Paris")
+    assert (
+        sum(
+            isinstance(message, ToolMessage) and message.tool_call_id == "answered"
+            for message in result["messages"]
+        )
+        == 1
+    )
 
 
 def test_create_agent_answers_invalid_tool_calls_on_next_turn() -> None:
