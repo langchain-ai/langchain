@@ -32,9 +32,11 @@ from pydantic import (
     PydanticDeprecationWarning,
     SkipValidation,
     ValidationError,
+    create_model,
     validate_arguments,
 )
 from pydantic.fields import FieldInfo
+from pydantic_core import PydanticUndefined
 from pydantic.v1 import BaseModel as BaseModelV1
 from pydantic.v1 import ValidationError as ValidationErrorV1
 from pydantic.v1 import validate_arguments as validate_arguments_v1
@@ -261,6 +263,40 @@ class _SchemaConfig:
     """Whether to allow arbitrary types in the model."""
 
 
+def _create_model_from_signature(model_name: str, sig: inspect.Signature) -> type[BaseModel]:
+    """Build a Pydantic model from a function signature.
+
+    Equivalent to what the deprecated ``validate_arguments`` decorator produced for schema
+    purposes, without the process-global warning filter it needs: every parameter becomes a field
+    whose annotation is the parameter annotation and whose default is the parameter default.
+    ``*args`` and ``**kwargs`` are skipped because they have no field of their own.
+    """
+    fields: dict[str, Any] = {}
+    for name, parameter in sig.parameters.items():
+        if parameter.kind is parameter.VAR_POSITIONAL:
+            # `*args` has no field of its own; the deprecated decorator exposed it as "args",
+            # and callers rely on that name.
+            fields["args"] = (tuple[Any, ...], ())
+            continue
+        if parameter.kind is parameter.VAR_KEYWORD:
+            fields["kwargs"] = (dict[str, Any], {})
+            continue
+        annotation = (
+            Any if parameter.annotation is inspect.Parameter.empty else parameter.annotation
+        )
+        default = (
+            PydanticUndefined
+            if parameter.default is inspect.Parameter.empty
+            else parameter.default
+        )
+        fields[name] = (annotation, FieldInfo.from_annotated_attribute(annotation, default))
+    return create_model(
+        model_name,
+        __config__=ConfigDict(extra="forbid", arbitrary_types_allowed=True),
+        **fields,
+    )
+
+
 def create_schema_from_function(
     model_name: str,
     func: Callable[..., Any],
@@ -294,14 +330,15 @@ def create_schema_from_function(
 
     if _function_annotations_are_pydantic_v1(sig, func):
         validated = validate_arguments_v1(func, config=_SchemaConfig)  # type: ignore[call-overload]
+        inferred_model = validated.model
     else:
-        # https://docs.pydantic.dev/latest/usage/validation_decorator/
-        with warnings.catch_warnings():
-            # We are using deprecated functionality here.
-            # This code should be re-written to simply construct a Pydantic model
-            # using inspect.signature and create_model.
-            warnings.simplefilter("ignore", category=PydanticDeprecationWarning)
-            validated = validate_arguments(func, config=_SchemaConfig)  # type: ignore[operator]
+        # Build the model from the signature directly instead of going through the deprecated
+        # `validate_arguments` decorator. That decorator is wrapped in `warnings.catch_warnings()`
+        # here because it emits a deprecation warning, and `warnings.filters` is process-global: any
+        # other thread that changes a filter while a tool schema is being built loses its change when
+        # the block exits, and filters it installed are dropped for the duration. Nothing about
+        # schema construction needs a global warning filter, so it no longer touches one.
+        inferred_model = _create_model_from_signature(model_name, sig)
 
     # Let's ignore `self` and `cls` arguments for class and instance methods
     # If qualified name has a ".", then it likely belongs in a class namespace
@@ -315,8 +352,6 @@ def create_schema_from_function(
             has_args = True
         elif param.kind == param.VAR_KEYWORD:
             has_kwargs = True
-
-    inferred_model = validated.model
 
     if filter_args:
         # Copy to avoid mutating the caller's sequence below.
