@@ -441,6 +441,56 @@ def test_responses_reasoning_without_model_provider() -> None:
     )
 
 
+def test_responses_reasoning_with_existing_extras() -> None:
+    content: list[dict[str, Any]] = [
+        {
+            "type": "reasoning",
+            "id": "rs_1",
+            "summary": [
+                {"type": "summary_text", "text": "step 1"},
+                {"type": "summary_text", "text": "step 2"},
+            ],
+            "encrypted_content": "enc_abc",
+            "extras": {"existing": "keep_me"},
+        }
+    ]
+    expected: list[dict[str, Any]] = [
+        {
+            "type": "reasoning",
+            "id": "rs_1",
+            "reasoning": "step 1",
+            "encrypted_content": "enc_abc",
+            "extras": {"existing": "keep_me"},
+        },
+        {"type": "reasoning", "id": "rs_1", "reasoning": "step 2"},
+    ]
+
+    assert AIMessage(content=content).content_blocks == expected
+    assert AIMessageChunk(content=content).content_blocks == expected
+
+
+def test_responses_reasoning_empty_summary_with_existing_extras() -> None:
+    content: list[dict[str, Any]] = [
+        {
+            "type": "reasoning",
+            "id": "rs_2",
+            "summary": [],
+            "encrypted_content": "enc_xyz",
+            "extras": {"existing": "keep_me"},
+        }
+    ]
+    expected: list[dict[str, Any]] = [
+        {
+            "type": "reasoning",
+            "id": "rs_2",
+            "extras": {"existing": "keep_me", "encrypted_content": "enc_xyz"},
+        }
+    ]
+
+    assert AIMessage(content=content).content_blocks == expected
+    assert AIMessageChunk(content=content).content_blocks == expected
+
+
 def test_standard_reasoning_with_summary_is_kept_without_model_provider() -> None:
     block = {
         "type": "reasoning",

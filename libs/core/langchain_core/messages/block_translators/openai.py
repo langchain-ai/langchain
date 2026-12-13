@@ -665,14 +665,17 @@ def _explode_reasoning(block: dict[str, Any]) -> Iterator[types.ReasoningContent
         yield cast("types.ReasoningContentBlock", block)
         return
 
-    known_fields = {"type", "reasoning", "id", "index"}
+    known_fields = {"type", "reasoning", "id", "index", "extras"}
     unknown_fields = [
         field for field in block if field != "summary" and field not in known_fields
     ]
-    if unknown_fields:
-        block["extras"] = {}
-    for field in unknown_fields:
-        block["extras"][field] = block.pop(field)
+    existing_extras = block.get("extras")
+    existing_extras = dict(existing_extras) if isinstance(existing_extras, dict) else {}
+    unknown_values: dict[str, Any] = {
+        field: block.pop(field) for field in unknown_fields
+    }
+    if unknown_values or existing_extras:
+        block["extras"] = {**existing_extras, **unknown_values}
 
     if not block["summary"]:
         # [{'id': 'rs_...', 'summary': [], 'type': 'reasoning', 'index': 0}]
@@ -683,17 +686,21 @@ def _explode_reasoning(block: dict[str, Any]) -> Iterator[types.ReasoningContent
         yield cast("types.ReasoningContentBlock", block)
         return
 
-    # Common part for every exploded line, except 'summary'
-    common = {k: v for k, v in block.items() if k in known_fields}
+    # Common part for every exploded line, except 'summary' and 'extras'
+    common = {k: v for k, v in block.items() if k in known_fields and k != "extras"}
 
-    # Optional keys that must appear only in the first exploded item
-    first_only = block.pop("extras", None)
+    # Optional keys that must appear only in the first exploded item.
+    # Unknown fields surface at the top level, while any pre-existing
+    # `extras` entries stay nested under `extras`.
+    block.pop("extras", None)
 
     for idx, part in enumerate(block["summary"]):
         new_block = dict(common)
         new_block["reasoning"] = part.get("text", "")
-        if idx == 0 and first_only:
-            new_block.update(first_only)
+        if idx == 0:
+            new_block.update(unknown_values)
+            if existing_extras:
+                new_block["extras"] = dict(existing_extras)
         if "index" in new_block:
             summary_index = part.get("index", 0)
             meaningful_idx = f"{new_block['index']}_{summary_index}"
