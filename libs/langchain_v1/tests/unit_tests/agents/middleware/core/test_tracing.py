@@ -12,6 +12,7 @@ from typing_extensions import override
 from langchain.agents.factory import _wrap_trace_kwargs, create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
+    ModelRequest,
     TracePolicy,
     configure_trace_policy,
     omit_payload,
@@ -145,15 +146,22 @@ def test_wrap_trace_kwargs_omit_drops_everything() -> None:
         trace_policy = TracePolicy(process_inputs=omit_payload)
 
     process = _wrap_trace_kwargs(MW())["process_inputs"]
-    assert process({"request": {"x": 1}, "handler": lambda: None}) == {}
+    # An omitted request can be traced even when reading its fields would fail.
+    request = object.__new__(ModelRequest)
+    assert process({"request": request, "handler": lambda: None}) == {}
 
 
 def test_wrap_trace_kwargs_inherits_global() -> None:
-    configure_trace_policy(TracePolicy(process_inputs=omit_payload))
-
     class MW(AgentMiddleware):
         pass
 
-    # no middleware policy -> wrap hook inherits the global, still after the baseline
     process = _wrap_trace_kwargs(MW())["process_inputs"]
-    assert process({"request": {"x": 1}, "handler": lambda: None}) == {}
+    request = ModelRequest(model=FakeToolCallingModel(), messages=[])
+    inputs = {"request": request, "handler": lambda: None}
+    configure_trace_policy(TracePolicy(process_inputs=omit_payload))
+    assert process(inputs) == {}
+    configure_trace_policy(None)
+    restored = process(inputs)
+    assert "handler" not in restored
+    assert "runtime" not in restored["request"]
+    assert restored["request"]["messages"] == []
