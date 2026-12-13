@@ -45,7 +45,6 @@ from langchain.agents._subagent_transformer import SubagentTransformer
 from langchain.agents.middleware._trace_policy import (
     _node_trace_policy,
     _resolved_transform,
-    _trace_wrap_hooks_by_default,
 )
 from langchain.agents.middleware.internal_call_transformer import InternalCallTransformer
 from langchain.agents.middleware.types import (
@@ -186,34 +185,11 @@ def _wrap_trace_kwargs(middleware: AgentMiddleware[Any, Any]) -> dict[str, Any]:
 
 
 def _trace_wrap_hook(middleware: AgentMiddleware[Any, Any], hook_name: str) -> Callable[..., Any]:
-    """A middleware's wrap-style hook, run in its own trace span unless that is turned off.
-
-    The middleware's `trace_wrap_hooks` decides when it is set. Otherwise the
-    process-wide default does, read on each call so that `configure_trace_wrap_hooks`
-    applies to agents that are already built.
-
-    Args:
-        middleware: The middleware that defines the hook.
-        hook_name: The hook to return, e.g. `wrap_model_call` or `awrap_tool_call`.
-
-    Returns:
-        The hook as given when it is never traced, so that it costs nothing extra.
-        Otherwise a callable with the hook's signature.
-    """
+    """Return a middleware hook with its trace span unless it opts out."""
     hook: Callable[..., Any] = getattr(middleware, hook_name)
-    if middleware.trace_wrap_hooks is False:
+    if not middleware.trace_wrap_hooks:
         return hook
-    traced = traceable(name=f"{middleware.name}.{hook_name}", **_wrap_trace_kwargs(middleware))(
-        hook
-    )
-    if middleware.trace_wrap_hooks is True:
-        return traced
-
-    def by_default(request: Any, handler: Any) -> Any:
-        # An async hook returns its coroutine here, which the caller awaits.
-        return (traced if _trace_wrap_hooks_by_default() else hook)(request, handler)
-
-    return by_default
+    return traceable(name=f"{middleware.name}.{hook_name}", **_wrap_trace_kwargs(middleware))(hook)
 
 
 FALLBACK_MODELS_WITH_STRUCTURED_OUTPUT = [

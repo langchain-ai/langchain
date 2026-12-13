@@ -1,8 +1,4 @@
-"""End-to-end tests for how agent middleware hooks are traced.
-
-Covers `AgentMiddleware.trace_policy`, `AgentMiddleware.trace_wrap_hooks` and their
-process-wide defaults.
-"""
+"""End-to-end tests for `AgentMiddleware.trace_policy` and `trace_wrap_hooks`."""
 
 import asyncio
 import json
@@ -26,7 +22,6 @@ from langchain.agents.middleware import (
     AgentMiddleware,
     TracePolicy,
     configure_trace_policy,
-    configure_trace_wrap_hooks,
     omit_payload,
 )
 from langchain.agents.middleware.types import (
@@ -40,13 +35,11 @@ from tests.unit_tests.agents.model import FakeToolCallingModel
 
 
 @pytest.fixture(autouse=True)
-def _reset_global_trace_defaults() -> Iterator[None]:
-    """Keep the process-global defaults from leaking across tests."""
+def _reset_global_trace_policy() -> Iterator[None]:
+    """Keep the process-global default from leaking across tests."""
     configure_trace_policy(None)
-    configure_trace_wrap_hooks(enabled=True)
     yield
     configure_trace_policy(None)
-    configure_trace_wrap_hooks(enabled=True)
 
 
 class _CaptureInputs(BaseTracer):
@@ -183,7 +176,7 @@ def test_wrap_trace_kwargs_inherits_global() -> None:
 class _Layer(AgentMiddleware):
     """Middleware that passes model and tool calls through, noting which hooks ran."""
 
-    def __init__(self, name: str, *, trace_wrap_hooks: bool | None = None) -> None:
+    def __init__(self, name: str, *, trace_wrap_hooks: bool = True) -> None:
         super().__init__()
         self._name = name
         self.trace_wrap_hooks = trace_wrap_hooks
@@ -306,38 +299,6 @@ def test_trace_wrap_hooks_false_drops_only_that_middlewares_spans(prefix: str) -
         in paths
     )
     assert f"agent/tools/A.{prefix}wrap_tool_call/C.{prefix}wrap_tool_call/ping" in paths
-
-
-@SYNC_AND_ASYNC
-def test_configure_trace_wrap_hooks_sets_the_default(prefix: str) -> None:
-    configure_trace_wrap_hooks(enabled=False)
-    inherits = _Layer("A")
-    agent = _agent_calling_ping(inherits, _Layer("B", trace_wrap_hooks=True))
-
-    paths = _recorded_paths(agent, prefix)
-
-    assert inherits.ran == {f"{prefix}wrap_model_call", f"{prefix}wrap_tool_call"}
-    assert not any("A." in path for path in paths)
-    # a middleware that asks for its spans keeps them
-    assert f"agent/model/B.{prefix}wrap_model_call/FakeToolCallingModel" in paths
-    assert f"agent/tools/B.{prefix}wrap_tool_call/ping" in paths
-
-
-@SYNC_AND_ASYNC
-def test_configure_trace_wrap_hooks_applies_to_built_agents(prefix: str) -> None:
-    # both are built while the default is on; a run uses up the fake model, so one each
-    first = _agent_calling_ping(_Layer("A"), _Layer("B"))
-    second = _agent_calling_ping(_Layer("A"), _Layer("B"))
-
-    configure_trace_wrap_hooks(enabled=False)
-    paths = _recorded_paths(first, prefix)
-    assert not any("wrap_" in path for path in paths)
-    assert "agent/model/FakeToolCallingModel" in paths
-    assert "agent/tools/ping" in paths
-
-    configure_trace_wrap_hooks(enabled=True)
-    paths = _recorded_paths(second, prefix)
-    assert f"agent/tools/A.{prefix}wrap_tool_call/B.{prefix}wrap_tool_call/ping" in paths
 
 
 @pytest.mark.parametrize(

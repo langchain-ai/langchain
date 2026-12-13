@@ -414,15 +414,12 @@ class AgentMiddleware(Generic[StateT, ContextT, ResponseT]):
     To drop a wrap-style hook's span altogether, see `trace_wrap_hooks`.
     """
 
-    trace_wrap_hooks: bool | None = None
+    trace_wrap_hooks: bool = True
     """Whether this middleware's wrap-style hooks (`wrap_model_call`, `wrap_tool_call`
     and their async variants) run in a trace span of their own.
 
-    By default (`None`), the process-wide default applies: the hooks are traced unless
-    `configure_trace_wrap_hooks(enabled=False)` turned that off. Set `False` to never
-    trace them -- e.g. for a pass-through layer whose timing is not worth a span around
-    every model and tool call. Set `True` to always trace them, whatever the
-    process-wide default. The value is read when the agent is built.
+    Set `False` to skip these spans for this middleware, e.g. for a pass-through layer.
+    The value is read when the agent is built.
 
     The hooks run either way. Without a span of their own, runs started inside them
     (the model or tool call, inner middleware) are recorded under the nearest enclosing
