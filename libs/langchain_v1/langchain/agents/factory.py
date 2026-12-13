@@ -44,6 +44,7 @@ from typing_extensions import TypedDict
 from langchain.agents._subagent_transformer import SubagentTransformer
 from langchain.agents.middleware._trace_policy import (
     _node_trace_policy,
+    _resolve,
     _resolved_transform,
 )
 from langchain.agents.middleware.internal_call_transformer import InternalCallTransformer
@@ -61,6 +62,7 @@ from langchain.agents.middleware.types import (
     ResponseT,
     StateT_co,
     ToolCallRequest,
+    omit_payload,
 )
 from langchain.agents.structured_output import (
     AutoStrategy,
@@ -171,16 +173,23 @@ def _scrub_inputs(inputs: dict[str, Any]) -> dict[str, Any]:
 def _wrap_trace_kwargs(middleware: AgentMiddleware[Any, Any]) -> dict[str, Any]:
     """`traceable` kwargs for a middleware's `wrap_*` hook spans.
 
-    The `_scrub_inputs` baseline (strip the unserializable `handler`/`runtime`) always
-    runs first; the effective `TracePolicy` (the middleware's own, else the process-wide
-    default) composes on top. The effective policy is resolved at call time, so a
-    `configure_trace_policy` call after `create_agent` still applies.
+    Resolve the policy at call time so a `configure_trace_policy` call after
+    `create_agent` still applies. Custom processors receive scrubbed inputs.
     """
-    process_inputs = _resolved_transform(middleware.trace_policy, "process_inputs")
-    process_outputs = _resolved_transform(middleware.trace_policy, "process_outputs")
+    policy = middleware.trace_policy
+
+    def process_inputs(inputs: dict[str, Any]) -> Any:
+        effective = _resolve(policy)
+        transform = effective.process_inputs if effective is not None else None
+        if transform is omit_payload:
+            # Avoid reading every request field just to discard the resulting dict.
+            return {}
+        scrubbed = _scrub_inputs(inputs)
+        return transform(scrubbed) if transform is not None else scrubbed
+
     return {
-        "process_inputs": lambda inputs: process_inputs(_scrub_inputs(inputs)),
-        "process_outputs": process_outputs,
+        "process_inputs": process_inputs,
+        "process_outputs": _resolved_transform(policy, "process_outputs"),
     }
 
 
