@@ -1475,13 +1475,11 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         `ChatModelStream` exposing typed projections (`.text`,
         `.reasoning`, `.tool_calls`, `.output`).
 
-        !!! warning "Deprecated v3 streaming API"
+        !!! warning "Beta"
 
-            `version="v3"` is deprecated. Use `stream()` / `astream()` or
-            `astream_events(version="v2")` instead. The v2 API remains supported.
-
-            This deprecation is documentation-only. Calls still emit
-            `LangChainBetaWarning`, not `LangChainDeprecationWarning`.
+            `version="v3"` is in beta. The protocol shape, return type,
+            and surface area may change in future releases. Calling it
+            emits a `LangChainBetaWarning` at runtime.
 
         !!! note "v3 always produces v1-shaped content"
 
