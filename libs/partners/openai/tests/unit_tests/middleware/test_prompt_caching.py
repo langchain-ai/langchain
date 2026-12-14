@@ -18,6 +18,11 @@ from langchain_openai._compat import httpx
 from langchain_openai.middleware import OpenAIPromptCachingMiddleware
 
 
+def test_constructor_rejects_string_prompt_cache_key() -> None:
+    with pytest.raises(TypeError, match="prompt_cache_key must be a callable or None"):
+        OpenAIPromptCachingMiddleware(prompt_cache_key="shared-prefix")  # type: ignore[arg-type]
+
+
 def cache_key(request: ModelRequest) -> str | None:
     return "shared-prefix" if request.messages[-1].content == "hi" else None
 

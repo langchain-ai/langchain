@@ -55,8 +55,14 @@ class OpenAIPromptCachingMiddleware(AgentMiddleware):
         Args:
             prompt_cache_key: Return a stable, non-sensitive key for the selected
                 request, or `None` to leave the request unchanged.
+
+        Raises:
+            TypeError: If `prompt_cache_key` is neither callable nor `None`.
         """
         super().__init__()
+        if prompt_cache_key is not None and not callable(prompt_cache_key):
+            msg = "prompt_cache_key must be a callable or None, not a literal key."
+            raise TypeError(msg)
         self.prompt_cache_key = prompt_cache_key
 
     def _with_cache_key(self, request: ModelRequest) -> ModelRequest:
