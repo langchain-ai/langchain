@@ -109,12 +109,7 @@ def _reasoning_effort_levels(options: object) -> list[str] | None:
         if not isinstance(values, list):
             continue
         levels = [value for value in values if value is not None]
-        if levels and all(
-            isinstance(level, str)
-            and level
-            in {"none", "minimal", "low", "medium", "high", "xhigh", "max", "default"}
-            for level in levels
-        ):
+        if levels and all(isinstance(level, str) and level.strip() for level in levels):
             return levels
     return None
 
@@ -372,6 +367,14 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: PLR0915
         )
 
     for model_id, profile in profiles.items():
+        if "reasoning_effort_default" in profile and not profile.get(
+            "reasoning_effort_levels"
+        ):
+            warnings.warn(
+                f"{model_id}: reasoning_effort_default is set without "
+                "any reasoning_effort_levels",
+                stacklevel=2,
+            )
         cache = _normalize_cache(profile.pop("cache", None), model_id=model_id)
         if cache is not None:
             profile["cache"] = cache

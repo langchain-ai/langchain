@@ -352,7 +352,7 @@ def test_model_data_to_profile_omits_absent_fields() -> None:
         [{"type": "effort", "values": []}],
         [{"type": "effort", "values": [None]}],
         [{"type": "effort", "values": ["low", 1]}],
-        [{"type": "effort", "values": ["low", "unknown"]}],
+        [{"type": "effort", "values": ["low", ""]}],
         [{"type": "toggle"}, {"type": "budget_tokens", "min": 0, "max": 4096}],
     ],
 )
@@ -375,11 +375,14 @@ def test_model_data_to_profile_maps_effort_without_inferring_default() -> None:
                 {"type": "toggle"},
                 {"type": "effort", "values": []},
                 {"type": "budget_tokens", "max": 4096},
-                {"type": "effort", "values": [None, "low", "default", "xhigh", "max"]},
+                {
+                    "type": "effort",
+                    "values": [None, "low", "default", "xhigh", "ultra"],
+                },
             ],
         }
     )
-    assert profile["reasoning_effort_levels"] == ["low", "default", "xhigh", "max"]
+    assert profile["reasoning_effort_levels"] == ["low", "default", "xhigh", "ultra"]
     assert "reasoning_effort_default" not in profile
 
 
@@ -653,6 +656,27 @@ reasoning_effort_default = "medium"
     assert "reasoning_effort_default" not in module._PROFILES["model-a"]
     assert module._PROFILES["model-b"]["reasoning_effort_levels"] == ["low", "high"]
     assert module._PROFILES["model-b"]["reasoning_effort_default"] == "medium"
+
+
+@pytest.mark.parametrize("levels", ["", "reasoning_effort_levels = []"])
+def test_refresh_warns_on_default_without_levels(tmp_path: Path, levels: str) -> None:
+    """Warn after merging overrides without dropping a documented default."""
+    (tmp_path / "profile_augmentations.toml").write_text(f"""
+[overrides."model-a"]
+reasoning_effort_default = "medium"
+{levels}
+""")
+    with (
+        patch("langchain_model_profiles.cli._download_data", return_value={"test": {}}),
+        patch("builtins.input", return_value="y"),
+        pytest.warns(UserWarning, match="model-a: reasoning_effort_default.*levels"),
+    ):
+        refresh("test", tmp_path)
+
+    assert (
+        '"reasoning_effort_default": "medium"'
+        in (tmp_path / "_profiles.py").read_text()
+    )
 
 
 def test_refresh_preserves_output_on_v2_failure(
