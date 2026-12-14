@@ -90,11 +90,11 @@ mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 # Not in models.dev (Project Glasswing only), so these entries are the whole profile.
-[overrides."claude-mythos-5"]
+[custom_models."claude-mythos-5"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
-[overrides."claude-mythos-5-1"]
+[custom_models."claude-mythos-5-1"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
@@ -106,7 +106,7 @@ reasoning_effort_default = "high"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
-[overrides."claude-mythos-5-2"]
+[custom_models."claude-mythos-5-2"]
 max_input_tokens = 1000000
 max_output_tokens = 128000
 structured_output = true

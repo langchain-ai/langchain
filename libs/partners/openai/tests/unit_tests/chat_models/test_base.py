@@ -164,7 +164,7 @@ def test_profile() -> None:
     assert model.profile
     assert not model.profile["structured_output"]
 
-    model = ChatOpenAI(model="gpt-5")
+    model = ChatOpenAI(model="gpt-5.4")
     assert model.profile
     assert model.profile["structured_output"]
     assert model.profile["tool_calling"]
@@ -174,31 +174,22 @@ def test_profile() -> None:
     assert not model.profile["tool_calling"]
 
     # Test we didn't mutate
-    model = ChatOpenAI(model="gpt-5")
+    model = ChatOpenAI(model="gpt-5.4")
     assert model.profile
     assert model.profile["tool_calling"]
 
     # Test passing in profile
-    model = ChatOpenAI(model="gpt-5", profile={"tool_calling": False})
+    model = ChatOpenAI(model="gpt-5.4", profile={"tool_calling": False})
     assert model.profile == {"tool_calling": False}
 
-    # Test overrides for gpt-5 input tokens
-    model = ChatOpenAI(model="gpt-5")
+    # Test overrides for gpt-5.2 input tokens
+    model = ChatOpenAI(model="gpt-5.2")
+    assert model.profile
     assert model.profile["max_input_tokens"] == 272_000
 
 
-def test_gpt_5_reasoning_effort_levels() -> None:
-    """GPT-5 and GPT-5.1 predate `xhigh`, and GPT-5 supports `minimal`."""
-    for model_name in ("gpt-5", "gpt-5-mini", "gpt-5-nano"):
-        model = ChatOpenAI(model=model_name)
-        assert model.profile
-        assert model.profile["reasoning_effort_levels"] == [
-            "minimal",
-            "low",
-            "medium",
-            "high",
-        ]
-
+def test_gpt_5_1_reasoning_effort_levels() -> None:
+    """GPT-5.1 predates `xhigh`."""
     model = ChatOpenAI(model="gpt-5.1")
     assert model.profile
     assert model.profile["reasoning_effort_levels"] == ["none", "low", "medium", "high"]

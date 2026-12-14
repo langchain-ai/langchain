@@ -176,10 +176,10 @@ def test_refresh_aborts_when_user_declines_external_directory(
     assert not profiles_file.exists()
 
 
-def test_refresh_includes_models_defined_only_in_augmentations(
+def test_refresh_includes_custom_models(
     tmp_path: Path, mock_models_dev_response: dict[str, Any]
 ) -> None:
-    """Ensure models that only exist in augmentations are emitted."""
+    """Ensure `custom_models` entries are emitted without models.dev data."""
     data_dir = tmp_path / "data"
     data_dir.mkdir()
 
@@ -187,7 +187,7 @@ def test_refresh_includes_models_defined_only_in_augmentations(
     aug_file.write_text("""
 provider = "anthropic"
 
-[overrides."custom-offline-model"]
+[custom_models."custom-offline-model"]
 structured_output = true
 pdf_inputs = true
 max_input_tokens = 123
@@ -217,6 +217,51 @@ max_input_tokens = 123
     assert "custom-offline-model" in module._PROFILES
     assert module._PROFILES["custom-offline-model"]["structured_output"] is True
     assert module._PROFILES["custom-offline-model"]["max_input_tokens"] == 123
+
+
+def test_refresh_skips_overrides_for_models_missing_upstream(
+    tmp_path: Path,
+    mock_models_dev_response: dict[str, Any],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Overrides for models models.dev no longer lists are dropped, not stubbed."""
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+
+    (data_dir / "profile_augmentations.toml").write_text("""
+provider = "anthropic"
+
+[overrides]
+pdf_inputs = true
+
+[overrides."claude-3-opus"]
+structured_output = true
+
+[overrides."retired-model"]
+max_input_tokens = 123
+""")
+
+    mock_response = Mock()
+    mock_response.json.return_value = mock_models_dev_response
+    mock_response.raise_for_status = Mock()
+
+    with (
+        patch("langchain_model_profiles.cli.httpx.get", return_value=mock_response),
+        patch("builtins.input", return_value="y"),
+    ):
+        refresh("anthropic", data_dir)
+
+    spec = importlib.util.spec_from_file_location(
+        "generated_profiles_orphaned", data_dir / "_profiles.py"
+    )
+    assert spec
+    assert spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    assert "retired-model" not in module._PROFILES
+    assert module._PROFILES["claude-3-opus"]["structured_output"] is True
+    assert "retired-model" in capsys.readouterr().err
 
 
 def test_refresh_generates_sorted_profiles(
@@ -535,7 +580,7 @@ def test_refresh_cache_override_precedence(
 ttl = ["1h"]
 [overrides."claude-3-opus"]
 cache = false
-[overrides."v2-only"]
+[custom_models."v2-only"]
 name = "Local model"
 """)
     v1 = Mock()

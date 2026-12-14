@@ -55,18 +55,22 @@ def _validate_data_dir(data_dir: Path) -> Path:
 
 def _load_augmentations(
     data_dir: Path,
-) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
     """Load augmentations from `profile_augmentations.toml`.
+
+    `[overrides."<model>"]` tables only modify models that models.dev lists.
+    `[custom_models."<model>"]` tables define models that models.dev does not
+    list, so they are emitted even without upstream data.
 
     Args:
         data_dir: Directory containing `profile_augmentations.toml`.
 
     Returns:
-        Tuple of `(provider_augmentations, model_augmentations)`.
+        Tuple of `(provider_augmentations, model_augmentations, custom_models)`.
     """
     aug_file = data_dir / "profile_augmentations.toml"
     if not aug_file.exists():
-        return {}, {}
+        return {}, {}, {}
 
     try:
         with aug_file.open("rb") as f:
@@ -94,7 +98,18 @@ def _load_augmentations(
         else:
             provider_aug[key] = value
 
-    return provider_aug, model_augs
+    custom_models = data.get("custom_models", {})
+    if not isinstance(custom_models, dict) or not all(
+        isinstance(value, dict) for value in custom_models.values()
+    ):
+        msg = (
+            "Invalid `custom_models` in augmentations file: expected "
+            '`[custom_models."<model>"]` tables'
+        )
+        print(f"❌ {msg}", file=sys.stderr)
+        sys.exit(1)
+
+    return provider_aug, model_augs, custom_models
 
 
 def _model_data_to_profile(model_data: dict[str, Any]) -> dict[str, Any]:
@@ -148,6 +163,26 @@ def _apply_overrides(
             if value is not None:
                 merged[key] = value  # noqa: PERF403
     return merged
+
+
+def _warn_orphaned_overrides(model_ids: list[str]) -> None:
+    """Report model overrides skipped because models.dev no longer lists the model.
+
+    Args:
+        model_ids: Model IDs with `[overrides."<model>"]` tables but no upstream data.
+    """
+    if not model_ids:
+        return
+    print(
+        f"⚠️  Skipping {len(model_ids)} overrides for models not in models.dev: "
+        f"{', '.join(model_ids)}",
+        file=sys.stderr,
+    )
+    print(
+        "   Delete them from profile_augmentations.toml, or move them to "
+        '`[custom_models."<model>"]` to keep emitting them.',
+        file=sys.stderr,
+    )
 
 
 def _warn_undeclared_profile_keys(
@@ -324,7 +359,7 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: PLR0915
 
     # Load augmentations
     print("Loading augmentations...")
-    provider_aug, model_augs = _load_augmentations(data_dir)
+    provider_aug, model_augs, custom_models = _load_augmentations(data_dir)
 
     # Merge and convert to profiles
     profiles: dict[str, dict[str, Any]] = {}
@@ -334,16 +369,21 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: PLR0915
             base_profile,
             cache_profiles.get(model_id),
             provider_aug,
+            custom_models.get(model_id),
             model_augs.get(model_id),
         )
 
-    # Include new models defined purely via augmentations
-    extra_models = set(model_augs) - set(models)
+    _warn_orphaned_overrides(sorted(set(model_augs) - set(models) - set(custom_models)))
+
+    extra_models = set(custom_models) - set(models)
     if extra_models:
-        print(f"Adding {len(extra_models)} models from augmentations only...")
+        print(f"Adding {len(extra_models)} custom models from augmentations...")
     for model_id in sorted(extra_models):
         profiles[model_id] = _apply_overrides(
-            cache_profiles.get(model_id, {}), provider_aug, model_augs[model_id]
+            cache_profiles.get(model_id, {}),
+            provider_aug,
+            custom_models[model_id],
+            model_augs.get(model_id),
         )
 
     for model_id, profile in profiles.items():
