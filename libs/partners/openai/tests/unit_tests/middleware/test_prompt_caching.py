@@ -18,6 +18,12 @@ from langchain_openai._compat import httpx
 from langchain_openai.middleware import OpenAIPromptCachingMiddleware
 
 
+def test_trace_policy_omits_hook_inputs() -> None:
+    policy = OpenAIPromptCachingMiddleware.trace_policy
+    assert policy.process_inputs is not None
+    assert policy.process_inputs({"messages": [HumanMessage("hi")]}) == {}
+
+
 def test_constructor_rejects_string_prompt_cache_key() -> None:
     with pytest.raises(TypeError, match="prompt_cache_key must be a callable or None"):
         OpenAIPromptCachingMiddleware(prompt_cache_key="shared-prefix")  # type: ignore[arg-type]

@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
-from langchain.agents.middleware.types import AgentMiddleware
+from langchain.agents.middleware.types import AgentMiddleware, TracePolicy, omit_payload
 from typing_extensions import override
 
 from langchain_openai.chat_models import ChatOpenAI
@@ -46,6 +46,8 @@ class OpenAIPromptCachingMiddleware(AgentMiddleware):
     List this middleware after `ModelFallbackMiddleware` or other middleware
     that selects a model, so it checks the actual endpoint for each attempt.
     """
+
+    trace_policy = TracePolicy(process_inputs=omit_payload)
 
     def __init__(
         self, *, prompt_cache_key: Callable[[ModelRequest], str | None] | None = None
