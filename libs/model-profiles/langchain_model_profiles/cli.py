@@ -97,6 +97,28 @@ def _load_augmentations(
     return provider_aug, model_augs
 
 
+def _reasoning_effort_levels(options: object) -> list[str] | None:
+    """Extract the first usable models.dev effort list, excluding the null option."""
+    if not isinstance(options, list):
+        return None
+
+    for option in options:
+        if not isinstance(option, dict) or option.get("type") != "effort":
+            continue
+        values = option.get("values")
+        if not isinstance(values, list):
+            continue
+        levels = [value for value in values if value is not None]
+        if levels and all(
+            isinstance(level, str)
+            and level
+            in {"none", "minimal", "low", "medium", "high", "xhigh", "max", "default"}
+            for level in levels
+        ):
+            return levels
+    return None
+
+
 def _model_data_to_profile(model_data: dict[str, Any]) -> dict[str, Any]:
     """Convert raw models.dev data into the canonical profile structure."""
     limit = model_data.get("limit") or {}
@@ -122,6 +144,9 @@ def _model_data_to_profile(model_data: dict[str, Any]) -> dict[str, Any]:
         "audio_outputs": "audio" in output_modalities,
         "video_outputs": "video" in output_modalities,
         "reasoning_output": model_data.get("reasoning"),
+        "reasoning_effort_levels": _reasoning_effort_levels(
+            model_data.get("reasoning_options")
+        ),
         "tool_calling": model_data.get("tool_call"),
         "tool_choice": model_data.get("tool_choice"),
         "tool_call_streaming": model_data.get("tool_call_streaming"),

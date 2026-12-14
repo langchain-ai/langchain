@@ -336,7 +336,51 @@ def test_model_data_to_profile_omits_absent_fields() -> None:
     assert "knowledge_cutoff" not in profile
     assert "cost_input" not in profile
     assert "interleaved" not in profile
+    assert "reasoning_effort_levels" not in profile
+    assert "reasoning_effort_default" not in profile
     assert None not in profile.values()
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        None,
+        [],
+        {"type": "effort", "values": ["low"]},
+        [None, "effort", {"type": "effort"}],
+        [{"type": "effort", "values": "low"}],
+        [{"type": "effort", "values": []}],
+        [{"type": "effort", "values": [None]}],
+        [{"type": "effort", "values": ["low", 1]}],
+        [{"type": "effort", "values": ["low", "unknown"]}],
+        [{"type": "toggle"}, {"type": "budget_tokens", "min": 0, "max": 4096}],
+    ],
+)
+def test_model_data_to_profile_ignores_unusable_reasoning_options(
+    options: object,
+) -> None:
+    """Do not emit effort fields for malformed or non-effort options."""
+    profile = _model_data_to_profile({"reasoning": True, "reasoning_options": options})
+    assert profile["reasoning_output"] is True
+    assert "reasoning_effort_levels" not in profile
+    assert "reasoning_effort_default" not in profile
+
+
+def test_model_data_to_profile_maps_effort_without_inferring_default() -> None:
+    """Preserve named values and order without treating `default` as a default."""
+    profile = _model_data_to_profile(
+        {
+            "reasoning": True,
+            "reasoning_options": [
+                {"type": "toggle"},
+                {"type": "effort", "values": []},
+                {"type": "budget_tokens", "max": 4096},
+                {"type": "effort", "values": [None, "low", "default", "xhigh", "max"]},
+            ],
+        }
+    )
+    assert profile["reasoning_effort_levels"] == ["low", "default", "xhigh", "max"]
+    assert "reasoning_effort_default" not in profile
 
 
 def test_model_data_to_profile_text_modalities() -> None:
@@ -390,6 +434,7 @@ def test_model_data_to_profile_keys_subset_of_model_profile() -> None:
         "image_tool_message": True,
         "pdf_tool_message": True,
         "pdf_inputs": True,
+        "reasoning_options": [{"type": "effort", "values": ["high"]}],
         "limit": {"context": 100000, "output": 4096},
         "modalities": {
             "input": ["text", "image", "audio", "video", "pdf"],
@@ -567,6 +612,47 @@ name = "Local model"
         "cache": {"explicit": {"ttl": ["1h"]}},
         "name": "Local model",
     }
+
+
+def test_refresh_effort_override_precedence(tmp_path: Path) -> None:
+    """Preserve override order, explicit empty levels, and documented defaults."""
+    (tmp_path / "profile_augmentations.toml").write_text("""
+[overrides]
+reasoning_effort_levels = ["low", "high"]
+[overrides."model-a"]
+reasoning_effort_levels = []
+[overrides."model-b"]
+reasoning_effort_default = "medium"
+""")
+    models = {
+        model_id: {
+            "reasoning": True,
+            "reasoning_options": [
+                {"type": "effort", "values": ["low", "medium", "high"]},
+            ],
+        }
+        for model_id in ("model-a", "model-b")
+    }
+    with (
+        patch(
+            "langchain_model_profiles.cli._download_data",
+            side_effect=[{"test-provider": {"models": models}}, {}],
+        ),
+        patch("builtins.input", return_value="y"),
+    ):
+        refresh("test-provider", tmp_path)
+
+    spec = importlib.util.spec_from_file_location(
+        "effort_overrides", tmp_path / "_profiles.py"
+    )
+    assert spec
+    assert spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module._PROFILES["model-a"]["reasoning_effort_levels"] == []
+    assert "reasoning_effort_default" not in module._PROFILES["model-a"]
+    assert module._PROFILES["model-b"]["reasoning_effort_levels"] == ["low", "high"]
+    assert module._PROFILES["model-b"]["reasoning_effort_default"] == "medium"
 
 
 def test_refresh_preserves_output_on_v2_failure(
