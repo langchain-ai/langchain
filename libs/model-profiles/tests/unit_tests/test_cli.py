@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 import pytest
 from langchain_core.language_models.model_profile import ModelProfile
 
+from langchain_model_profiles._summary import extract_profiles
 from langchain_model_profiles.cli import (
     _model_data_to_profile,
     _warn_undeclared_profile_keys,
@@ -285,6 +286,10 @@ def test_model_data_to_profile_captures_all_models_dev_fields() -> None:
         "last_updated": "2025-07-01",
         "open_weights": False,
         "reasoning": True,
+        "reasoning_options": [
+            {"type": "toggle"},
+            {"type": "effort", "values": [None, "low", "default", "ultra"]},
+        ],
         "tool_call": True,
         "tool_choice": True,
         "structured_output": True,
@@ -311,6 +316,8 @@ def test_model_data_to_profile_captures_all_models_dev_fields() -> None:
 
     # Capabilities
     assert profile["reasoning_output"] is True
+    assert profile["reasoning_effort_levels"] == ["low", "default", "ultra"]
+    assert "reasoning_effort_default" not in profile
     assert profile["tool_calling"] is True
     assert profile["tool_choice"] is True
     assert profile["structured_output"] is True
@@ -336,7 +343,26 @@ def test_model_data_to_profile_omits_absent_fields() -> None:
     assert "knowledge_cutoff" not in profile
     assert "cost_input" not in profile
     assert "interleaved" not in profile
+    assert "reasoning_effort_levels" not in profile
     assert None not in profile.values()
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"type": "effort", "values": ["low"]},
+        [None, {"type": "effort"}],
+        [{"type": "effort", "values": "low"}],
+        [{"type": "effort", "values": [None]}],
+        [{"type": "effort", "values": ["low", 1]}],
+        [{"type": "effort", "values": ["low", ""]}],
+        [{"type": "toggle"}, {"type": "budget_tokens", "max": 4096}],
+    ],
+)
+def test_ignores_unusable_reasoning_options(options: object) -> None:
+    """Ignore malformed or non-effort options."""
+    profile = _model_data_to_profile({"reasoning_options": options})
+    assert "reasoning_effort_levels" not in profile
 
 
 def test_model_data_to_profile_text_modalities() -> None:
@@ -390,6 +416,7 @@ def test_model_data_to_profile_keys_subset_of_model_profile() -> None:
         "image_tool_message": True,
         "pdf_tool_message": True,
         "pdf_inputs": True,
+        "reasoning_options": [{"type": "effort", "values": ["high"]}],
         "limit": {"context": 100000, "output": 4096},
         "modalities": {
             "input": ["text", "image", "audio", "video", "pdf"],
@@ -567,6 +594,30 @@ name = "Local model"
         "cache": {"explicit": {"ttl": ["1h"]}},
         "name": "Local model",
     }
+
+
+def test_refresh_effort_override_precedence(tmp_path: Path) -> None:
+    """Warn when a model clears provider levels but retains a default."""
+    (tmp_path / "profile_augmentations.toml").write_text("""
+[overrides]
+reasoning_effort_levels = ["high"]
+[overrides.a]
+reasoning_effort_levels = []
+reasoning_effort_default = "medium"
+""")
+    model = {"reasoning_options": [{"type": "effort", "values": ["low"]}]}
+    data = {"test": {"models": {"a": model, "b": model}}}
+    with (
+        patch("langchain_model_profiles.cli._download_data", side_effect=[data, {}]),
+        patch("builtins.input", return_value="y"),
+        pytest.warns(UserWarning, match="a: reasoning_effort_default.*levels"),
+    ):
+        refresh("test", tmp_path)
+
+    profiles = extract_profiles((tmp_path / "_profiles.py").read_text())
+    assert profiles["a"]["reasoning_effort_levels"] == []
+    assert profiles["a"]["reasoning_effort_default"] == "medium"
+    assert profiles["b"]["reasoning_effort_levels"] == ["high"]
 
 
 def test_refresh_preserves_output_on_v2_failure(
