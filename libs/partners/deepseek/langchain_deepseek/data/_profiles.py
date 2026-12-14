@@ -17,9 +17,9 @@ from typing import Any
 
 _PROFILES: dict[str, dict[str, Any]] = {
     "deepseek-flash": {
-        "name": "DeepSeek V4.1 Flash 1017",
-        "release_date": "2026-10-17",
-        "last_updated": "2026-10-17",
+        "name": "DeepSeek V4.1 Flash 1214",
+        "release_date": "2026-12-14",
+        "last_updated": "2026-12-14",
         "open_weights": True,
         "max_input_tokens": 1048576,
         "max_output_tokens": 393216,
@@ -32,6 +32,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "audio_outputs": False,
         "video_outputs": False,
         "reasoning_output": True,
+        "reasoning_effort_levels": [
+            "low",
+            "high",
+            "max",
+        ],
         "tool_calling": True,
         "structured_output": True,
         "attachment": True,
@@ -44,8 +49,8 @@ _PROFILES: dict[str, dict[str, Any]] = {
     "deepseek-v4-flash": {
         "name": "DeepSeek V4 Flash",
         "status": "deprecated",
-        "release_date": "2026-10-17",
-        "last_updated": "2026-10-17",
+        "release_date": "2026-12-14",
+        "last_updated": "2026-12-14",
         "open_weights": True,
         "max_input_tokens": 1048576,
         "max_output_tokens": 393216,
@@ -58,6 +63,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "audio_outputs": False,
         "video_outputs": False,
         "reasoning_output": True,
+        "reasoning_effort_levels": [
+            "low",
+            "high",
+            "max",
+        ],
         "tool_calling": True,
         "structured_output": True,
         "attachment": True,
@@ -70,8 +80,8 @@ _PROFILES: dict[str, dict[str, Any]] = {
     "deepseek-v4-flash-vision-exp": {
         "name": "DeepSeek V4 Flash Vision Exp",
         "status": "deprecated",
-        "release_date": "2026-10-17",
-        "last_updated": "2026-10-17",
+        "release_date": "2026-12-14",
+        "last_updated": "2026-12-14",
         "open_weights": True,
         "max_input_tokens": 1048576,
         "max_output_tokens": 393216,
@@ -84,6 +94,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "audio_outputs": False,
         "video_outputs": False,
         "reasoning_output": True,
+        "reasoning_effort_levels": [
+            "low",
+            "high",
+            "max",
+        ],
         "tool_calling": True,
         "structured_output": True,
         "attachment": True,
@@ -109,6 +124,11 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "audio_outputs": False,
         "video_outputs": False,
         "reasoning_output": True,
+        "reasoning_effort_levels": [
+            "low",
+            "high",
+            "max",
+        ],
         "tool_calling": True,
         "structured_output": True,
         "attachment": False,
