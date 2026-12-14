@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:eb64c0318541545643c43d341dae25ee4e065f707201981bca287943a6dce74b",
+  "pageVersion": "sha256:b04796173144f77ddcad3b17d4bfc76504bfc639a491d4fe070cf4b173fed381",
   "claims": [
     {
       "id": "claim_2b394255185b4645a1dcf0e8c628a197",
@@ -228,19 +228,23 @@
     },
     {
       "id": "claim_bf8a85e3a5d74342a3dd8088396f740f",
-      "statement": "LangChain partner packages inherit a standard suite of integration tests via ChatModelIntegrationTests from langchain_tests.integration_tests. Partner test classes override required properties (chat_model_class, chat_model_params) and feature-declaration properties (has_tool_calling, supports_image_inputs, supports_json_mode, etc.) to specify which capabilities to test. Each inherited test method is pre-marked with @pytest.mark.vcr; cassettes are generated automatically with names like test_invoke.yaml.gz or TestOpenAIStandard.test_invoke[model0].yaml.gz. This ensures all partners maintain consistent test coverage and automatically receive new tests when the standard suite is updated.",
+      "statement": "LangChain partner packages inherit a standard suite of integration tests via ChatModelIntegrationTests from langchain_tests.integration_tests. Partner test classes override required properties (chat_model_class, chat_model_params) and feature-declaration properties (has_tool_calling, supports_image_inputs, supports_json_mode, enable_vcr_tests, etc.) to specify which capabilities to test. VCR cassette support is enabled through the vcr_config fixture in a partner package's conftest.py; when this fixture is active, pytest-recording records cassettes with names like test_invoke.yaml.gz or TestOpenAIStandard.test_invoke[model0].yaml.gz. Partner packages can run cassette-backed tests in CI using `-m vcr` marker to select VCR-compatible tests. Partners may optionally set enable_vcr_tests=True to enable special VCR-dependent tests like benchmarking. This ensures all partners maintain consistent test coverage and automatically receive new tests when the standard suite is updated.",
       "evidence": [
         {
+          "resource": "repo://libs/partners/openai/tests/conftest.py#L190-L249",
+          "version": "repo-lines-v1:sha256:cd6487781a7c4c4b6ded25db13dc8947476013ae99271f7d20a8d84bdb5faa01:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzMDM2NWQxNGM3ZGFiM2Q2NWIyMGVlYjNhZmU3ZTVkNGUzMGU4Zjc5OGU3OWFkMDZlNTk0MjI4Nzc0YTc0ODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViODQzMjJkMGYzODU0NDQzZTRjNTVkM2UyOTM2Y2QzZDBkZjY4YmYyOWZlZWViMTg5NWU1OTA0ZDAzYjhhODQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczMDMyNWY5ODBiNGFiZTBhNWJmZGViMmQzZWI5MzQ4NzZkM2EwNDMzMjU2NDQ0NzJjMTM2Y2NhMDJiOWE4MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
           "resource": "repo://libs/partners/openai/tests/integration_tests/chat_models/test_base_standard.py#L16-L94",
-          "version": "repo-lines-v1:sha256:bd2c60d786f836bed35769da649514788beedd817b5d25366cacf323d85e89f5:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjNWExYzAzOWM1OTM5MGMzOTY0MDlmNTU3OGUzNDU4ZGUzOWI5ZmZjYzY0OTNkZjA4MWM0ODY2YWJlYjI3NmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyNmU4NTBjODIyNGZjMmVmOTk2MDM0MDM4ZjNlMjJiNzA2YmQwMTk0NjQ4YWU3MTg2ZjY5MzNkZGUwZGRhYjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYwMjM0YTQwZWNmNjU1OTUyOGMzODQ4ZDFkZjdkYWYyMzE5ZDFhNGNjOTU5ZWUxNWQ0MzllMjJjNmJmY2U0OWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlYzM2ZDNlNWQ2ZjgwOGY5NWEwMTc5ODBhN2NjZDUwNGU2MzUyNzEwMGRkYjI2MzJiYmVlNzkxNjc1NDYzOTkifQ"
+          "version": "repo-lines-v1:sha256:a0e004e1aab973247dd9242d839d0b24e26a2d232faebf42efb2a1c91c94ded4:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjNWExYzAzOWM1OTM5MGMzOTY0MDlmNTU3OGUzNDU4ZGUzOWI5ZmZjYzY0OTNkZjA4MWM0ODY2YWJlYjI3NmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyNmU4NTBjODIyNGZjMmVmOTk2MDM0MDM4ZjNlMjJiNzA2YmQwMTk0NjQ4YWU3MTg2ZjY5MzNkZGUwZGRhYjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYwMjM0YTQwZWNmNjU1OTUyOGMzODQ4ZDFkZjdkYWYyMzE5ZDFhNGNjOTU5ZWUxNWQ0MzllMjJjNmJmY2U0OWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlYzM2ZDNlNWQ2ZjgwOGY5NWEwMTc5ODBhN2NjZDUwNGU2MzUyNzEwMGRkYjI2MzJiYmVlNzkxNjc1NDYzOTkifQ"
         },
         {
           "resource": "repo://libs/standard-tests/langchain_tests/integration_tests/__init__.py#L36-L60",
           "version": "repo-lines-v1:sha256:88df4c5b0118791afa9db41d100fded21aa9f50a43560f7da7f4b99c7611e239:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1ZTRlMGQwM2EyNmFlMDczODVmYWQzOWQzZDYwNTVmZTg5ZDg5ODQ1NTZiNGI1ZjcxNzcxYjQ1ZWVhZjg0ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliZjFjMjdmZmQ5ODNjYjhmN2E1NzZlM2EyYTZhOGQzNmEyOWZlMzAyOWJkMTM1Y2UyY2QyOTk1ODUyYTA5MGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0YjI1MDQ1NDYyMzNkMmQzNTE2NDI4OGIyZmY2YWI5MzQ0MzJlYjYwYzBlMzE4OWRiMThmNWZkMDNiMTE0OGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://libs/standard-tests/langchain_tests/integration_tests/chat_models.py#L194-L500",
-          "version": "repo-lines-v1:sha256:621e928c667141b675a2e6447321f89f00e1383c6b014262bae3e49a225d16c7:eyJzZWxlY3RlZExpbmVDb3VudCI6MzA3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzMzFhNDcyMTkwZTA0ODJjYTlmMzdkZWQyNTVjOTQwNmZiNTIyYzA3OWYwMzE2MzdmZjk1NGY5ZDg0MTc4NTE2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhNmVmNmQ0NzYyN2M5OGMxY2FhZGEzODAzM2Q0M2UxMmMxOWEwNzkzYjdhOTkzYzVlMGE3ZmQ3ZTY0YjJjZjU0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0ZTNlZTdmYjcwNzQzZTA3YjdjNjk5NWNiMTVhMWEyNWIwYzE2ZDM5YTU1ZGM4ZmIxM2UwOTcyMDYyYjc3MDg3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI1ZjBjOWUwM2UwODliOWM3NjhjZWU4MTZjZjE5OTNlYzZlNDMwNTM4NGM3ZGYzNmM4NDdiMDljZjE1NTJiMWRhIn0"
+          "resource": "repo://libs/standard-tests/langchain_tests/integration_tests/chat_models.py#L193-L630",
+          "version": "repo-lines-v1:sha256:4dd91c54f622ff06a9ac90cefae64e823de211bde6a18349c9507429db06c7e9:eyJzZWxlY3RlZExpbmVDb3VudCI6NDM4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzMzFhNDcyMTkwZTA0ODJjYTlmMzdkZWQyNTVjOTQwNmZiNTIyYzA3OWYwMzE2MzdmZjk1NGY5ZDg0MTc4NTE2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3NWVmZjk4YzgyYjYyNmNiZTk2ZjdjNzJhMjU5ZjAwZGIzMDc4YjU1NGZkODdjN2IzNjNlYTczMmQ0OTE5MGY0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0ZTNlZTdmYjcwNzQzZTA3YjdjNjk5NWNiMTVhMWEyNWIwYzE2ZDM5YTU1ZGM4ZmIxM2UwOTcyMDYyYjc3MDg3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJmMTkxZjQ5N2M1N2FmY2I5MTU1OWE4ODZmMTg1MDY2MTllMzQ3NGVkMjZjOGE4NjZhYzNhMTk1NTI0Mzg3NmQ5In0"
         }
       ]
     },
@@ -337,6 +341,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-16T08:30:18.041Z"
+    "at": "2026-12-14T08:21:57.770Z"
   }
 }

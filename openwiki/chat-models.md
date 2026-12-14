@@ -14,10 +14,10 @@ sources:
     resource: repo://libs/core/langchain_core/language_models/model_profile.py
   - id: openwiki-source-c479d4fffee5cf62576699e4
     resource: repo://libs/langchain_v1/langchain/chat_models/base.py
-generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-14T08:21:57.770Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-07T08:19:44.984Z
+    at: 2026-12-14T08:21:57.770Z
 ---
 
 ## Overview
@@ -129,7 +129,7 @@ async def astream(
 
 ### Stream Decision Logic
 
-**`_should_stream()`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L601-L637`) determines whether to use the streaming code path:
+**`_should_stream()`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L713-L749`) determines whether to use the streaming code path:
 
 ```python
 def _should_stream(
@@ -157,7 +157,7 @@ Returns `False` (fallback to non-streaming) if:
 
 ### Stream Implementation Methods
 
-**`_stream()`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L2327-L2345`) is the sync streaming hook (optional override):
+**`_stream()`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L2540-L2558`) is the sync streaming hook (optional override):
 
 ```python
 def _stream(
@@ -173,7 +173,7 @@ def _stream(
 - Default raises `NotImplementedError` (fallback to `_generate`)
 - Receives run_manager for per-token callbacks
 
-**`_astream()`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L2347-L2383`) is the async streaming hook (optional override):
+**`_astream()`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L2560-L2596`) is the async streaming hook (optional override):
 
 ```python
 async def _astream(
@@ -190,7 +190,7 @@ async def _astream(
 
 ### ChatModelStream and AsyncChatModelStream
 
-**Location**: `repo://libs/core/langchain_core/language_models/chat_model_stream.py#L1200-L1349` (ChatModelStream), `#L1356-L1584` (AsyncChatModelStream)
+**Location**: `repo://libs/core/langchain_core/language_models/chat_model_stream.py#L1200-L1356` (ChatModelStream), `#L1363-L1605` (AsyncChatModelStream)
 
 For the v3 event protocol (`stream_events(version="v3")`), models return a `ChatModelStream` (sync) or `AsyncChatModelStream` (async) that expose **typed projections** for incremental content accumulation:
 
@@ -218,7 +218,7 @@ Each projection can be iterated for deltas or awaited/drained for the final valu
 
 ### Core Generation Methods
 
-**`_generate()`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L2280-L2298`) is the **required abstract method** all subclasses must implement:
+**`_generate()`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L2494-L2511`) is the **required abstract method** all subclasses must implement:
 
 ```python
 @abstractmethod
@@ -236,7 +236,7 @@ def _generate(
 - Must handle errors internally or propagate them
 - Receives normalized messages and a run manager for callbacks
 
-**`_agenerate()`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L2300-L2325`) is the optional async override:
+**`_agenerate()`** (`repo://libs/core/langchain_core/language_models/chat_models.py#L2513-L2538`) is the optional async override:
 
 ```python
 async def _agenerate(
@@ -253,7 +253,7 @@ async def _agenerate(
 
 ### Cached Generation
 
-**`_generate_with_cache()`** and **`_agenerate_with_cache()`** (located at `repo://libs/core/langchain_core/language_models/chat_models.py#L1956-L2277`) wrap the core methods with:
+**`_generate_with_cache()`** and **`_agenerate_with_cache()`** (located at `repo://libs/core/langchain_core/language_models/chat_models.py#L2153-L2322` and `#L2324-L2491`) wrap the core methods with:
 
 1. **Prompt caching**: Checks if `self.cache` or global `get_llm_cache()` has cached results for the input
 2. **Cache hits**: Returns cached generations and replays them as v2 events if a v2 handler is attached (via `_replay_v2_events_for_cache_hit`)

@@ -34,10 +34,10 @@ sources:
     resource: repo://libs/partners/README.md
   - id: openwiki-source-7da6afe7fe64c6589cf1fed0
     resource: repo://libs/README.md
-generated: { by: "openwiki/0.5.0", at: "2026-12-07T08:19:44.984Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-14T08:21:57.770Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-07T08:19:44.984Z
+    at: 2026-12-14T08:21:57.770Z
 ---
 
 ## Overview
@@ -60,8 +60,8 @@ Users typically import from `langchain` (the actively maintained package) to acc
 graph TB
     User["User Applications"]
     
-    User -->|imports from| LangChain["langchain<br/>(Orchestration & Agents)<br/>v1.5.2"]
-    User -->|may use directly| Core["langchain-core<br/>(Base Abstractions)<br/>v1.9.2"]
+    User -->|imports from| LangChain["langchain<br/>(Orchestration & Agents)<br/>v1.6.0"]
+    User -->|may use directly| Core["langchain-core<br/>(Base Abstractions)<br/>v1.9.4"]
     
     LangChain -->|depends on| Core
     LangChain -->|depends on| LangGraph["LangGraph<br/>(State Graph Engine)"]
@@ -292,9 +292,9 @@ The core layer (langchain-core) is intentionally minimal and stable. Orchestrati
 
 ## Versioning and Release Policy
 
-- **langchain-core** (`v1.9.2`): Stable base abstractions. Major version bumps are rare and announced in advance. Deprecations carry multiple minor versions of notice. This is the "least-moving" part of the ecosystem.
+- **langchain-core** (`v1.9.4`): Stable base abstractions. Major version bumps are rare and announced in advance. Deprecations carry multiple minor versions of notice. This is the "least-moving" part of the ecosystem.
 
-- **langchain** (`v1.5.2`): Main user-facing package. Minor versions may add new agent patterns, middleware types, or orchestration improvements. Patch versions fix bugs. Requires specific langchain-core version (e.g., `>=1.8.0,<2.0.0`) and LangGraph version (e.g., `>=1.2.16,<1.3.0`).
+- **langchain** (`v1.6.0`): Main user-facing package. Minor versions may add new agent patterns, middleware types, or orchestration improvements. Patch versions fix bugs. Requires specific langchain-core version (e.g., `>=1.9.4,<2.0.0`) and LangGraph version (e.g., `>=1.3.2,<1.4.0`).
 
 - **langchain-classic** (`v1.1.0`): Legacy package for backward compatibility. Provides old chains, `langchain-community` re-exports, and deprecated APIs. New projects should use `langchain` instead.
 

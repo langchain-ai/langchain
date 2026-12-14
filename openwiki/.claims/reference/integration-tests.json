@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6995ed9a68c2b20a44a515217d95850b1baffc6a8e48afeec57731b4518a3bf8",
+  "pageVersion": "sha256:2edf9aa5aa132a4e4a000bd9ecee4ccec5803cd7ec014a1b40b87e4e4f20912f",
   "claims": [
     {
       "id": "claim_c1d6f70cda0643ccb05317c0f9f2d663",
@@ -12,13 +12,13 @@
         },
         {
           "resource": "repo://libs/partners/openai/tests/integration_tests/chat_models/test_base_standard.py",
-          "version": "repo-file-v1:sha256:f6f971c5c6be3c9c40e635b5af66a08bd58aac8b6fcf353caf300441864bcace"
+          "version": "repo-file-v1:sha256:05e6d737c436cb7cc15d9d5df0a6846545cdad401db721b53d6923d68d89b981"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-07T08:19:44.984Z"
+    "at": "2026-12-14T08:21:57.770Z"
   }
 }

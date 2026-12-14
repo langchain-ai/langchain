@@ -38,10 +38,10 @@ sources:
     resource: repo://libs/standard-tests/langchain_tests/integration_tests/chat_models.py
   - id: openwiki-source-3eb9100e02f9d70098d1b30d
     resource: repo://libs/standard-tests/langchain_tests/unit_tests/chat_models.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-13T08:16:35.902Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-14T08:21:57.770Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-16T08:30:18.041Z
+    at: 2026-12-14T08:21:57.770Z
 ---
 
 ## Overview
@@ -584,7 +584,7 @@ class TestOpenAIStandard(ChatModelIntegrationTests):
         return True
 ```
 
-The base class (`ChatModelIntegrationTests`) implements dozens of test methods that exercise standard chat model capabilities: `invoke`, `ainvoke`, `stream`, `astream`, tool calling, structured output, image inputs, and more. Each test method is automatically marked with `@pytest.mark.vcr` so cassettes are recorded and replayed.
+The base class (`ChatModelIntegrationTests`) implements dozens of test methods that exercise standard chat model capabilities: `invoke`, `ainvoke`, `stream`, `astream`, tool calling, structured output, image inputs, and more. VCR cassette support is enabled through the `vcr_config` fixture in a partner package's conftest.py; when this fixture is active, pytest-recording will record and replay cassettes for tests executed with `--record-mode` flags. Partner packages can run cassette-backed tests in CI using `-m vcr` to select only VCR-compatible tests.
 
 ### Required Properties
 
@@ -605,6 +605,7 @@ Partner implementations can declare model capabilities via properties. These con
 - **`supports_json_mode`**: Whether the model supports `method='json_mode'` in structured output
 - **`supports_pdf_inputs`**: Whether the model accepts PDF file inputs
 - **`structured_output_kwargs`**: Dict of additional kwargs for `with_structured_output()` (e.g., `{"method": "json_schema"}`)
+- **`enable_vcr_tests`**: Set to `True` to enable special VCR-dependent tests like benchmarking tests that require recorded cassettes (defaults to `False`). Requires `vcr_config` to be properly configured in conftest.py with header scrubbing and secret redaction.
 
 ### Customization: Overriding Test Methods
 
@@ -622,14 +623,14 @@ class TestOpenAIStandard(ChatModelIntegrationTests):
 
 ### VCR Integration with Standard Tests
 
-Standard test methods inherit VCR integration automatically:
+Partner packages enable VCR cassette support for inherited standard tests through conftest.py configuration:
 
-1. Each test method is pre-marked with `@pytest.mark.vcr`
-2. Cassettes are generated automatically with names like `TestOpenAIStandard.test_invoke.yaml.gz`, `TestOpenAIStandard.test_invoke[model0].yaml.gz` (for parameterized variants)
-3. Tests run in CI via `make test_vcr --record-mode=none` to validate cassettes are up-to-date
+1. The `vcr_config` fixture is defined in conftest.py and specifies cassette recording behavior (record mode, header filtering, serialization, etc.)
+2. When tests run with `--record-mode=once` (default) or `--record-mode=new_episodes`, pytest-recording records cassettes with names like `test_invoke.yaml.gz`, `test_stream[model0].yaml.gz` (for parameterized variants), or `TestOpenAIStandard.test_invoke.yaml.gz` (class-based naming for pytest fixtures)
+3. Tests run in CI via `make test_vcr` which invokes `pytest --record-mode=none -m vcr` to validate cassettes are up-to-date without attempting live calls
 4. When a partner updates a test (e.g., adds a new model to test), new cassettes are recorded with `--record-mode=new_episodes`
 
-This approach ensures that all LangChain partners maintain consistent test coverage and that changes to the standard test suite (new test methods, new capabilities) are automatically picked up by all partners.
+This approach ensures that all LangChain partners maintain consistent test coverage. Partner packages inherit test methods automatically but must configure VCR through conftest.py and may optionally set `enable_vcr_tests=True` to enable special VCR-dependent tests like benchmarking.
 
 ## VCR Configuration Details
 

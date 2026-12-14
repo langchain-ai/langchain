@@ -18,10 +18,10 @@ sources:
     resource: repo://libs/langchain_v1/langchain/agents/middleware/tool_retry.py
   - id: openwiki-source-03e8ca0eebe37feda8566793
     resource: repo://libs/langchain_v1/langchain/agents/middleware/types.py
-generated: { by: "openwiki/0.5.0", at: "2026-11-16T08:30:18.041Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-14T08:21:57.770Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-11-16T08:30:18.041Z
+    at: 2026-12-14T08:21:57.770Z
 ---
 
 ## Overview
@@ -55,7 +55,7 @@ class AgentMiddleware(Generic[StateT, ContextT, ResponseT]):
 
 ### Lifecycle Hooks
 
-Middleware can implement any subset of these hooks; unimplemented methods raise `NotImplementedError` if invoked in the wrong execution path (sync vs async).
+Middleware can implement any subset of these hooks. Lifecycle hooks (`before_agent`, `after_agent`, `before_model`, `after_model`) and their async variants have empty default implementations that return `None` by default. The interception hooks (`wrap_model_call`, `wrap_tool_call`) and their async variants raise `NotImplementedError` with guidance if invoked in the wrong execution context (sync vs async).
 
 #### Initialization Hooks
 

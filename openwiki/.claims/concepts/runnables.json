@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4015e2a48a684f0f8efed82fd05c6d628dc23be3afb17fdddeae618b3a075142",
+  "pageVersion": "sha256:37053129d0b6f4d7f076d38d0e8addcf2bd82ff4df85f44869381625f99390ea",
   "claims": [
     {
       "id": "claim_a6e2f6dc51a74a52a2a9c237a0424c26",
@@ -200,17 +200,21 @@
     },
     {
       "id": "claim_d3b275044c4741d399b9ed9c7e242e6d",
-      "statement": "Runnables expose astream_events(version='v1'|'v2'|'v3') and stream_events() methods for detailed observability. Events are dicts with event name, runnable name, run_id, parent_ids, tags, metadata, and data. Event names follow the pattern on_[runnable_type]_(start|stream|end). Users can filter events by include/exclude_names, include/exclude_types, include/exclude_tags. Version v2 is recommended for most use cases; v3 is specialized for chat models and compiled graphs. Custom events can be emitted for domain-specific observability.",
+      "statement": "Runnables expose astream_events(version='v1'|'v2'|'v3') for detailed observability, with the synchronous stream_events() method available only for v3 on specialized subclasses (BaseChatModel, LangGraph). Events are dicts with event name, runnable name, run_id, parent_ids, tags, metadata, and data. Event names follow the pattern on_[runnable_type]_(start|stream|end|error). Users can filter events by include_names, exclude_names, include_types, exclude_types, include_tags, exclude_tags. Version v2 is recommended for most use cases; v3 is specialized and deprecated. Custom events can be emitted for domain-specific observability (v2 only). In v2, exceptions end with error events (e.g., on_chain_error) with exceptions in data[\"error\"].",
       "evidence": [
         {
-          "resource": "repo://libs/core/langchain_core/runnables/base.py#L1431-L1550",
-          "version": "repo-lines-v1:sha256:dd4047137714f1b831fe700efe5e59e357b04130c64441c1b90f8ad7e350ada8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYjA3ZmVmMmJiMGJlNDMwYzhmMWFjODdlMDQ3YjJiYjBkMjU2ZDJhMDJiZjY0YTA2NGU5YmE0YTAwMDI1YzEzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1NDAwNDJmYTUyZmM0NzkyNzRmMGI2MDdlMzNhNTZiYWE5ZGZmZjk5M2NhZmU5MTkxMmYxMzg2OGZkMWU3ZTAyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmOGExOTA0NjMyYTRhY2ZmNmE5ZWYxYTAxZTZkMjdhZGE2MzVjNjhkOWUxZDIwYzRhYTNjN2U5NGE2YjMxMmFhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2I1OGVkZDM1MTFiM2M0NTcwMzRjMDI5YjhkYjZiOGIzNjA1MjYzYmQyMzA1OTRjODdjOWQ0MTc1YmJmNzE4In0"
+          "resource": "repo://libs/core/langchain_core/runnables/base.py#L1431-L1680",
+          "version": "repo-lines-v1:sha256:9fbc1593c6dfc0b87946578ef5011a047f9ec1fad735e7f49c7fa0b962064c49:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYjA3ZmVmMmJiMGJlNDMwYzhmMWFjODdlMDQ3YjJiYjBkMjU2ZDJhMDJiZjY0YTA2NGU5YmE0YTAwMDI1YzEzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4MzNiMzY3OTY3ZTg3N2ViYTJkYTE2ZjQwZmI5YzA4MGMwMGYzNzJjZjgxNmZlNjdjMTY3MzFjZjMyZTdhYTRmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmOGExOTA0NjMyYTRhY2ZmNmE5ZWYxYTAxZTZkMjdhZGE2MzVjNjhkOWUxZDIwYzRhYTNjN2U5NGE2YjMxMmFhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwM2MxZDA4ODc0Y2YwMjIxNTNiOGE2MGQ4MjdkMGQxMGM2ZGIyNTY4ZDkxNmI3OTJjZTVjY2ZiMzMwMjM0NWViIn0"
+        },
+        {
+          "resource": "repo://libs/core/langchain_core/runnables/base.py#L1741-L1830",
+          "version": "repo-lines-v1:sha256:0a3900f3885995e2290551de01b9dbab3923c179cbbe2f1553d1cd77627df856:eyJzZWxlY3RlZExpbmVDb3VudCI6OTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYmI2ZDFmYzMxYjdhMTg3YTczYzQ4NmI5MTNlMjMzYjEyMWIzZmQ0ZTI3MGI5M2JiOGVjZWY4YTYzNzBjMjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzM2IzNjc5NjdlODc3ZWJhMmRhMTZmNDBmYjljMDgwYzAwZjM3MmNmODE2ZmU2N2MxNjczMWNmMzJlN2FhNGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMyZjAyYWQ5NTA2MWNlM2Y0MDA2ODJmMTNmYzdkMjQyZjIyNGI1NWI4ZTgyMGViYTJiMjRhOGFjNzViZTVhNWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiZmU1YTJmZTJlN2U0YjM0NTY3OTZkODkwNTcwN2I5MjMzYjE3MWNlM2I5OTgyN2EzYjVkZTNhNzEyZDk5NzQifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-12-07T08:19:44.984Z"
+    "at": "2026-12-14T08:21:57.770Z"
   }
 }

@@ -28,10 +28,10 @@ sources:
     resource: repo://libs/standard-tests/langchain_tests/unit_tests/__init__.py
   - id: openwiki-source-3eb9100e02f9d70098d1b30d
     resource: repo://libs/standard-tests/langchain_tests/unit_tests/chat_models.py
-generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-14T08:21:57.770Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-07T08:19:44.984Z
+    at: 2026-12-14T08:21:57.770Z
 ---
 
 # Partner Pattern: Provider Integration Framework
@@ -77,7 +77,7 @@ Example (from langchain-openai):
 [project]
 name = "langchain-openai"
 dependencies = [
-    "langchain-core>=1.7.0,<2.0.0",
+    "langchain-core>=1.9.4,<2.0.0",
     "openai>=2.45.0",
     "tiktoken>=0.7.0",
 ]

@@ -12,10 +12,10 @@ sources:
     resource: repo://libs/langchain_v1/langchain/agents/middleware/_trace_policy.py
   - id: openwiki-source-03e8ca0eebe37feda8566793
     resource: repo://libs/langchain_v1/langchain/agents/middleware/types.py
-generated: { by: "openwiki/0.5.0", at: "2026-12-02T08:22:09.653Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-14T08:21:57.770Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-02T08:22:09.653Z
+    at: 2026-12-14T08:21:57.770Z
 ---
 
 ## Overview
@@ -296,6 +296,7 @@ The factory ships with a comprehensive middleware library:
 
 - **ToolCallLimitMiddleware**: Enforce maximum tool calls per turn or per agent run.
 - **LLMToolSelectorMiddleware**: Use an LLM to pre-filter available tools based on the user query (reduce token cost and model confusion).
+- **ToolSearchMiddleware**: Search for tools using BM25 or semantic embeddings. Supports `BM25ToolRetriever` and `EmbeddingToolRetriever` for relevance-based tool filtering.
 - **LLMToolEmulator**: Emulate tool calls without executing them (e.g., for testing or policy enforcement).
 - **ProviderToolSearchMiddleware**: Automatically search for and register provider-native tools.
 

@@ -14,10 +14,10 @@ sources:
     resource: repo://libs/core/langchain_core/runnables/fallbacks.py
   - id: openwiki-source-7a970e5b49bde2fe4f9be3db
     resource: repo://libs/core/langchain_core/runnables/passthrough.py
-generated: { by: "openwiki/0.5.0", at: "2026-12-07T08:19:44.984Z" }
+generated: { by: "openwiki/0.5.0", at: "2026-12-14T08:21:57.770Z" }
 verified:
   - by: openwiki/0.5.0
-    at: 2026-12-07T08:19:44.984Z
+    at: 2026-12-14T08:21:57.770Z
 ---
 
 ## Overview
@@ -640,9 +640,10 @@ async def stream_chain_events():
 - **Event format**: Each event is a dictionary with `event`, `name`, `run_id`, `parent_ids`, `tags`, `metadata`, and `data` fields.
 - **Event types**: Events follow the pattern `on_[runnable_type]_(start|stream|end)`, e.g., `on_chat_model_stream`, `on_chain_end`.
 - **Filtering**: Filter events by `include_names`, `include_types`, `include_tags` (and their exclude counterparts) to focus on relevant portions of the chain.
-- **Versions**: The `version` parameter selects the event schema (`"v1"`, `"v2"`, or `"v3"`). Version 2 is recommended; `v3` is specialized for chat models and compiled graphs.
-- **Async streaming**: `astream_events()` yields events as they occur, enabling real-time dashboards and observability tools. `stream_events()` is the synchronous variant (v3 only on specialized subclasses).
-- **Custom events**: Users can emit custom events within runnables for domain-specific observability.
+- **Versions**: The `version` parameter selects the event schema (`"v1"`, `"v2"`, or `"v3"`). Version 2 is recommended for most use cases; `v3` is specialized for chat models and compiled graphs and is deprecated.
+- **Async streaming**: `astream_events()` supports all versions (v1, v2, v3) and yields events as they occur, enabling real-time dashboards and observability tools. The synchronous `stream_events()` method is only available for v3 on specialized subclasses (`BaseChatModel`, LangGraph); for v1/v2, use `astream_events()` instead.
+- **Custom events**: Users can emit custom events within runnables for domain-specific observability. Custom events are only surfaced in v2.
+- **Event errors**: In v2, exceptions raised during execution end with an `error` event (e.g., `on_chat_model_error`) with the exception available in `data["error"]`, including control-flow exceptions like interrupts or cancellations.
 
 This enables tools to track not just the final output, but also intermediate results, errors, and streaming chunks from every component in the chain.
 

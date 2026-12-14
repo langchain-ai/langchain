@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:02d592bebe009ed9c33ecb5aa646b4763dc4795365f9001678ba9749f08fb086",
+  "pageVersion": "sha256:709f197e7301c5f2ad24ce7b9048e44361c58acb84af4ff5e3149af1b08ba29a",
   "claims": [
     {
       "id": "claim_7a8fafb1ebef428bb7a8123d6e1e4499",
@@ -11,8 +11,8 @@
           "version": "repo-file-v1:sha256:2aa46f23b7f5c64ffeaaec9ef67dd4e4616a98111ed5e02e0f652ffe115d6b40"
         },
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/adapter.py#L125-L172",
-          "version": "repo-lines-v1:sha256:522fc669e156571f02b6a3683cd982f55d4ad22f3468f7b48e991a148877320e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlMzNjYzBkZDhkMDU2NjRjYTQ5NDc4YWU3OTNjZjdmYTE0NThlZmE5YjM4ZTA1ZGRiNDk5YWIyOWIzZTFmM2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YTcxNTI1NzJlZTg0ZjEwOTA2Yzc0YjlmMmE5MjQzNGRkYWIwZTNjNDI4MTNiMDRlNTk3ZWZjZWM5NTFiMjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFiOGYwNThmNzdlYjg1NDA5MDYxZDg2YjIzMDg5MzQ2MzBhZTExNzlkMDkwNDdlMTRkMzRkOGNmYTU4ZjU3MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzNjY0MDU1M2U5ZGEyZDllMTYxY2RmYWVhYzMwYjM4NTY1MmQ4ZjE3MjE4OTEwOTllOTRiYzM5Y2JiNmJhNGMifQ"
+          "resource": "repo://libs/langchain_v1/langchain/mcp/adapter.py#L127-L179",
+          "version": "repo-lines-v1:sha256:0f382f8662bf46543ee31c74433a9bc4ea57bf6d3be03d841e19780868585aca:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlMzNjYzBkZDhkMDU2NjRjYTQ5NDc4YWU3OTNjZjdmYTE0NThlZmE5YjM4ZTA1ZGRiNDk5YWIyOWIzZTFmM2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YTcxNTI1NzJlZTg0ZjEwOTA2Yzc0YjlmMmE5MjQzNGRkYWIwZTNjNDI4MTNiMDRlNTk3ZWZjZWM5NTFiMjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFiOGYwNThmNzdlYjg1NDA5MDYxZDg2YjIzMDg5MzQ2MzBhZTExNzlkMDkwNDdlMTRkMzRkOGNmYTU4ZjU3MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzNjY0MDU1M2U5ZGEyZDllMTYxY2RmYWVhYzMwYjM4NTY1MmQ4ZjE3MjE4OTEwOTllOTRiYzM5Y2JiNmJhNGMifQ"
         }
       ]
     },
@@ -21,11 +21,11 @@
       "statement": "MCP server lifecycle consists of five phases: (1) adapter initialization validates targets and arms the client for elicitation, (2) context entry connects the FastMCP client(s), (3) list_tools() fetches and converts remote tool definitions, (4) tools are executed asynchronously through the client, (5) context exit disconnects cleanly.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/adapter.py#L174-L220",
-          "version": "repo-lines-v1:sha256:13e59008e8c98131db014de7914f45245f03e65afdaf0c55289259d436c6d53c:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkN2QzYjgwZTRmNWE5ZTEwYmE3MTJmZGQ3MDQ2MzAyMzUzZDlmZGIwNWVhMDMxM2MyY2M3NjdiMjhjMTMyZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3MmE4NTA2MzFiMjI5MGVlMmYzN2YwZGEyZDM0YjAyNjEwNWE0NGYzMDU4NmFkMGU1MTc4NWMyZjg0NTVmMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkMDNkNjA0ZTE2MmViNDVhMWNjYzkzNmU1MWUwNzIyYmRhZjM4ZWNiNzUwNmFiYzczMzQ2NDhiNWYyMzg0OWEifQ"
+          "resource": "repo://libs/langchain_v1/langchain/mcp/adapter.py#L181-L226",
+          "version": "repo-lines-v1:sha256:ee562942ee98e13bc3782878e0e18acc7cb861e47c265234c55fada7610b1822:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkN2QzYjgwZTRmNWE5ZTEwYmE3MTJmZGQ3MDQ2MzAyMzUzZDlmZGIwNWVhMDMxM2MyY2M3NjdiMjhjMTMyZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2NDE0N2MxMmJhNTZlNzA2ZGQwNTJhMWYxNjAyMzRhZTY4ODVmNDMxNjBhMGQxOTE3OGZkNjNjOTE0OGMxODQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3MmE4NTA2MzFiMjI5MGVlMmYzN2YwZGEyZDM0YjAyNjEwNWE0NGYzMDU4NmFkMGU1MTc4NWMyZjg0NTVmMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc5MzYwNjJkOTRmMThjMzY3YzFiNGI4Njk2ZDg2MGNjY2UwM2FmMjg5MDEyODYyYmQxZmU3N2VjNmUyMTllZWUifQ"
         },
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/adapter.py#L221-L242",
+          "resource": "repo://libs/langchain_v1/langchain/mcp/adapter.py#L228-L249",
           "version": "repo-lines-v1:sha256:8c8f286728fc9aa7955ce4e7a05920a6a04a6800acbb6d7e328ba2f703cef134:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkM2M5ZGRjYWQ1MjNiMDZjOWQwY2RhYjRhYzUxODA3MWYzNjMzMzViNDk0NzFmNmNmNWQ2YTE2ZjNhNzE0ZmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwMWMwYThiZDk4NzRhNDBkMzFkYmYxMDdiMGEzNTQ5MTQ5ODIzNTJkMDY5ZWVmNDcyNDNiZDExZWY3ZjYzNjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3Mjk5ZGUzODI4MDM3NjcxYWE1YjJlZjhiYjAxNWY3YmM4MWQ0MTU1NWE4ZjNmNDY0ZGI0M2YxZThlNGM0NDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjYTZiZmFkYzc2OWJmYmM0ZDI2NmExMTI2MmIxMzhkMzdmZDEzZDg2MDk1MDE3YThmNjdmYzE2MDNlZWJlYjMifQ"
         }
       ]
@@ -35,12 +35,12 @@
       "statement": "MCPAdapter accepts multiple target types delegating transport inference to FastMCP: HTTP/HTTPS URL strings (with validation), Path objects (stdio subprocess), FastMCP instances (in-process), pre-built Client or ClientGroup (custom configuration), MCPConfig dict (multi-server), and ClientTransport (custom transport), with string targets validated to reject local file paths for security.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/adapter.py#L174-L200",
-          "version": "repo-lines-v1:sha256:a7c3a06c163bcf4e20d6e44446d36e8bb14135f5a0009971c6bd2341897814c6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkN2QzYjgwZTRmNWE5ZTEwYmE3MTJmZGQ3MDQ2MzAyMzUzZDlmZGIwNWVhMDMxM2MyY2M3NjdiMjhjMTMyZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2MmMwNTM4ZmVhMDkzMDE5ZmMwMDRjYjdiNjkxYzY0MTE1ZWYxZDYxZWUwM2M4NDZmMmMzODRiZmQ0MjA0NTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3MmE4NTA2MzFiMjI5MGVlMmYzN2YwZGEyZDM0YjAyNjEwNWE0NGYzMDU4NmFkMGU1MTc4NWMyZjg0NTVmMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0Y2Q2MGM5NDcyYmRmNmJlZTNkYjk1MjBjMTRjNTZlZTEwZmU3YTRkMDA5YTMwNjZhODMzZjI1MmE5ZGQ2OGMifQ"
+          "resource": "repo://libs/langchain_v1/langchain/mcp/adapter.py#L181-L207",
+          "version": "repo-lines-v1:sha256:ed238e2201653be97b131f9871373070b7aed61a9d3e2e215cb765728ddcf897:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkN2QzYjgwZTRmNWE5ZTEwYmE3MTJmZGQ3MDQ2MzAyMzUzZDlmZGIwNWVhMDMxM2MyY2M3NjdiMjhjMTMyZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2MmMwNTM4ZmVhMDkzMDE5ZmMwMDRjYjdiNjkxYzY0MTE1ZWYxZDYxZWUwM2M4NDZmMmMzODRiZmQ0MjA0NTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3MmE4NTA2MzFiMjI5MGVlMmYzN2YwZGEyZDM0YjAyNjEwNWE0NGYzMDU4NmFkMGU1MTc4NWMyZjg0NTVmMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0Y2Q2MGM5NDcyYmRmNmJlZTNkYjk1MjBjMTRjNTZlZTEwZmU3YTRkMDA5YTMwNjZhODMzZjI1MmE5ZGQ2OGMifQ"
         },
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/adapter.py#L47-L123",
-          "version": "repo-lines-v1:sha256:ab1dc3462b418e9e717da86fbeb91a2a598c3bce4f1e0fa9386c3ab631b6a84a:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlYThlZjZjNjIxMzlhY2Q3MWU2MmVjYWQ4ZGNjNjRhZWY3ODY3ZWM1ZTdmNDdhYjUzMWQ2ZGJkM2Y5MWRkN2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFmZmEzYWFjNjkyMGE4MGMzZDYxZmQwOWJkNTUzZGQzYzY1NWFlN2QyNzg5MzFhNjc4YWM1ZjZlZjhjY2ZiZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI0MWY2OWZkZDhhOTU0ZTY3NTg4ZWZhNjY5ZTA5OTNlM2FhZDY2OGRjMjlmNmUyODI3MzJmYWNjYjYxNzA1YjMifQ"
+          "resource": "repo://libs/langchain_v1/langchain/mcp/adapter.py#L46-L124",
+          "version": "repo-lines-v1:sha256:8352e1df026a4df94150fc8c6b139752065f982e480dab9e2e7bf39e0d993603:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlYThlZjZjNjIxMzlhY2Q3MWU2MmVjYWQ4ZGNjNjRhZWY3ODY3ZWM1ZTdmNDdhYjUzMWQ2ZGJkM2Y5MWRkN2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2MWUzYmZlZjJjZDZhZjhhZTUyYmYxYzNiYjllM2NiYTViYmYwZDI4ZDg1MTBlM2YzYWFjZGI2MWM4ZGJhNWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFmZmEzYWFjNjkyMGE4MGMzZDYxZmQwOWJkNTUzZGQzYzY1NWFlN2QyNzg5MzFhNjc4YWM1ZjZlZjhjY2ZiZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk0MzgwNmQwNjJmNWY1OTlmMTUwNTdiNjlkM2Y2Y2U4NmVkZTc5YjdhZjdmNTllZTMwNjhmYjE3ZDU4ODA5NTEifQ"
         }
       ]
     },
@@ -49,8 +49,8 @@
       "statement": "MCP tools are converted to LangChain StructuredTool by as_langchain_tool(), which extracts name, description, and JSON schema from the MCP tool definition, creates an async coroutine that calls the tool through the client, sets response_format='content_and_artifact', attaches MCP metadata (tool annotations and server identity), and installs a custom error handler to surface tool-reported errors to the model.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/tools.py#L234-L304",
-          "version": "repo-lines-v1:sha256:fce2dd0bf57a5f61654308ff25d42ba9d12733f5fe1b2ce344394adb108bdeab:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5YmFiYmE2Yzc5NzMwZWZlNTY1ZTM0OTFjMGNkOWMzNWM0NGQ1YzJjMTg1MjEyYmVkMmYwMTdiMDg1NWNiNzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZkYjI4Yzk1ZTQ0ODE2MmYyN2IzYWM1NjY5ZThmMjU0NTllMjkyMzViZTIyOTFhZGMyNzEzMzkzYzQ3YzAxNGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExYTVkMGU3ZWNjMzc0YTIxNmM5ZTAzNzZhZGZjNGE1YWUxOWQzZTRhYTMwNTBmNDA4NDkzNjRiNDJkN2Y1OWEifQ"
+          "resource": "repo://libs/langchain_v1/langchain/mcp/tools.py#L291-L370",
+          "version": "repo-lines-v1:sha256:cb3975ac03af15f97fa6285e6edeab8a242f214f7b15d0b6745f0a51c811b68a:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5YmFiYmE2Yzc5NzMwZWZlNTY1ZTM0OTFjMGNkOWMzNWM0NGQ1YzJjMTg1MjEyYmVkMmYwMTdiMDg1NWNiNzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZkYjI4Yzk1ZTQ0ODE2MmYyN2IzYWM1NjY5ZThmMjU0NTllMjkyMzViZTIyOTFhZGMyNzEzMzkzYzQ3YzAxNGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExYTVkMGU3ZWNjMzc0YTIxNmM5ZTAzNzZhZGZjNGE1YWUxOWQzZTRhYTMwNTBmNDA4NDkzNjRiNDJkN2Y1OWEifQ"
         }
       ]
     },
@@ -59,8 +59,8 @@
       "statement": "MCP result content blocks (TextContent, ImageContent, ResourceLink, EmbeddedResource) are converted to LangChain content blocks (text, image, file), with AudioContent not yet supported (raises NotImplementedError), and structured_content wrapped in MCPToolArtifact.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/tools.py#L120-L181",
-          "version": "repo-lines-v1:sha256:0e3f074612917c8d40758869d2f765edae41b8e1bcc04573b80a3e98bf795dba:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5MTMxZmM0ZGQ4YzA5MTUyNzFiMzdjYWI4MDgwNGQ2YmUxZWViZDYyNDE4M2M1NGY2OWNiMjY0YzkyZDA5YzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg3YzIwNWYwZWM5ZTgzNDU0MWViZmEyMThhOTE1OGQxNTNmNThjZTFiM2E0ZjdiMDQ5MWY1YjdiMmVkMjkxYTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjZWU1YWFhYWY2MWU1MTc5ZWNlM2JlYTJhZTM1MTY4ZTMwNzBmM2QzNjM2YzNmM2ViYWQ1YmZjMjMyZmNjZGQifQ"
+          "resource": "repo://libs/langchain_v1/langchain/mcp/tools.py#L177-L237",
+          "version": "repo-lines-v1:sha256:3afacef3c846a3019991957e6e01f0ac5b2d734f082ffaabf6552503a36d6ee8:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5MTMxZmM0ZGQ4YzA5MTUyNzFiMzdjYWI4MDgwNGQ2YmUxZWViZDYyNDE4M2M1NGY2OWNiMjY0YzkyZDA5YzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwNzJiM2Q3Y2M1ZjJjMmMzY2ZjYWM1ZTA2NjQwYzRlYTYzZjkyNmYzODZhNjU2NTU2YTMwZWEwMjA4YTU2YjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg3YzIwNWYwZWM5ZTgzNDU0MWViZmEyMThhOTE1OGQxNTNmNThjZTFiM2E0ZjdiMDQ5MWY1YjdiMmVkMjkxYTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMDc1MTRhOWJmY2NjNTZlNDljY2FmMDNkNjY2MTIxOGM1YWIzODY2Mjg3NTcwNDllN2Y2OWYyZjRiN2M1Y2IifQ"
         }
       ]
     },
@@ -69,12 +69,12 @@
       "statement": "Tool-reported errors (is_error=true) are converted to ToolMessage with status='error' carrying the server's error content, allowing the model to see and retry; transport and schema conversion errors propagate as exceptions since models cannot act on them.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/tools.py#L283-L304",
-          "version": "repo-lines-v1:sha256:131551a1a182eb465b7cd449c0da80d1b2ff90b5379ad3313f23249a69d99221:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkMDA1NjNlNmExYjExMjExOTY4NzI1NGEyMWUwYmVjMWQ5NWVjN2MyYzYxZDE2MWY5NDFiMDRlNzAyNDNjMTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlN2NlNWY0ODk0OTU2ZTM4MzI4ZmE1MDU1ZWM3MWU2ODA0MjE1OTc4Zjk4NjAzZGIyY2Y3MTVhMDVlMzYxMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExYTVkMGU3ZWNjMzc0YTIxNmM5ZTAzNzZhZGZjNGE1YWUxOWQzZTRhYTMwNTBmNDA4NDkzNjRiNDJkN2Y1OWEifQ"
+          "resource": "repo://libs/langchain_v1/langchain/mcp/tools.py#L113-L174",
+          "version": "repo-lines-v1:sha256:c0928d6a83708b67b0ed6a119bd701875fc2552cc910ab51d44b0e24f492dee1:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhYjc4NzVkZGJmYjM3YjZmZWY1YzljMjkxYzcwMDc5NTQ0ZmM1OTMxNDI4YTJmYTg1ZGRjY2ZlMWY0MzY0NWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxMGFkODQ2ZTg0ZTI3ZmRjM2UwZTI0ZWUzMjQyOGNhYTVhYjNmNmI4MWQyN2RkZDNlNjkyNzg1NzQ4MWUyZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0YzYyMGNmZDdkMTc5MjBmYzY3ZTljMmRjN2M3MzU1NTFkYmM4NThiMzdjMTBlNzYzMjNiNzk3OTI4Y2ZmMTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiY2E1N2M2MTQ4MGQ3NzVhMDNhODE4MmJkMTE1OGYwOWRhOWIzYjE4M2Y4NGMyOWYxOTRlNjBjMzIxNmVkOTQifQ"
         },
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/tools.py#L89-L118",
-          "version": "repo-lines-v1:sha256:3f1b77dd4524abd528ba6b43a5dfe93990b041abc85ce0d8b2d72d687bbb40aa:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkNjVkYmI2NmVhM2IyMmEyNzNlMTlhOGNlNWE4YzRlMzAyNmZmYWE1MDg3YTRlMmM2MzIzNjI0ZTkwNjg3ZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0YzYyMGNmZDdkMTc5MjBmYzY3ZTljMmRjN2M3MzU1NTFkYmM4NThiMzdjMTBlNzYzMjNiNzk3OTI4Y2ZmMTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUxMTljNDM3YTZiNDNhYzExOTdlNDA4OTkzZTJlNDA3NDAyNjQxY2MxNWM1YzY1YmM3ZjUzMTcxNDBjOWY2ZjUifQ"
+          "resource": "repo://libs/langchain_v1/langchain/mcp/tools.py#L225-L237",
+          "version": "repo-lines-v1:sha256:ea9596d028a9f221854490e42dcdb2388a02c6332debdd0952320410de650d8f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlMGFlY2UxYzhjM2MwNjcyZjgzNDgwNTBhMjEzZjY5YzkyMTQ3NTNjODI2NWE4NTYxNWVlOTcyNjE2N2I5NDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwNzJiM2Q3Y2M1ZjJjMmMzY2ZjYWM1ZTA2NjQwYzRlYTYzZjkyNmYzODZhNjU2NTU2YTMwZWEwMjA4YTU2YjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0YzQ5YTA3MzM5MTg1OTRiMWMxMjFlMGU5ZmU2ZDk5MTY4NjVkZDk1MjAyODYwOTE2ZDUyYzBkZjJkMTAxZjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMDc1MTRhOWJmY2NjNTZlNDljY2FmMDNkNjY2MTIxOGM1YWIzODY2Mjg3NTcwNDllN2Y2OWYyZjRiN2M1Y2IifQ"
         }
       ]
     },
@@ -83,12 +83,12 @@
       "statement": "MCP tool invocation follows request-response pattern: model generates tool call with arguments, agent executes async tool coroutine, tool calls server via FastMCP client, server returns CallToolResult with content blocks and optional structured content, adapter converts result to ToolMessage with content and artifact, model receives and processes response.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/tools.py#L283-L304",
-          "version": "repo-lines-v1:sha256:131551a1a182eb465b7cd449c0da80d1b2ff90b5379ad3313f23249a69d99221:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkMDA1NjNlNmExYjExMjExOTY4NzI1NGEyMWUwYmVjMWQ5NWVjN2MyYzYxZDE2MWY5NDFiMDRlNzAyNDNjMTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlN2NlNWY0ODk0OTU2ZTM4MzI4ZmE1MDU1ZWM3MWU2ODA0MjE1OTc4Zjk4NjAzZGIyY2Y3MTVhMDVlMzYxMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExYTVkMGU3ZWNjMzc0YTIxNmM5ZTAzNzZhZGZjNGE1YWUxOWQzZTRhYTMwNTBmNDA4NDkzNjRiNDJkN2Y1OWEifQ"
+          "resource": "repo://libs/langchain_v1/langchain/mcp/tools.py#L343-L370",
+          "version": "repo-lines-v1:sha256:b6962ca8166e0ed03660f7139175d43096544fcccc1f6f7c975b0d2bc3e0f91b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkMDA1NjNlNmExYjExMjExOTY4NzI1NGEyMWUwYmVjMWQ5NWVjN2MyYzYxZDE2MWY5NDFiMDRlNzAyNDNjMTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlN2NlNWY0ODk0OTU2ZTM4MzI4ZmE1MDU1ZWM3MWU2ODA0MjE1OTc4Zjk4NjAzZGIyY2Y3MTVhMDVlMzYxMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExYTVkMGU3ZWNjMzc0YTIxNmM5ZTAzNzZhZGZjNGE1YWUxOWQzZTRhYTMwNTBmNDA4NDkzNjRiNDJkN2Y1OWEifQ"
         },
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/tools.py#L42-L87",
-          "version": "repo-lines-v1:sha256:00595a74e7900f6282ec89125680c9f9451b6b85ce06c98654354276624d37c7:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwYTc2NjhjODFmYjE0M2Q5YWE3MDA4MTViMzdlMDExOGUwY2YzMGY0NjVlOTM5ZDk3MjQ2YzVhYzJiZjJmYTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIyM2ExZTFmMzI5Y2ZhYmFhNThiZTg5MWU4Njg2NGFjODc3ZTFlZTY5NzQ3NzVjMzEyMTQzYjRjZGMzZjY1YjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5ZmM0MjI2OGE2YzczMzgyZTJiMTU3MmFjMDgzYWM5ZDIzZDBjOThlN2ZiMjdjMWNiODk2MjhjZTZmOThkZTYifQ"
+          "resource": "repo://libs/langchain_v1/langchain/mcp/tools.py#L66-L94",
+          "version": "repo-lines-v1:sha256:2f2cf75b2a9e0cc99d60617074b847a993681249818d1a40de6726bfa8489492:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwYTc2NjhjODFmYjE0M2Q5YWE3MDA4MTViMzdlMDExOGUwY2YzMGY0NjVlOTM5ZDk3MjQ2YzVhYzJiZjJmYTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkOTNlODczNjQ4MTk0YTI5NjU4MGM4N2ZiOThmMWUxNjdlMTdlNGRlMmRmMDcxYWNhMzBhM2Y1MTU5MzJmYTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwYWM5YzU2NTdlZTk0YWMwNjk2MTJkNmRkZmQzMzdlZmIwMTJiMGYxMzI1MWNlNDFhZWIzNjhkODRmYjk1NjAifQ"
         }
       ]
     },
@@ -121,12 +121,12 @@
       "statement": "MCPAdapter initialization arms each client for interrupt-driven elicitation by setting _elicitation_callback and stamping _langchain_mcp_interrupt_armed, honoring pre-built clients with custom handlers (not overriding), cloning clients before arming to avoid mutating caller's object, and cloning each member of a ClientGroup independently.",
       "evidence": [
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/adapter.py#L174-L200",
-          "version": "repo-lines-v1:sha256:a7c3a06c163bcf4e20d6e44446d36e8bb14135f5a0009971c6bd2341897814c6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkN2QzYjgwZTRmNWE5ZTEwYmE3MTJmZGQ3MDQ2MzAyMzUzZDlmZGIwNWVhMDMxM2MyY2M3NjdiMjhjMTMyZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2MmMwNTM4ZmVhMDkzMDE5ZmMwMDRjYjdiNjkxYzY0MTE1ZWYxZDYxZWUwM2M4NDZmMmMzODRiZmQ0MjA0NTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3MmE4NTA2MzFiMjI5MGVlMmYzN2YwZGEyZDM0YjAyNjEwNWE0NGYzMDU4NmFkMGU1MTc4NWMyZjg0NTVmMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0Y2Q2MGM5NDcyYmRmNmJlZTNkYjk1MjBjMTRjNTZlZTEwZmU3YTRkMDA5YTMwNjZhODMzZjI1MmE5ZGQ2OGMifQ"
+          "resource": "repo://libs/langchain_v1/langchain/mcp/adapter.py#L181-L207",
+          "version": "repo-lines-v1:sha256:ed238e2201653be97b131f9871373070b7aed61a9d3e2e215cb765728ddcf897:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkN2QzYjgwZTRmNWE5ZTEwYmE3MTJmZGQ3MDQ2MzAyMzUzZDlmZGIwNWVhMDMxM2MyY2M3NjdiMjhjMTMyZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2MmMwNTM4ZmVhMDkzMDE5ZmMwMDRjYjdiNjkxYzY0MTE1ZWYxZDYxZWUwM2M4NDZmMmMzODRiZmQ0MjA0NTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3MmE4NTA2MzFiMjI5MGVlMmYzN2YwZGEyZDM0YjAyNjEwNWE0NGYzMDU4NmFkMGU1MTc4NWMyZjg0NTVmMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0Y2Q2MGM5NDcyYmRmNmJlZTNkYjk1MjBjMTRjNTZlZTEwZmU3YTRkMDA5YTMwNjZhODMzZjI1MmE5ZGQ2OGMifQ"
         },
         {
-          "resource": "repo://libs/langchain_v1/langchain/mcp/elicitation.py#L246-L263",
-          "version": "repo-lines-v1:sha256:1e6f894892694451f556d175d5f77456677f9f8b90fc592be9727849696f0baa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5OGI5NWJiYTAxZGJhMGY5ZGUyOGQ0ZDY2ZTNjMmQzMjc5YjFiNjBkY2IyZjBiNDVjYmZkY2IyNTIyMzhmOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiZDQ4OWRkYjU0NGYyMTAwZGVhOTU2ZDQxMGFkNGQ5NTU3Njc0ZDg5MmE0YTczNDNhOWUxZDdiZDk5NTQ4MTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBmZjBkNzhiZTRiYzE5ZWNmODc5OTc3MWIxZmU2ZDhiMTUxMzM4NjU2ZWZmZGMzM2JjZGQzZjc1OTBlYzE1NDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA2YzRhN2E1NmJkZTE2ZmQyNWU4NWI0NTRmNzY2Y2IwODAwYWQ0MmJlY2FmYTAyYzJlYjdjOTRhODQ4ZDNmNDUifQ"
+          "resource": "repo://libs/langchain_v1/langchain/mcp/elicitation.py#L245-L248",
+          "version": "repo-lines-v1:sha256:93c9ae62d315e7a19a2d582d5db33dace8b3d7424f4cfaf3916c39aee0437022:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTk4Yjk1YmJhMDFkYmEwZjlkZTI4ZDRkNjZlM2MyZDMyNzliMWI2MGRjYjJmMGI0NWNiZmRjYjI1MjIzOGY5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWRhMTRkNTA1ZjlmNDlkMWI3NDBkM2JjODYwZmVkM2M5NGU3MTQ3ZGRiNjMyOTk0YjhkZDcyZGEzMWY3ODk4MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGZmMGQ3OGJlNGJjMTllY2Y4Nzk5NzcxYjFmZTZkOGIxNTEzMzg2NTZlZmZkYzMzYmNkZDNmNzU5MGVjMTU0MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTM1NDcyM2FiMGJjMzBlMjQ5ZjQwZWY0YjdkZmNkZjI2NmVlMGVmZjI4N2NlN2E4YTdiZjQyMDk4MjczMDA0NCJ9"
         }
       ]
     },
@@ -197,6 +197,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.0",
-    "at": "2026-11-24T08:17:18.845Z"
+    "at": "2026-12-14T08:21:57.770Z"
   }
 }
