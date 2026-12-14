@@ -32,6 +32,7 @@ from langchain_core.messages import (
 )
 from langchain_core.tools import BaseTool
 from langgraph._internal._runnable import RunnableCallable
+from langgraph.channels.ephemeral_value import EphemeralValue
 from langgraph.constants import END, START
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.graph.state import StateGraph
@@ -41,6 +42,7 @@ from langgraph.types import Command, Send
 from langsmith import traceable
 from typing_extensions import TypedDict
 
+from langchain.agents._model_hooks import _model_hook_nodes
 from langchain.agents._subagent_transformer import SubagentTransformer
 from langchain.agents.middleware._trace_policy import (
     _node_trace_policy,
@@ -841,6 +843,7 @@ def create_agent(
     *,
     system_prompt: str | SystemMessage | None = None,
     middleware: Sequence[AgentMiddleware[StateT_co, ContextT]] = (),
+    group_model_hooks: Sequence[str] = (),
     response_format: None = None,
     state_schema: None = None,
     context_schema: type[ContextT] | None = None,
@@ -863,6 +866,7 @@ def create_agent(
     *,
     system_prompt: str | SystemMessage | None = None,
     middleware: Sequence[AgentMiddleware[StateT_co, ContextT]] = (),
+    group_model_hooks: Sequence[str] = (),
     response_format: dict[str, Any],
     state_schema: type[AgentState[dict[str, Any]]] | None = None,
     context_schema: type[ContextT] | None = None,
@@ -887,6 +891,7 @@ def create_agent(
     *,
     system_prompt: str | SystemMessage | None = None,
     middleware: Sequence[AgentMiddleware[StateT_co, ContextT]] = (),
+    group_model_hooks: Sequence[str] = (),
     response_format: ResponseFormat[ResponseT] | type[ResponseT] | None = None,
     state_schema: type[AgentState[ResponseT]] | None = None,
     context_schema: type[ContextT] | None = None,
@@ -909,6 +914,7 @@ def create_agent(
     *,
     system_prompt: str | SystemMessage | None = None,
     middleware: Sequence[AgentMiddleware[StateT_co, ContextT]] = (),
+    group_model_hooks: Sequence[str] = (),
     response_format: ResponseFormat[ResponseT] | type[ResponseT] | dict[str, Any] | None = None,
     state_schema: type[AgentState[ResponseT]] | None = None,
     context_schema: type[ContextT] | None = None,
@@ -965,6 +971,22 @@ def create_agent(
 
                 See the [Middleware](https://docs.langchain.com/oss/python/langchain/middleware)
                 docs for more information.
+        group_model_hooks: Names of repeatable hooks that may share a graph step,
+            e.g. `["Audit.before_model", "Validate.before_model"]`. Consecutive
+            selected hooks run in order until one returns an update. LangGraph applies
+            the update before the next hook. Later hooks appear as child spans of
+            the first hook. Names absent from this agent are ignored.
+
+            !!! warning "Experimental"
+
+                Grouped hooks share a checkpoint and may replay together on a retry.
+                Select only hooks safe to repeat that do not call `interrupt()` or
+                depend on step counters or node identity. Stream updates use the first
+                hook's node name. Set breakpoints here at graph construction time so
+                those hooks keep separate steps. Breakpoints passed to `invoke` can
+                only target whole steps. Hooks with declared jumps and the final
+                `after_model` router keep separate steps. By default every hook runs
+                in its own step.
         response_format: An optional configuration for structured responses.
 
             Can be a `ToolStrategy`, `ProviderStrategy`, or a Pydantic model class.
@@ -1635,6 +1657,29 @@ def create_agent(
     if tool_node is not None:
         graph.add_node("tools", tool_node)
 
+    selected = set(group_model_hooks)
+    breakpoints = set(interrupt_before or ()) | set(interrupt_after or ())
+    if "*" in breakpoints:
+        selected.clear()
+    selected.difference_update(breakpoints)
+    ephemeral = frozenset(
+        k for k, channel in graph.channels.items() if isinstance(channel, EphemeralValue)
+    )
+    model_hooks = {}
+    for phase, ordered in (
+        ("before_model", middleware_w_before_model),
+        ("after_model", middleware_w_after_model[::-1]),
+    ):
+        model_hooks.update(
+            _model_hook_nodes(
+                ordered,
+                phase,
+                selected,
+                ephemeral,
+                {m.name for m in ordered if _get_can_jump_to(m, phase)} if selected else set(),
+            )
+        )
+
     # Add middleware nodes
     for m in middleware:
         if (
@@ -1661,53 +1706,15 @@ def create_agent(
                 trace_policy=_node_trace_policy(m.trace_policy),
             )
 
-        if (
-            m.__class__.before_model is not AgentMiddleware.before_model
-            or m.__class__.abefore_model is not AgentMiddleware.abefore_model
-        ):
-            # Use RunnableCallable to support both sync and async
-            # Pass None for sync if not overridden to avoid signature conflicts
-            sync_before = (
-                m.before_model
-                if m.__class__.before_model is not AgentMiddleware.before_model
-                else None
-            )
-            async_before = (
-                m.abefore_model
-                if m.__class__.abefore_model is not AgentMiddleware.abefore_model
-                else None
-            )
-            before_node = RunnableCallable(sync_before, async_before, trace=False)
-            graph.add_node(
-                f"{m.name}.before_model",
-                before_node,
-                input_schema=resolved_state_schema,
-                trace_policy=_node_trace_policy(m.trace_policy),
-            )
-
-        if (
-            m.__class__.after_model is not AgentMiddleware.after_model
-            or m.__class__.aafter_model is not AgentMiddleware.aafter_model
-        ):
-            # Use RunnableCallable to support both sync and async
-            # Pass None for sync if not overridden to avoid signature conflicts
-            sync_after = (
-                m.after_model
-                if m.__class__.after_model is not AgentMiddleware.after_model
-                else None
-            )
-            async_after = (
-                m.aafter_model
-                if m.__class__.aafter_model is not AgentMiddleware.aafter_model
-                else None
-            )
-            after_node = RunnableCallable(sync_after, async_after, trace=False)
-            graph.add_node(
-                f"{m.name}.after_model",
-                after_node,
-                input_schema=resolved_state_schema,
-                trace_policy=_node_trace_policy(m.trace_policy),
-            )
+        for phase in ("before_model", "after_model"):
+            if (hook := model_hooks.get(f"{m.name}.{phase}")) is not None:
+                graph.add_node(
+                    hook.name,
+                    hook.action,
+                    input_schema=resolved_state_schema,
+                    trace_policy=hook.policy,
+                    destinations=hook.destinations,
+                )
 
         if (
             m.__class__.after_agent is not AgentMiddleware.after_agent
@@ -1859,6 +1866,8 @@ def create_agent(
     # Add before_model middleware edges
     if middleware_w_before_model:
         for m1, m2 in itertools.pairwise(middleware_w_before_model):
+            if model_hooks[f"{m1.name}.before_model"].destinations:
+                continue  # The grouped node routes to the first hook still to run.
             _add_middleware_edge(
                 graph,
                 name=f"{m1.name}.before_model",
@@ -1885,6 +1894,8 @@ def create_agent(
         for idx in range(len(middleware_w_after_model) - 1, 0, -1):
             m1 = middleware_w_after_model[idx]
             m2 = middleware_w_after_model[idx - 1]
+            if model_hooks[f"{m1.name}.after_model"].destinations:
+                continue
             _add_middleware_edge(
                 graph,
                 name=f"{m1.name}.after_model",
