@@ -56,6 +56,7 @@ from langchain_anthropic._sdk_compat import _unsupported_sampling_params
 from langchain_anthropic._version import __version__
 from langchain_anthropic.chat_models import (
     _TOOL_CALL_ID_PATTERN,
+    _compact_in_params,
     _create_usage_metadata,
     _drop_unsupported_root_composition_tools,
     _finish_reason_fields,
@@ -4651,6 +4652,192 @@ def test_format_messages_strips_index_from_compaction_block() -> None:
         {"type": "text", "text": "Hi"},
     ]
     assert compaction["index"] == 0
+
+
+def test_compaction_content_block_start_stream() -> None:
+    """On-demand compaction sends the whole block on `content_block_start`."""
+    block = {
+        "type": "compaction",
+        "content": "Summary of earlier turns.",
+        "signature": "sig_compact_1",
+    }
+    msg = {
+        "id": "msg_compact_start",
+        "type": "message",
+        "role": "assistant",
+        "model": MODEL_NAME,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 0, "output_tokens": 0},
+    }
+    events = [
+        {
+            "type": "message_start",
+            "message": {**msg, "content": [], "stop_reason": None},
+        },
+        {"type": "content_block_start", "index": 0, "content_block": block},
+        {"type": "content_block_stop", "index": 0},
+        {
+            "type": "message_delta",
+            "delta": {"stop_reason": "compaction", "stop_sequence": None},
+            "usage": {"input_tokens": 0, "output_tokens": 0},
+        },
+        {"type": "message_stop"},
+    ]
+    sse = "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events)
+
+    def handler(request: Any) -> Any:
+        if json.loads(request.content).get("stream"):
+            return httpx.Response(
+                200, text=sse, headers={"content-type": "text/event-stream"}
+            )
+        return httpx.Response(
+            200, json={**msg, "content": [block], "stop_reason": "compaction"}
+        )
+
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        api_key=SecretStr("not-needed"),
+        betas=["compact-2026-09-04"],
+        model_kwargs={"compaction": {"type": "summarize"}},
+        http_client=anthropic.DefaultHttpxClient(
+            transport=httpx.MockTransport(handler)
+        ),
+    )
+
+    streamed: AIMessageChunk | None = None
+    for chunk in llm.stream([HumanMessage("Hello")]):
+        streamed = chunk if streamed is None else streamed + chunk
+
+    assert streamed is not None
+    assert streamed.content == [
+        {
+            "type": "compaction",
+            "content": "Summary of earlier turns.",
+            "signature": "sig_compact_1",
+            "index": 0,
+        }
+    ]
+
+
+async def test_compaction_content_block_start_astream() -> None:
+    """Async streaming preserves on-demand compaction blocks."""
+    block = {
+        "type": "compaction",
+        "content": "Summary of earlier turns.",
+        "signature": "sig_compact_async",
+    }
+    msg = {
+        "id": "msg_compact_async",
+        "type": "message",
+        "role": "assistant",
+        "model": MODEL_NAME,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 0, "output_tokens": 0},
+    }
+    events = [
+        {
+            "type": "message_start",
+            "message": {**msg, "content": [], "stop_reason": None},
+        },
+        {"type": "content_block_start", "index": 0, "content_block": block},
+        {"type": "content_block_stop", "index": 0},
+        {
+            "type": "message_delta",
+            "delta": {"stop_reason": "compaction", "stop_sequence": None},
+            "usage": {"input_tokens": 0, "output_tokens": 0},
+        },
+        {"type": "message_stop"},
+    ]
+    sse = "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events)
+
+    def handler(request: Any) -> Any:
+        return httpx.Response(
+            200, text=sse, headers={"content-type": "text/event-stream"}
+        )
+
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        api_key=SecretStr("not-needed"),
+        betas=["compact-2026-09-04"],
+        model_kwargs={"compaction": {"type": "summarize"}},
+        http_async_client=anthropic.DefaultAsyncHttpxClient(
+            transport=httpx.MockTransport(handler)
+        ),
+    )
+
+    streamed: AIMessageChunk | None = None
+    async for chunk in llm.astream([HumanMessage("Hello")]):
+        streamed = chunk if streamed is None else streamed + chunk
+
+    assert streamed is not None
+    assert streamed.content == [
+        {
+            "type": "compaction",
+            "content": "Summary of earlier turns.",
+            "signature": "sig_compact_async",
+            "index": 0,
+        }
+    ]
+
+
+def test_compaction_threshold_start_and_delta_coalesce() -> None:
+    """Threshold compaction start followed by `compaction_delta` yields one block."""
+    from anthropic.types.beta import (
+        BetaCompactionBlock,
+        BetaCompactionContentBlockDelta,
+        BetaRawContentBlockDeltaEvent,
+        BetaRawContentBlockStartEvent,
+        BetaRawContentBlockStopEvent,
+    )
+
+    events = [
+        BetaRawContentBlockStartEvent(
+            content_block=BetaCompactionBlock(type="compaction"),
+            index=0,
+            type="content_block_start",
+        ),
+        BetaRawContentBlockDeltaEvent(
+            delta=BetaCompactionContentBlockDelta(
+                content="Summarized context.", type="compaction_delta"
+            ),
+            index=0,
+            type="content_block_delta",
+        ),
+        BetaRawContentBlockStopEvent(index=0, type="content_block_stop"),
+    ]
+
+    llm = ChatAnthropic(model=MODEL_NAME)  # type: ignore[call-arg]
+    aggregate = _aggregate_anthropic_events(llm, events, coerce_content_to_string=False)
+    assert aggregate is not None
+    assert aggregate.content == [
+        {"type": "compaction", "content": "Summarized context.", "index": 0}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        ({}, False),
+        ({"context_management": None, "extra_body": None}, False),
+        ({"compaction": {"type": "summarize"}}, True),
+        ({"extra_body": {"compaction": {"type": "summarize"}}}, True),
+        ({"context_management": {"edits": [{"type": "compact_20260112"}]}}, True),
+        (
+            {
+                "extra_body": {
+                    "context_management": {"edits": [{"type": "compact_20260112"}]}
+                }
+            },
+            True,
+        ),
+        (
+            {"context_management": {"edits": [{"type": "clear_tool_uses_20250919"}]}},
+            False,
+        ),
+    ],
+)
+def test_compact_in_params(params: dict[str, Any], *, expected: bool) -> None:
+    assert _compact_in_params(params) is expected
 
 
 @pytest.mark.parametrize(

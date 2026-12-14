@@ -2771,6 +2771,16 @@ class ChatAnthropic(BaseChatModel):
                 content_block["type"] = "thinking"
                 message_chunk = AIMessageChunk(content=[content_block])
 
+        elif (
+            event.type == "content_block_start"
+            and event.content_block is not None
+            and event.content_block.type == "compaction"
+        ):
+            content_block = event.content_block.model_dump(exclude_none=True)
+            content_block["index"] = event.index
+            message_chunk = AIMessageChunk(content=[content_block])
+            block_start_event = event
+
         # Process incremental content updates
         elif event.type == "content_block_delta":
             # Text and citation deltas (incremental text content)
@@ -3631,7 +3641,14 @@ def _documents_in_params(params: dict) -> bool:
 
 
 def _compact_in_params(params: dict) -> bool:
-    edits = params.get("context_management", {}).get("edits") or []
+    extra_body = params.get("extra_body") or {}
+    if params.get("compaction") or extra_body.get("compaction"):
+        return True
+    edits = (
+        (params.get("context_management") or {}).get("edits")
+        or (extra_body.get("context_management") or {}).get("edits")
+        or []
+    )
 
     return any("compact" in (edit.get("type") or "") for edit in edits)
 
