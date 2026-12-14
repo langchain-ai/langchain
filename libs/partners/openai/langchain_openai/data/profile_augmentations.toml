@@ -16,33 +16,27 @@ mid_conversation_tools = true
 
 [overrides."gpt-5.1"]
 max_input_tokens = 272000
-reasoning_effort_levels = ["none", "low", "medium", "high"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-5.2"]
 max_input_tokens = 272000
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-5.3-codex"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-5.4"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-5.4-mini"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-5.4-nano"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
@@ -52,7 +46,6 @@ mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-5.5"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
@@ -64,42 +57,35 @@ mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-5.6"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-5.6-luna"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-5.6-sol"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-5.6-terra"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-6-astra"]
-reasoning_effort_levels = ["low", "medium", "high", "xhigh", "max"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-6-sol"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-6-luna"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
@@ -113,15 +99,17 @@ mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-6.1-sol"]
+reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-6.2-astra"]
-reasoning_effort_levels = ["low", "medium", "high", "xhigh", "max"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-6.2-sol"]
-reasoning_effort_levels = ["low", "medium", "high", "xhigh", "max"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+
+[overrides."gpt-6.3-astra"]
+reasoning_effort_default = "medium"

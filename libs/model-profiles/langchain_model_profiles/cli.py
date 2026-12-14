@@ -119,6 +119,17 @@ def _model_data_to_profile(model_data: dict[str, Any]) -> dict[str, Any]:
     input_modalities = modalities.get("input") or []
     output_modalities = modalities.get("output") or []
 
+    effort_levels = None
+    options = model_data.get("reasoning_options")
+    if isinstance(options, list):
+        for option in options:
+            match option:
+                case {"type": "effort", "values": list() as values}:
+                    levels = [v for v in values if v is not None]
+                    if levels and all(isinstance(v, str) and v.strip() for v in levels):
+                        effort_levels = levels
+                        break
+
     profile = {
         "name": model_data.get("name"),
         "status": model_data.get("status"),
@@ -137,6 +148,7 @@ def _model_data_to_profile(model_data: dict[str, Any]) -> dict[str, Any]:
         "audio_outputs": "audio" in output_modalities,
         "video_outputs": "video" in output_modalities,
         "reasoning_output": model_data.get("reasoning"),
+        "reasoning_effort_levels": effort_levels,
         "tool_calling": model_data.get("tool_call"),
         "tool_choice": model_data.get("tool_choice"),
         "tool_call_streaming": model_data.get("tool_call_streaming"),
@@ -387,6 +399,14 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: PLR0915
         )
 
     for model_id, profile in profiles.items():
+        if "reasoning_effort_default" in profile and not profile.get(
+            "reasoning_effort_levels"
+        ):
+            warnings.warn(
+                f"{model_id}: reasoning_effort_default is set without "
+                "any reasoning_effort_levels",
+                stacklevel=2,
+            )
         cache = _normalize_cache(profile.pop("cache", None), model_id=model_id)
         if cache is not None:
             profile["cache"] = cache
