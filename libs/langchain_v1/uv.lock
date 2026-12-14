@@ -2124,7 +2124,7 @@ wheels = [
 
 [[package]]
 name = "langchain"
-version = "1.6.0"
+version = "1.7.0"
 source = { editable = "." }
 dependencies = [
     { name = "langchain-core" },
@@ -2284,7 +2284,7 @@ typing = [
 
 [[package]]
 name = "langchain-anthropic"
-version = "1.9.0"
+version = "1.9.1"
 source = { editable = "../partners/anthropic" }
 dependencies = [
     { name = "anthropic" },
@@ -2627,7 +2627,7 @@ wheels = [
 
 [[package]]
 name = "langchain-openai"
-version = "1.8.8"
+version = "1.8.10"
 source = { editable = "../partners/openai" }
 dependencies = [
     { name = "certifi" },
