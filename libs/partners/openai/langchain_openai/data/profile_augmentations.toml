@@ -8,31 +8,7 @@ image_tool_message = true
 tool_choice = true
 tool_call_streaming = true
 
-[overrides."gpt-3.5-turbo"]
-image_url_inputs = false
-pdf_inputs = false
-pdf_tool_message = false
-image_tool_message = false
-
-[overrides."gpt-5.1-codex"]
-max_input_tokens = 272000
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
 [overrides."gpt-5.2-pro"]
-max_input_tokens = 272000
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."gpt-5.1-codex-mini"]
-max_input_tokens = 272000
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."gpt-5.2-chat-latest"]
 max_input_tokens = 272000
 reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
 mid_conversation_system_messages = true
@@ -43,70 +19,12 @@ max_input_tokens = 272000
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
-[overrides."gpt-5-nano"]
-max_input_tokens = 272000
-reasoning_effort_levels = ["minimal", "low", "medium", "high"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."gpt-5-codex"]
-max_input_tokens = 272000
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."gpt-5-mini"]
-max_input_tokens = 272000
-reasoning_effort_levels = ["minimal", "low", "medium", "high"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."gpt-5.1-codex-max"]
-max_input_tokens = 272000
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."gpt-5-chat-latest"]
-max_input_tokens = 272000
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."gpt-5"]
-max_input_tokens = 272000
-reasoning_effort_levels = ["minimal", "low", "medium", "high"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."gpt-5-pro"]
-max_input_tokens = 272000
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
 [overrides."gpt-5.2"]
 max_input_tokens = 272000
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
-[overrides."gpt-5.1-chat-latest"]
-max_input_tokens = 272000
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."gpt-5.2-codex"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
 [overrides."gpt-5.3-codex"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."gpt-5.3-codex-spark"]
-reasoning_effort_levels = ["none", "low", "medium", "high", "xhigh"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
@@ -180,14 +98,6 @@ mid_conversation_tools = true
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
-[overrides."gpt-4.1-nano"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."gpt-5.3-chat-latest"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
 [overrides."gpt-6.1-sol"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
@@ -203,15 +113,3 @@ mid_conversation_tools = true
 
 [overrides."gpt-6.3-astra"]
 reasoning_effort_default = "medium"
-
-[overrides."o3"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."o3-mini"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
-
-[overrides."o3-pro"]
-mid_conversation_system_messages = true
-mid_conversation_tools = true
