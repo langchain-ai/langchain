@@ -47,18 +47,26 @@ class OpenAIPromptCachingMiddleware(AgentMiddleware):
     that selects a model, so it checks the actual endpoint for each attempt.
     """
 
-    def __init__(self, *, prompt_cache_key: str) -> None:
-        """Set a stable, non-sensitive key for requests that share a prefix."""
+    def __init__(
+        self, *, prompt_cache_key: Callable[[ModelRequest], str | None] | None = None
+    ) -> None:
+        """Configure an optional cache-key callback.
+
+        Args:
+            prompt_cache_key: Return a stable, non-sensitive key for the selected
+                request, or `None` to leave the request unchanged.
+        """
         super().__init__()
-        if not prompt_cache_key.strip():
-            msg = "prompt_cache_key must not be blank."
-            raise ValueError(msg)
         self.prompt_cache_key = prompt_cache_key
 
     def _with_cache_key(self, request: ModelRequest) -> ModelRequest:
         """Add the default as a call kwarg without replacing an explicit key."""
         model = request.model
-        if not isinstance(model, ChatOpenAI) or not _supports_prompt_cache_key(model):
+        if (
+            self.prompt_cache_key is None
+            or not isinstance(model, ChatOpenAI)
+            or not _supports_prompt_cache_key(model)
+        ):
             return request
         settings = request.model_settings
         if "prompt_cache_key" in settings or "prompt_cache_key" in model.model_kwargs:
@@ -68,9 +76,13 @@ class OpenAIPromptCachingMiddleware(AgentMiddleware):
         )
         if isinstance(extra_body, Mapping) and "prompt_cache_key" in extra_body:
             return request
-        return request.override(
-            model_settings={**settings, "prompt_cache_key": self.prompt_cache_key}
-        )
+        key = self.prompt_cache_key(request)
+        if key is None:
+            return request
+        if not key.strip():
+            msg = "prompt_cache_key must not be blank."
+            raise ValueError(msg)
+        return request.override(model_settings={**settings, "prompt_cache_key": key})
 
     @override
     def wrap_model_call(

@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 import pytest
 from langchain.agents import create_agent
 from langchain.agents.middleware import ModelFallbackMiddleware
-from langchain.agents.middleware.types import InputAgentState
+from langchain.agents.middleware.types import InputAgentState, ModelRequest
 from langchain_core.messages import HumanMessage
 from pydantic import SecretStr
 
@@ -17,23 +18,37 @@ from langchain_openai._compat import httpx
 from langchain_openai.middleware import OpenAIPromptCachingMiddleware
 
 
+def cache_key(request: ModelRequest) -> str | None:
+    return "shared-prefix" if request.messages[-1].content == "hi" else None
+
+
 @pytest.mark.parametrize("async_call", [False, True])
 @pytest.mark.parametrize(
-    ("base_url", "responses", "settings", "expected"),
+    ("base_url", "responses", "settings", "callback", "expected"),
     [
-        ("https://gateway.smith.langchain.com/v1", True, {}, "shared-prefix"),
-        ("https://api.openai.com/v1", False, {}, "shared-prefix"),
-        ("https://compatible.example/v1", True, {}, None),
+        (
+            "https://gateway.smith.langchain.com/v1",
+            True,
+            {},
+            cache_key,
+            "shared-prefix",
+        ),
+        ("https://api.openai.com/v1", False, {}, cache_key, "shared-prefix"),
+        ("https://compatible.example/v1", True, {}, cache_key, None),
+        ("https://api.openai.com/v1", False, {}, None, None),
+        ("https://api.openai.com/v1", False, {}, lambda _: None, None),
         (
             "https://gateway.smith.langchain.com/v1",
             True,
             {"model_kwargs": {"prompt_cache_key": "explicit"}},
+            cache_key,
             "explicit",
         ),
         (
             "https://gateway.smith.langchain.com/v1",
             True,
             {"extra_body": {"prompt_cache_key": "explicit"}},
+            cache_key,
             "explicit",
         ),
     ],
@@ -42,6 +57,7 @@ async def test_prompt_cache_key_at_request_boundary(
     base_url: str,
     responses: bool,
     settings: dict[str, Any],
+    callback: Callable[[ModelRequest], str | None] | None,
     expected: str | None,
     *,
     async_call: bool,
@@ -77,7 +93,7 @@ async def test_prompt_cache_key_at_request_boundary(
                 http_async_client=async_client,
                 **settings,
             )
-            middleware = OpenAIPromptCachingMiddleware(prompt_cache_key="shared-prefix")
+            middleware = OpenAIPromptCachingMiddleware(prompt_cache_key=callback)
             agent = create_agent(model, middleware=[middleware])
             state = InputAgentState(messages=[HumanMessage("hi")])
             if async_call:
@@ -132,7 +148,7 @@ async def test_fallback_checks_the_selected_endpoint(*, async_call: bool) -> Non
                 models[0],
                 middleware=[
                     ModelFallbackMiddleware(models[1]),
-                    OpenAIPromptCachingMiddleware(prompt_cache_key="shared-prefix"),
+                    OpenAIPromptCachingMiddleware(prompt_cache_key=cache_key),
                 ],
             )
             state = InputAgentState(messages=[HumanMessage("hi")])
