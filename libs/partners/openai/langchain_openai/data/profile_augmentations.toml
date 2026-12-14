@@ -203,6 +203,8 @@ mid_conversation_system_messages = true
 mid_conversation_tools = true
 
 [overrides."gpt-6.1-sol"]
+reasoning_effort_levels = ["low", "medium", "high", "xhigh", "max"]
+reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
@@ -215,6 +217,10 @@ mid_conversation_tools = true
 reasoning_effort_levels = ["low", "medium", "high", "xhigh", "max"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+
+[overrides."gpt-6.3-astra"]
+reasoning_effort_levels = ["low", "medium", "high", "xhigh", "max"]
+reasoning_effort_default = "medium"
 
 [overrides."o3"]
 mid_conversation_system_messages = true
