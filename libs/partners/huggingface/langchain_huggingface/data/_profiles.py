@@ -785,6 +785,9 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "attachment": True,
         "temperature": True,
         "tool_call_streaming": True,
+        "cache": {
+            "implicit": True,
+        },
     },
     "Qwen/Qwen3.6-35B-A3B": {
         "name": "Qwen3.6 35B-A3B",

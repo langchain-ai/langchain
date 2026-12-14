@@ -100,8 +100,8 @@ _PROFILES: dict[str, dict[str, Any]] = {
     "magistral-medium-latest": {
         "name": "Magistral Medium (latest)",
         "status": "deprecated",
-        "release_date": "2025-03-17",
-        "last_updated": "2025-03-20",
+        "release_date": "2026-04-28",
+        "last_updated": "2026-04-28",
         "open_weights": True,
         "max_input_tokens": 262144,
         "max_output_tokens": 262144,
