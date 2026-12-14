@@ -102,7 +102,11 @@ from langchain_core.tools import BaseTool
 from langchain_core.utils import (
     get_pydantic_field_names,
 )
-from langchain_core.utils._gateway import _apply_gateway_config
+from langchain_core.utils._gateway import (
+    _apply_gateway_config,
+    _gateway_headers,
+    _with_gateway_headers,
+)
 from langchain_core.utils.function_calling import (
     convert_to_json_schema,
     convert_to_openai_tool,
@@ -877,6 +881,25 @@ def _merge_model_headers(llm: ChatFireworks, kwargs: dict[str, Any]) -> dict[str
     return kwargs
 
 
+def _filter_gateway_headers(
+    llm: ChatFireworks, kwargs: dict[str, Any]
+) -> dict[str, Any]:
+    """Drop request headers that would override the gateway's headers."""
+    gateway_headers = llm._langsmith_gateway_headers
+    headers = kwargs.get("extra_headers")
+    if not gateway_headers or not isinstance(headers, Mapping):
+        return kwargs
+    protected = {name.lower() for name in gateway_headers}
+    return {
+        **kwargs,
+        "extra_headers": {
+            name: value
+            for name, value in headers.items()
+            if name.lower() not in protected
+        },
+    }
+
+
 def _apply_prompt_cache_affinity(kwargs: dict[str, Any]) -> dict[str, Any]:
     """Apply the middleware default after the selected model's settings are merged."""
     affinity = _PROMPT_CACHE_AFFINITY.get()
@@ -918,7 +941,9 @@ def _completion_with_retry(
     """Retry the sync completion call, including stream setup."""
     retry_decorator = _create_retry_decorator(llm, run_manager=run_manager)
     kwargs = _prepare_sdk_kwargs(
-        _apply_prompt_cache_affinity(_merge_model_headers(llm, kwargs))
+        _filter_gateway_headers(
+            llm, _apply_prompt_cache_affinity(_merge_model_headers(llm, kwargs))
+        )
     )
 
     @retry_decorator
@@ -953,7 +978,9 @@ async def _acompletion_with_retry(
     """Retry the async completion call, including stream setup."""
     retry_decorator = _create_retry_decorator(llm, run_manager=run_manager)
     kwargs = _prepare_sdk_kwargs(
-        _apply_prompt_cache_affinity(_merge_model_headers(llm, kwargs))
+        _filter_gateway_headers(
+            llm, _apply_prompt_cache_affinity(_merge_model_headers(llm, kwargs))
+        )
     )
 
     @retry_decorator
@@ -1082,6 +1109,12 @@ class ChatFireworks(BaseChatModel):
 
     _async_sdk_client: Any = PrivateAttr(default=None)
     """Owning `fireworks.AsyncFireworks` instance; see `_sdk_client`."""
+
+    _langsmith_gateway_headers: dict[str, str] | None = PrivateAttr(default=None)
+    """Headers from an active `langsmith_gateway` context, captured at construction.
+
+    Private so they are never serialized or traced.
+    """
 
     model_name: str = Field(alias="model")
     """Model name to use."""
@@ -1241,8 +1274,11 @@ class ChatFireworks(BaseChatModel):
             msg = "n must be 1 when streaming."
             raise ValueError(msg)
 
+        if self._langsmith_gateway_headers is None:
+            self._langsmith_gateway_headers = _gateway_headers()
         api_key = self.fireworks_api_key.get_secret_value()
         base_url = self.fireworks_api_base
+        default_headers = _with_gateway_headers(None, self._langsmith_gateway_headers)
         # 0.x accepted a `(connect, read)` tuple. 1.x's SDK only accepts a
         # float, `httpx.Timeout`, or `None` — normalize so existing user code
         # keeps working.
@@ -1260,6 +1296,7 @@ class ChatFireworks(BaseChatModel):
                 base_url=base_url,
                 timeout=timeout,
                 max_retries=0,
+                default_headers=default_headers,
             )
             self.client = self._sdk_client.chat.completions
         if not self.async_client:
@@ -1268,6 +1305,7 @@ class ChatFireworks(BaseChatModel):
                 base_url=base_url,
                 timeout=timeout,
                 max_retries=0,
+                default_headers=default_headers,
             )
             self.async_client = self._async_sdk_client.chat.completions
         return self
