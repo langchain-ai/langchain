@@ -34,6 +34,10 @@ def test_model_params() -> None:
         "ls_max_tokens": 3,
     }
 
+    llm = OllamaLLM(model=MODEL_NAME, num_predict=0)
+    ls_params = llm._get_ls_params()
+    assert ls_params.get("ls_max_tokens") == 0
+
 
 @patch("langchain_ollama.llms.validate_model")
 def test_validate_model_on_init(mock_validate_model: Any) -> None:

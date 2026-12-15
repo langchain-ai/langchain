@@ -2828,6 +2828,14 @@ def test_anthropic_model_params() -> None:
     assert ls_params.get("ls_model_name") == MODEL_NAME
 
 
+def test_anthropic_model_params_max_tokens_zero() -> None:
+    """max_tokens=0 is a valid value and should appear in LangSmith params."""
+    llm = ChatAnthropic(model=MODEL_NAME, max_tokens=0)
+
+    ls_params = llm._get_ls_params()
+    assert ls_params.get("ls_max_tokens") == 0
+
+
 def test_streaming_cache_token_reporting() -> None:
     """Test that cache tokens are properly reported in streaming events."""
     from unittest.mock import MagicMock
