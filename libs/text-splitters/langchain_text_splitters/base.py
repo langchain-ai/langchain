@@ -137,9 +137,11 @@ class TextSplitter(BaseDocumentTransformer, ABC):
                 metadata = copy.deepcopy(metadatas_[i])
                 if self._add_start_index:
                     offset = index + previous_chunk_len - self._chunk_overlap
-                    index = text.find(chunk, max(0, offset))
-                    metadata["start_index"] = index
-                    previous_chunk_len = len(chunk)
+                    found_index = text.find(chunk, max(0, offset))
+                    metadata["start_index"] = found_index
+                    if found_index != -1:
+                        index = found_index
+                        previous_chunk_len = len(chunk)
                 new_doc = Document(page_content=chunk, metadata=metadata)
                 documents.append(new_doc)
         return documents

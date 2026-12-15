@@ -4447,3 +4447,14 @@ def test_character_text_splitter_chunk_size_effect(
         keep_separator=False,
     )
     assert splitter.split_text(text) == expected
+
+
+def test_create_documents_start_index_after_unmatched_chunk() -> None:
+    class UnmatchedMiddleSplitter(TextSplitter):
+        def split_text(self, text: str) -> list[str]:
+            return ["alpha", "MODIFIED_MIDDLE", "alpha"]
+
+    splitter = UnmatchedMiddleSplitter(chunk_size=20, chunk_overlap=0, add_start_index=True)
+    text = "alpha middle alpha"
+    docs = splitter.create_documents([text])
+    assert [d.metadata["start_index"] for d in docs] == [0, -1, 13]
