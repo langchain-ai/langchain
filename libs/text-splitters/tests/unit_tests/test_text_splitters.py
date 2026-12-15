@@ -4447,3 +4447,15 @@ def test_character_text_splitter_chunk_size_effect(
         keep_separator=False,
     )
     assert splitter.split_text(text) == expected
+
+
+def test_merge_splits_warns_when_last_chunk_exceeds_chunk_size(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+
+    splitter = CharacterTextSplitter(separator=" ", chunk_size=5, chunk_overlap=0)
+    with caplog.at_level(logging.WARNING):
+        chunks = splitter.split_text("ok superlongword")
+    assert chunks == ["ok", "superlongword"]
+    assert any("longer than the specified 5" in r.message for r in caplog.records)
