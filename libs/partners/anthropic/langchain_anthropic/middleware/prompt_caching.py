@@ -12,6 +12,7 @@ from typing import Any, Literal
 from warnings import warn
 
 from langchain_core.messages import SystemMessage
+from langchain_core.runnables.config import var_child_runnable_config
 from langchain_core.tools import BaseTool
 
 from langchain_anthropic.chat_models import ChatAnthropic
@@ -63,6 +64,21 @@ class AnthropicPromptCachingMiddleware(AgentMiddleware):
         model/provider then applies the correct message-tail and
         provider-specific behavior at request time.
 
+    When `ttl="auto"`, the middleware selects `"1h"` for top-level runs with
+    a non-empty `thread_id`, and `"5m"` otherwise (runs without a `thread_id`
+    or nested subgraph / tool-invoked subagent runs).
+
+    To keep a prefix warm while an agent sits idle beyond its TTL, issue a
+    lightweight pre-warm call with `max_tokens=0`:
+
+    ```python
+    model = ChatAnthropic(model="claude-sonnet-4-6", max_tokens=0)
+    model.invoke(
+        [{"role": "system", "content": system_prompt}],
+        cache_control={"type": "ephemeral", "ttl": "5m"},
+    )
+    ```
+
     Learn more about Anthropic prompt caching
     [here](https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
     """
@@ -72,7 +88,7 @@ class AnthropicPromptCachingMiddleware(AgentMiddleware):
     def __init__(
         self,
         type: Literal["ephemeral"] = "ephemeral",  # noqa: A002
-        ttl: Literal["5m", "1h"] = "5m",
+        ttl: Literal["5m", "1h", "auto"] = "5m",
         min_messages_to_cache: int = 0,
         unsupported_model_behavior: Literal["ignore", "warn", "raise"] = "warn",
     ) -> None:
@@ -80,8 +96,9 @@ class AnthropicPromptCachingMiddleware(AgentMiddleware):
 
         Args:
             type: The type of cache to use, only `'ephemeral'` is supported.
-            ttl: The time to live for the cache, only `'5m'` and `'1h'` are
-                supported.
+            ttl: The time to live for the cache: `'5m'`, `'1h'`, or `'auto'`
+                (`'1h'` for top-level runs with a `thread_id`, `'5m'`
+                otherwise).
             min_messages_to_cache: The minimum number of messages until the
                 cache is used.
             unsupported_model_behavior: The behavior to take when an
@@ -95,13 +112,30 @@ class AnthropicPromptCachingMiddleware(AgentMiddleware):
                 `'raise'` will raise an error and stop the agent.
         """
         self.type = type
-        self.ttl = ttl
+        self.ttl: Literal["5m", "1h", "auto"] = ttl
         self.min_messages_to_cache = min_messages_to_cache
         self.unsupported_model_behavior = unsupported_model_behavior
 
     @property
     def _cache_control(self) -> dict[str, str]:
-        return {"type": self.type, "ttl": self.ttl}
+        resolved_ttl: Literal["5m", "1h"] = "5m" if self.ttl == "auto" else self.ttl
+        return {"type": self.type, "ttl": resolved_ttl}
+
+    def _resolve_ttl(self, request: ModelRequest) -> Literal["5m", "1h"]:
+        """Resolve the cache TTL for the given model request."""
+        if self.ttl != "auto":
+            return self.ttl
+
+        thread_id, checkpoint_ns = _get_run_context(request)
+        if not thread_id or not thread_id.strip():
+            return "5m"
+        if checkpoint_ns and "|" in checkpoint_ns:
+            return "5m"
+        return "1h"
+
+    def _get_cache_control(self, request: ModelRequest) -> dict[str, str]:
+        """Build the `cache_control` dict for a specific model request."""
+        return {"type": self.type, "ttl": self._resolve_ttl(request)}
 
     def _should_apply_caching(self, request: ModelRequest) -> bool:
         """Check if caching should be applied to the request.
@@ -143,7 +177,7 @@ class AnthropicPromptCachingMiddleware(AgentMiddleware):
             New request with cache control applied.
         """
         overrides: dict[str, Any] = {}
-        cache_control = self._cache_control
+        cache_control = self._get_cache_control(request)
 
         # Always set top-level `cache_control` on model settings. The Anthropic
         # chat model translates the kwarg to the correct wire format for the
@@ -201,6 +235,43 @@ class AnthropicPromptCachingMiddleware(AgentMiddleware):
             return await handler(request)
 
         return await handler(self._apply_caching(request))
+
+
+def _get_run_context(request: ModelRequest) -> tuple[str | None, str | None]:
+    """Read `(thread_id, checkpoint_ns)` from `request.runtime` or runnable config."""
+    thread_id: str | None = None
+    checkpoint_ns: str | None = None
+
+    execution_info = getattr(request.runtime, "execution_info", None)
+    if execution_info is not None:
+        rt_tid = getattr(execution_info, "thread_id", None)
+        rt_ns = getattr(execution_info, "checkpoint_ns", None)
+        if isinstance(rt_tid, str):
+            thread_id = rt_tid
+        if isinstance(rt_ns, str):
+            checkpoint_ns = rt_ns
+
+    if thread_id is None or checkpoint_ns is None:
+        config = var_child_runnable_config.get()
+        if isinstance(config, dict):
+            configurable = config.get("configurable")
+            if isinstance(configurable, dict):
+                if thread_id is None:
+                    cfg_tid = configurable.get("thread_id")
+                    if isinstance(cfg_tid, str):
+                        thread_id = cfg_tid
+                if checkpoint_ns is None:
+                    cfg_ns = configurable.get("checkpoint_ns")
+                    if isinstance(cfg_ns, str):
+                        checkpoint_ns = cfg_ns
+            if checkpoint_ns is None:
+                metadata = config.get("metadata")
+                if isinstance(metadata, dict):
+                    meta_ns = metadata.get("langgraph_checkpoint_ns")
+                    if isinstance(meta_ns, str):
+                        checkpoint_ns = meta_ns
+
+    return thread_id, checkpoint_ns
 
 
 def _tag_system_message(

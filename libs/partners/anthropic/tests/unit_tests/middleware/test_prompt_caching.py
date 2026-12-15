@@ -688,3 +688,234 @@ class TestBedrockCompatibility:
             "type": "ephemeral",
             "ttl": "5m",
         }
+
+
+class TestAutoTTL:
+    """Tests for `ttl='auto'` resolution across top-level and nested runs."""
+
+    def _make_request(
+        self,
+        *,
+        runtime: Any = None,
+        system_message: SystemMessage | None = None,
+        tools: list[Any] | None = None,
+    ) -> ModelRequest:
+        mock_model = MagicMock(spec=ChatAnthropic)
+        mock_model._llm_type = "anthropic-chat"
+        return ModelRequest(
+            model=mock_model,
+            messages=[HumanMessage("Hello")],
+            system_message=system_message,
+            tool_choice=None,
+            tools=tools or [],
+            response_format=None,
+            state={"messages": [HumanMessage("Hello")]},
+            runtime=runtime if runtime is not None else cast("Runtime", object()),
+            model_settings={},
+        )
+
+    def test_auto_ttl_initialization_keeps_default_5m(self) -> None:
+        default_mw = AnthropicPromptCachingMiddleware()
+        auto_mw = AnthropicPromptCachingMiddleware(ttl="auto")
+        assert default_mw.ttl == "5m"
+        assert auto_mw.ttl == "auto"
+
+    async def test_auto_ttl_uses_1h_for_top_level_thread_sync_and_async(self) -> None:
+        from types import SimpleNamespace
+
+        @tool
+        def ping(x: str) -> str:
+            """Ping tool."""
+            return x
+
+        runtime = SimpleNamespace(
+            execution_info=SimpleNamespace(
+                thread_id="thread-1",
+                checkpoint_ns="model:abc",
+            )
+        )
+        req = self._make_request(
+            runtime=runtime,
+            system_message=SystemMessage("System"),
+            tools=[ping],
+        )
+        middleware = AnthropicPromptCachingMiddleware(ttl="auto")
+
+        captured_sync: ModelRequest | None = None
+
+        def sync_handler(r: ModelRequest) -> ModelResponse:
+            nonlocal captured_sync
+            captured_sync = r
+            return ModelResponse(result=[AIMessage(content="ok")])
+
+        middleware.wrap_model_call(req, sync_handler)
+        assert captured_sync is not None
+        assert captured_sync.model_settings["cache_control"] == {
+            "type": "ephemeral",
+            "ttl": "1h",
+        }
+        assert captured_sync.system_message is not None
+        sys_content = captured_sync.system_message.content
+        assert isinstance(sys_content, list)
+        assert sys_content[-1]["cache_control"] == {  # type: ignore[index]
+            "type": "ephemeral",
+            "ttl": "1h",
+        }
+        tool_obj = captured_sync.tools[0]
+        assert isinstance(tool_obj, BaseTool)
+        assert tool_obj.extras is not None
+        assert tool_obj.extras["cache_control"] == {
+            "type": "ephemeral",
+            "ttl": "1h",
+        }
+
+        captured_async: ModelRequest | None = None
+
+        async def async_handler(r: ModelRequest) -> ModelResponse:
+            nonlocal captured_async
+            captured_async = r
+            return ModelResponse(result=[AIMessage(content="ok")])
+
+        await middleware.awrap_model_call(req, async_handler)
+        assert captured_async is not None
+        assert captured_async.model_settings["cache_control"] == {
+            "type": "ephemeral",
+            "ttl": "1h",
+        }
+
+    @pytest.mark.parametrize(
+        "configurable",
+        [
+            {},
+            {"thread_id": ""},
+            {"thread_id": "   "},
+            {"thread_id": "thread-1", "checkpoint_ns": "tools:111|model:222"},
+        ],
+    )
+    def test_auto_ttl_uses_5m_without_top_level_thread(
+        self, configurable: dict[str, str]
+    ) -> None:
+        from langchain_core.runnables.config import var_child_runnable_config
+
+        middleware = AnthropicPromptCachingMiddleware(ttl="auto")
+        req = self._make_request()
+        captured: ModelRequest | None = None
+
+        def handler(r: ModelRequest) -> ModelResponse:
+            nonlocal captured
+            captured = r
+            return ModelResponse(result=[AIMessage(content="ok")])
+
+        token = var_child_runnable_config.set({"configurable": configurable})
+        try:
+            middleware.wrap_model_call(req, handler)
+        finally:
+            var_child_runnable_config.reset(token)
+
+        assert captured is not None
+        assert captured.model_settings["cache_control"] == {
+            "type": "ephemeral",
+            "ttl": "5m",
+        }
+
+    def test_auto_ttl_in_langgraph_top_level_vs_tool_subagent(self) -> None:
+        from typing import Any as TypingAny
+
+        from langchain.agents import create_agent
+        from langchain.agents.middleware.types import AgentMiddleware
+        from langchain_core.language_models.fake_chat_models import (
+            GenericFakeChatModel,
+        )
+        from langgraph.checkpoint.memory import InMemorySaver
+
+        class _FakeAnthropic(ChatAnthropic):
+            _responses: list[AIMessage]
+
+            def __init__(self, responses: list[AIMessage]) -> None:
+                super().__init__(model="claude-sonnet-4-6", anthropic_api_key="test")
+                object.__setattr__(self, "_responses", list(responses))
+
+            def _generate(
+                self,
+                messages: list[BaseMessage],
+                stop: list[str] | None = None,
+                run_manager: CallbackManagerForLLMRun | None = None,
+                **kwargs: TypingAny,
+            ) -> ChatResult:
+                msg = self._responses.pop(0)
+                return ChatResult(generations=[ChatGeneration(message=msg)])
+
+            def bind_tools(self, tools: Any, **kwargs: Any) -> Any:
+                return self
+
+        seen_ttls: list[tuple[str, str]] = []
+
+        class _ObserverMiddleware(AgentMiddleware):
+            def __init__(self, label: str) -> None:
+                self.label = label
+
+            def wrap_model_call(self, request: ModelRequest, handler: Any) -> Any:
+                cc = request.model_settings.get("cache_control", {})
+                seen_ttls.append((self.label, cc.get("ttl", "")))
+                return handler(request)
+
+        @tool
+        def delegate(query: str) -> str:
+            """Run nested subagent."""
+            sub_model = _FakeAnthropic([AIMessage(content="sub reply")])
+            sub = create_agent(
+                sub_model,
+                tools=[],
+                middleware=[
+                    AnthropicPromptCachingMiddleware(ttl="auto"),
+                    _ObserverMiddleware("subagent"),
+                ],
+            )
+            sub.invoke({"messages": [{"role": "user", "content": query}]})
+            return "delegated"
+
+        top_model = _FakeAnthropic(
+            [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {"name": "delegate", "args": {"query": "hi"}, "id": "c1"}
+                    ],
+                ),
+                AIMessage(content="done"),
+            ]
+        )
+        parent = create_agent(
+            top_model,
+            tools=[delegate],
+            middleware=[
+                AnthropicPromptCachingMiddleware(ttl="auto"),
+                _ObserverMiddleware("top"),
+            ],
+            checkpointer=InMemorySaver(),
+        )
+        parent.invoke(
+            {"messages": [{"role": "user", "content": "start"}]},
+            config={"configurable": {"thread_id": "main-thread"}},
+        )
+
+        # Scheduled / stateless run without thread_id should also use 5m.
+        stateless_model = _FakeAnthropic([AIMessage(content="stateless")])
+        stateless = create_agent(
+            stateless_model,
+            tools=[],
+            middleware=[
+                AnthropicPromptCachingMiddleware(ttl="auto"),
+                _ObserverMiddleware("stateless"),
+            ],
+        )
+        stateless.invoke({"messages": [{"role": "user", "content": "job"}]})
+
+        # Keep FakeToolCallingModel import referenced cleanly in module.
+        assert isinstance(GenericFakeChatModel(messages=iter([])), BaseChatModel)
+        assert seen_ttls == [
+            ("top", "1h"),
+            ("subagent", "5m"),
+            ("top", "1h"),
+            ("stateless", "5m"),
+        ]
