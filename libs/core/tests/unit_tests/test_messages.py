@@ -1100,6 +1100,8 @@ def test_tool_message_str() -> None:
         ("", [""], ""),
         ("", [[]], [""]),
         ([], [""], []),
+        ([], ["hello"], ["hello"]),
+        ([], [{"type": "text", "text": "hi"}], [{"type": "text", "text": "hi"}]),
         ([], [[]], []),
         ("foo", [""], "foo"),
         ("foo", [[]], ["foo"]),
