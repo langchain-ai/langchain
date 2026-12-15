@@ -5494,18 +5494,21 @@ class RunnableLambda(Runnable[Input, Output]):
 
         if is_async_generator(afunc):
             accumulated_output = _ChunkAccumulator(stop_after_unaddable=False)
-            async for chunk in cast(
-                "AsyncIterator[Output]",
-                acall_func_with_variable_args(
-                    cast("Callable[..., Any]", afunc),
-                    final,
-                    config,
-                    run_manager,
-                    **kwargs,
-                ),
-            ):
-                yield chunk
-                accumulated_output.add(chunk)
+            async with aclosing(
+                cast(
+                    "AsyncIterator[Output]",
+                    acall_func_with_variable_args(
+                        cast("Callable[..., Any]", afunc),
+                        final,
+                        config,
+                        run_manager,
+                        **kwargs,
+                    ),
+                )
+            ) as iterator:
+                async for chunk in iterator:
+                    yield chunk
+                    accumulated_output.add(chunk)
             output: Output | None = accumulated_output.value
         else:
             output = await acall_func_with_variable_args(
@@ -5524,15 +5527,18 @@ class RunnableLambda(Runnable[Input, Output]):
                     f"Recursion limit reached when invoking {self} with input {final}."
                 )
                 raise RecursionError(msg)
-            async for chunk in output.astream(
-                final,
-                patch_config(
-                    config,
-                    callbacks=run_manager.get_child(),
-                    recursion_limit=recursion_limit - 1,
-                ),
-            ):
-                yield chunk
+            async with aclosing(
+                output.astream(
+                    final,
+                    patch_config(
+                        config,
+                        callbacks=run_manager.get_child(),
+                        recursion_limit=recursion_limit - 1,
+                    ),
+                )
+            ) as iterator:
+                async for chunk in iterator:
+                    yield chunk
         elif not is_async_generator(afunc):
             # Otherwise, just yield it
             yield cast("Output", output)
@@ -5544,13 +5550,16 @@ class RunnableLambda(Runnable[Input, Output]):
         config: RunnableConfig | None = None,
         **kwargs: Any | None,
     ) -> AsyncIterator[Output]:
-        async for output in self._atransform_stream_with_config(
-            input,
-            self._atransform,
-            ensure_config(config),
-            **kwargs,
-        ):
-            yield output
+        async with aclosing(
+            self._atransform_stream_with_config(
+                input,
+                self._atransform,
+                ensure_config(config),
+                **kwargs,
+            )
+        ) as iterator:
+            async for output in iterator:
+                yield output
 
     @override
     async def astream(
@@ -5562,8 +5571,11 @@ class RunnableLambda(Runnable[Input, Output]):
         async def input_aiter() -> AsyncIterator[Input]:
             yield input
 
-        async for chunk in self.atransform(input_aiter(), config, **kwargs):
-            yield chunk
+        async with aclosing(
+            self.atransform(input_aiter(), config, **kwargs)
+        ) as iterator:
+            async for chunk in iterator:
+                yield chunk
 
 
 class RunnableEachBase(RunnableSerializable[Sequence[Input], list[Output]]):

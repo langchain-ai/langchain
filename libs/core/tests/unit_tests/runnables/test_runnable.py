@@ -28,7 +28,7 @@ from pytest_mock import MockerFixture
 from syrupy.assertion import SnapshotAssertion
 from typing_extensions import TypedDict, override
 
-from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.callbacks import AsyncCallbackHandler, BaseCallbackHandler
 from langchain_core.callbacks.manager import (
     AsyncCallbackManagerForRetrieverRun,
     CallbackManagerForLLMRun,
@@ -5807,6 +5807,66 @@ def test_closing_iterator_doesnt_raise_error() -> None:
     time.sleep(0.05)
     assert on_chain_error_triggered is False
     assert on_chain_end_triggered is True
+
+
+async def test_runnable_lambda_aclose_forwards_to_inner_generator() -> None:
+    """Closing `astream`/`atransform` closes the wrapped async generator."""
+    events: list[str] = []
+    closed: list[bool] = []
+
+    class Recorder(AsyncCallbackHandler):
+        @override
+        async def on_chain_start(
+            self,
+            serialized: dict[str, Any],
+            inputs: dict[str, Any],
+            *,
+            run_id: UUID,
+            parent_run_id: UUID | None = None,
+            tags: list[str] | None = None,
+            metadata: dict[str, Any] | None = None,
+            **kwargs: Any,
+        ) -> None:
+            events.append("start")
+
+        @override
+        async def on_chain_error(
+            self,
+            error: BaseException,
+            *,
+            run_id: UUID,
+            parent_run_id: UUID | None = None,
+            tags: list[str] | None = None,
+            **kwargs: Any,
+        ) -> None:
+            events.append(f"error:{type(error).__name__}")
+
+    async def gen(_x: str) -> AsyncIterator[str]:
+        try:
+            yield "a"
+            yield "b"
+        finally:
+            closed.append(True)
+
+    stream = RunnableLambda(gen).astream("hi", config={"callbacks": [Recorder()]})
+    assert await anext(stream) == "a"
+    await stream.aclose()
+    assert closed == [True]
+    assert events == ["start", "error:GeneratorExit"]
+
+    events.clear()
+    closed.clear()
+
+    async def input_aiter() -> AsyncIterator[str]:
+        yield "hi"
+
+    transform_stream = RunnableLambda(gen).atransform(
+        input_aiter(), config={"callbacks": [Recorder()]}
+    )
+    assert await anext(transform_stream) == "a"
+    await transform_stream.aclose()
+    assert closed == [True]
+    assert events == ["start", "error:GeneratorExit"]
 
 
 def test_pydantic_protected_namespaces() -> None:
