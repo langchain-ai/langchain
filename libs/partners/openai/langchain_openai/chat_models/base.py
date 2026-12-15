@@ -1030,6 +1030,37 @@ class BaseChatOpenAI(BaseChatModel):
     }
     ```
 
+    !!! note "Persistent reasoning"
+
+        Models that support
+        [persistent reasoning](https://developers.openai.com/api/docs/guides/persistent-reasoning)
+        (beta) can keep working on a task until a deadline instead of using a
+        fixed effort. Leave `effort` unset and bind the hosted `clock` tool:
+
+        ```python
+        model = ChatOpenAI(
+            model="gpt-6.3-astra",
+            reasoning={"experimental": {"persistent": {"deadline": "24h"}}},
+        ).bind_tools([{"type": "clock"}, ...])
+        ```
+
+        Responses include `reasoning_deadline`, `current_time_reminder`,
+        `clock_call`, and `clock_call_output` content blocks. Keep them in the
+        message history so they are sent back on later requests. To renew the
+        deadline before the turn ends, follow the tool results with a
+        `HumanMessage` that contains only a `configuration_update` block:
+
+        ```python
+        HumanMessage(
+            [
+                {
+                    "type": "configuration_update",
+                    "reasoning": {"experimental": {"persistent": {"deadline": "24h"}}},
+                }
+            ]
+        )
+        ```
+
     !!! version-added "Added in `langchain-openai` 0.3.24"
     """
 
@@ -5328,6 +5359,10 @@ def _construct_responses_api_input(
                             "tool_search_output",
                             "apply_patch_call",
                             "apply_patch_call_output",
+                            "reasoning_deadline",
+                            "current_time_reminder",
+                            "clock_call",
+                            "clock_call_output",
                         ):
                             input_.append(_pop_index_and_sub_index(block))
                         elif block_type == "image_generation_call":
@@ -5580,6 +5615,10 @@ def _construct_lc_result_from_responses_api(
             "tool_search_output",
             "apply_patch_call",
             "apply_patch_call_output",
+            "reasoning_deadline",
+            "current_time_reminder",
+            "clock_call",
+            "clock_call_output",
         ):
             content_blocks.append(output.model_dump(exclude_none=True, mode="json"))
 
@@ -6020,6 +6059,10 @@ def _convert_responses_chunk_to_generation_chunk(
         "tool_search_output",
         "apply_patch_call",
         "apply_patch_call_output",
+        "reasoning_deadline",
+        "current_time_reminder",
+        "clock_call",
+        "clock_call_output",
     ):
         _advance(chunk.output_index)
         tool_output = chunk.item.model_dump(exclude_none=True, mode="json")
