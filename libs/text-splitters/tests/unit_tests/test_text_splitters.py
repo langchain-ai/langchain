@@ -4447,3 +4447,18 @@ def test_character_text_splitter_chunk_size_effect(
         keep_separator=False,
     )
     assert splitter.split_text(text) == expected
+
+
+def test_markdown_header_splitter_trailing_newline_aggregate() -> None:
+    splitter = MarkdownHeaderTextSplitter(
+        headers_to_split_on=[("#", "H1"), ("##", "H2")],
+        strip_headers=False,
+    )
+    lines = [
+        {"content": "# Title\n", "metadata": {"H1": "Title"}},
+        {"content": "Body text", "metadata": {"H1": "Title", "H2": "Sub"}},
+    ]
+    chunks = splitter.aggregate_lines_to_chunks(lines)
+    assert len(chunks) == 2
+    assert chunks[0].page_content == "# Title\n"
+    assert chunks[1].page_content == "Body text"
