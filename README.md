@@ -29,7 +29,7 @@ LangChain is a framework for building agents and LLM-powered applications. It he
 ## Quickstart
 
 ```bash
-uv add langchain
+uv add langchain "langchain[openai]"
 ```
 
 ```python
