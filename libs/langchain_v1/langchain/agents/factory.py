@@ -1467,6 +1467,11 @@ def create_agent(
             # versions of langchain-openai do not auto-set it in bind_tools.
             kwargs = effective_response_format.to_model_kwargs()
             bind_kwargs: dict[str, Any] = {**kwargs, **request.model_settings}
+            if not final_tools:
+                return (
+                    request.model.bind(**bind_kwargs),
+                    effective_response_format,
+                )
             if _is_openai_compatible_model(request.model) and not getattr(
                 request.model, "use_responses_api", False
             ):
