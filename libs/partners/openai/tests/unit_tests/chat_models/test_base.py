@@ -55,6 +55,7 @@ from langchain_core.utils._gateway import (
     langsmith_gateway,
 )
 from langchain_core.utils.pydantic import PYDANTIC_VERSION
+from openai._models import construct_type
 from openai.types.responses import (
     ResponseApplyPatchToolCall,
     ResponseApplyPatchToolCallOutput,
@@ -77,6 +78,7 @@ from openai.types.responses.response_function_web_search import (
 from openai.types.responses.response_output_refusal import ResponseOutputRefusal
 from openai.types.responses.response_output_text import ResponseOutputText
 from openai.types.responses.response_reasoning_item import Summary
+from openai.types.responses.response_stream_event import ResponseStreamEvent
 from openai.types.responses.response_usage import (
     InputTokensDetails,
     OutputTokensDetails,
@@ -6078,6 +6080,153 @@ def test_configuration_update_block_without_text() -> None:
         "type": "configuration_update",
         "reasoning": {"effort": "low"},
     }
+
+
+_PERSISTENT_REASONING = {"experimental": {"persistent": {"deadline": "24h"}}}
+
+_PERSISTENT_REASONING_ITEMS: list[dict[str, Any]] = [
+    {
+        "type": "reasoning_deadline",
+        "id": "rd_1",
+        "deadline": "2026-12-08T14:00:00Z",
+        "reason": "activated",
+    },
+    {
+        "type": "current_time_reminder",
+        "id": "ctr_1",
+        "current_time": "2026-12-07T14:00:00Z",
+    },
+    {"type": "clock_call", "id": "cc_1", "call_id": "call_1"},
+    {
+        "type": "clock_call_output",
+        "id": "cco_1",
+        "call_id": "call_1",
+        "output": "2026-12-07T14:20:00Z",
+    },
+]
+
+
+def _persistent_reasoning_response() -> Response:
+    """Build a response the way the SDK does, without requiring its newest types."""
+    value = {
+        "id": "resp_123",
+        "object": "response",
+        "created_at": 1234567890,
+        "model": "gpt-6.3-astra",
+        "status": "completed",
+        "parallel_tool_calls": True,
+        "tool_choice": "auto",
+        "tools": [{"type": "clock"}],
+        "output": [
+            *copy.deepcopy(_PERSISTENT_REASONING_ITEMS),
+            {
+                "type": "message",
+                "id": "msg_1",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                    {"type": "output_text", "text": "Done.", "annotations": []}
+                ],
+            },
+        ],
+    }
+    return cast(Response, construct_type(type_=Response, value=value))
+
+
+def test_persistent_reasoning_items_replayed_with_store_false() -> None:
+    """Timing items are kept and sent back in order for stateless continuation."""
+    result = _construct_lc_result_from_responses_api(_persistent_reasoning_response())
+    ai_message = cast(AIMessage, result.generations[0].message)
+
+    assert ai_message.content[:4] == _PERSISTENT_REASONING_ITEMS
+    assert ai_message.tool_calls == []
+
+    llm = ChatOpenAI(
+        model="gpt-6.3-astra", store=False, reasoning=_PERSISTENT_REASONING
+    )
+    payload = llm._get_request_payload(
+        [HumanMessage("Plan the season."), ai_message, HumanMessage("Add a bye week.")],
+        tools=[{"type": "clock"}],
+    )
+
+    assert payload["reasoning"] == _PERSISTENT_REASONING
+    assert payload["tools"] == [{"type": "clock"}]
+    assert payload["input"][1:5] == _PERSISTENT_REASONING_ITEMS
+    assert payload["input"][5]["role"] == "assistant"
+
+
+def test_persistent_reasoning_items_v1_round_trip() -> None:
+    """With `output_version="v1"` the items survive as `non_standard` blocks."""
+    result = _construct_lc_result_from_responses_api(
+        _persistent_reasoning_response(), output_version="v1"
+    )
+    ai_message = cast(AIMessage, result.generations[0].message)
+
+    non_standard_values = [
+        cast(types.NonStandardContentBlock, block)["value"]
+        for block in ai_message.content_blocks
+        if block["type"] == "non_standard"
+    ]
+    assert non_standard_values == _PERSISTENT_REASONING_ITEMS
+
+    llm = ChatOpenAI(
+        model="gpt-6.3-astra",
+        store=False,
+        reasoning=_PERSISTENT_REASONING,
+        output_version="v1",
+    )
+    payload = llm._get_request_payload([HumanMessage("Plan the season."), ai_message])
+
+    assert payload["input"][1:5] == _PERSISTENT_REASONING_ITEMS
+
+
+@pytest.mark.parametrize("item", _PERSISTENT_REASONING_ITEMS)
+def test_persistent_reasoning_item_streamed(item: dict[str, Any]) -> None:
+    """Streamed timing items are emitted as content blocks rather than dropped."""
+    chunk = construct_type(
+        type_=ResponseStreamEvent,
+        value={
+            "type": "response.output_item.done",
+            "output_index": 0,
+            "sequence_number": 1,
+            "item": item,
+        },
+    )
+
+    _, _, _, generation_chunk = _convert_responses_chunk_to_generation_chunk(
+        chunk,
+        current_index=-1,
+        current_output_index=-1,
+        current_sub_index=-1,
+    )
+
+    assert generation_chunk is not None
+    assert generation_chunk.message.content == [{**item, "index": 0}]
+
+
+def test_persistent_reasoning_renewal_after_tool_result() -> None:
+    """A `configuration_update`-only message after a tool result adds just that item.
+
+    The API renews the deadline mid-turn only when the update follows the tool
+    result in the same input, without starting a new user turn.
+    """
+    renewal = {"type": "configuration_update", "reasoning": _PERSISTENT_REASONING}
+    llm = ChatOpenAI(model="gpt-6.3-astra", reasoning=_PERSISTENT_REASONING)
+    payload = llm._get_request_payload(
+        [
+            HumanMessage("Plan the season."),
+            AIMessage(
+                "",
+                tool_calls=[{"name": "check", "args": {}, "id": "call_9"}],
+                response_metadata={"id": "resp_123"},
+            ),
+            ToolMessage("ok", tool_call_id="call_9"),
+            HumanMessage([renewal]),
+        ]
+    )
+
+    assert payload["input"][-2]["type"] == "function_call_output"
+    assert payload["input"][-1] == renewal
 
 
 class _RefusalSchema(BaseModel):
