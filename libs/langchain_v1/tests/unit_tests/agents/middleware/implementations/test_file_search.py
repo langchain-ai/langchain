@@ -1,6 +1,8 @@
 """Unit tests for file search middleware."""
 
+import json
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +61,38 @@ class TestFilesystemGrepSearch:
         assert "--" in cmd
         separator_index = cmd.index("--")
         assert cmd[separator_index + 1] == "--pattern"
+
+    def test_ripgrep_output_decoded_as_utf8(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Ripgrep's UTF-8 output must not be decoded with the locale encoding."""
+        (tmp_path / "notes.md").write_text("caf\u00e9 needle\n", encoding="utf-8")
+        event = {
+            "type": "match",
+            "data": {
+                "path": {"text": str(tmp_path / "notes.md")},
+                "lines": {"text": "caf\u00e9 needle\n"},
+                "line_number": 1,
+            },
+        }
+        raw_stdout = json.dumps(event, ensure_ascii=False).encode("utf-8")
+
+        def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            # Mimic a Windows host, where text mode defaults to a legacy code page.
+            stdout = raw_stdout.decode(
+                kwargs.get("encoding") or "cp1252", kwargs.get("errors") or "strict"
+            )
+            return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
+
+        monkeypatch.setattr("langchain.agents.middleware.file_search.subprocess.run", fake_run)
+
+        middleware = FilesystemFileSearchMiddleware(root_path=str(tmp_path), use_ripgrep=True)
+
+        assert isinstance(middleware.grep_search, StructuredTool)
+        assert middleware.grep_search.func is not None
+        result = middleware.grep_search.func(pattern="needle", output_mode="content")
+
+        assert result == "/notes.md:1:caf\u00e9 needle"
 
     def test_grep_basic_search_python_fallback(self, tmp_path: Path) -> None:
         """Test basic grep search using Python fallback."""
