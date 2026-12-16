@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import (
@@ -169,14 +170,22 @@ def _get_tracer_kwargs(
     }
 
 
-_configure_hooks: list[
-    tuple[
-        ContextVar[BaseCallbackHandler | None],
-        bool,
-        type[BaseCallbackHandler] | None,
-        str | None,
-    ]
-] = []
+_ConfigureHook = tuple[
+    ContextVar["BaseCallbackHandler | None"],
+    bool,
+    "type[BaseCallbackHandler] | None",
+    "str | None",
+]
+
+_configure_hooks: list[_ConfigureHook] = []
+"""Registered configure hooks, consumed by `_configure` in `callbacks.manager`.
+
+Always mutate this list in place while holding `_configure_hooks_lock`, so modules
+that imported the list object keep seeing updates. Readers should iterate over a
+snapshot (for example `tuple(_configure_hooks)`).
+"""
+
+_configure_hooks_lock = threading.Lock()
 
 
 def register_configure_hook(
@@ -186,6 +195,9 @@ def register_configure_hook(
     env_var: str | None = None,
 ) -> None:
     """Register a configure hook.
+
+    Registering the exact same hook (same `context_var` object and arguments) more
+    than once has no additional effect.
 
     Args:
         context_var: The context variable.
@@ -200,17 +212,46 @@ def register_configure_hook(
     if env_var is not None and handle_class is None:
         msg = "If env_var is set, handle_class must also be set to a non-None value."
         raise ValueError(msg)
-
-    _configure_hooks.append(
-        (
-            # the typings of ContextVar do not have the generic arg set as covariant
-            # so we have to cast it
-            cast("ContextVar[BaseCallbackHandler | None]", context_var),
-            inheritable,
-            handle_class,
-            env_var,
-        )
+    hook: _ConfigureHook = (
+        # the typings of ContextVar do not have the generic arg set as covariant
+        # so we have to cast it
+        cast("ContextVar[BaseCallbackHandler | None]", context_var),
+        inheritable,
+        handle_class,
+        env_var,
     )
+    with _configure_hooks_lock:
+        if any(_is_same_hook(existing, hook) for existing in _configure_hooks):
+            return
+        _configure_hooks.append(hook)
+
+
+def unregister_configure_hook(context_var: ContextVar[Any | None]) -> None:
+    """Unregister every configure hook registered for a context variable.
+
+    Use this to undo `register_configure_hook`, for example when an
+    instrumentation library is uninstrumented. Callback managers configured after
+    this call no longer pick up handlers from `context_var`. Managers that were
+    already configured keep their handlers.
+
+    Unregistering a context variable that was never registered does nothing.
+
+    Args:
+        context_var: The context variable passed to `register_configure_hook`.
+    """
+    with _configure_hooks_lock:
+        _configure_hooks[:] = [
+            hook for hook in _configure_hooks if hook[0] is not context_var
+        ]
+
+
+def _is_same_hook(left: _ConfigureHook, right: _ConfigureHook) -> bool:
+    """Check whether two hooks are identical registrations.
+
+    Context variables are compared by identity, because two distinct `ContextVar`
+    objects never share values even if they have the same name.
+    """
+    return left[0] is right[0] and left[1:] == right[1:]
 
 
 register_configure_hook(run_collector_var, inheritable=False)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 
 # Cannot move uuid to TYPE_CHECKING as RunnableConfig is used in Pydantic models
 import uuid  # noqa: TC003
@@ -17,7 +18,7 @@ from collections.abc import (
     Sequence,
 )
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from contextvars import Context, ContextVar, Token, copy_context
 from functools import partial
 from typing import (
@@ -39,7 +40,11 @@ from langchain_core.runnables.utils import (
 )
 
 if TYPE_CHECKING:
-    from langchain_core.callbacks.base import BaseCallbackManager, Callbacks
+    from langchain_core.callbacks.base import (
+        BaseCallbackHandler,
+        BaseCallbackManager,
+        Callbacks,
+    )
     from langchain_core.callbacks.manager import (
         AsyncCallbackManagerForChainRun,
         CallbackManagerForChainRun,
@@ -48,6 +53,8 @@ else:
     # Pydantic validates through typed dicts, but
     # the callbacks need forward refs updated
     Callbacks = list | Any | None
+
+logger = logging.getLogger(__name__)
 
 
 class EmptyDict(TypedDict, total=False):
@@ -224,6 +231,10 @@ def _set_config_context(
 def set_config_context(config: RunnableConfig) -> Generator[Context, None, None]:
     """Set the child Runnable config + tracing context.
 
+    Also enters the context managers returned by each callback handler's
+    `enter_run_context` inside the yielded context, and exits them in reverse
+    order when the block ends.
+
     Args:
         config: The config to set.
 
@@ -235,21 +246,92 @@ def set_config_context(config: RunnableConfig) -> Generator[Context, None, None]
 
     ctx = copy_context()
     config_token, _ = ctx.run(_set_config_context, config)
+    handler_run_contexts = ExitStack()
     try:
+        _enter_handler_run_contexts(ctx, config, handler_run_contexts)
         yield ctx
     finally:
-        ctx.run(var_child_runnable_config.reset, config_token)
-        ctx.run(
-            _set_tracing_context,
-            {
-                "parent": None,
-                "project_name": None,
-                "tags": None,
-                "metadata": None,
-                "enabled": None,
-                "client": None,
-            },
-        )
+        try:
+            # Context var tokens can only be reset in the context that set them.
+            ctx.run(handler_run_contexts.close)
+        finally:
+            ctx.run(var_child_runnable_config.reset, config_token)
+            ctx.run(
+                _set_tracing_context,
+                {
+                    "parent": None,
+                    "project_name": None,
+                    "tags": None,
+                    "metadata": None,
+                    "enabled": None,
+                    "client": None,
+                },
+            )
+
+
+def _enter_handler_run_contexts(
+    ctx: Context, config: RunnableConfig, stack: ExitStack
+) -> None:
+    """Enter each handler's `enter_run_context` inside `ctx`.
+
+    Only applies when the config's callbacks are a callback manager for a child
+    run, which is the case `_set_config_context` handles for `LangChainTracer`.
+
+    Args:
+        ctx: The copied context the child step runs in.
+        config: The child config.
+        stack: The exit stack that collects the entered context managers.
+    """
+    callbacks = config.get("callbacks")
+    parent_run_id = getattr(callbacks, "parent_run_id", None)
+    handlers: list[BaseCallbackHandler] = getattr(callbacks, "handlers", None) or []
+    if parent_run_id is None or not handlers:
+        return
+    for handler in handlers:
+        ctx.run(_enter_handler_run_context, handler, parent_run_id, stack)
+
+
+def _enter_handler_run_context(
+    handler: BaseCallbackHandler, parent_run_id: uuid.UUID, stack: ExitStack
+) -> None:
+    """Enter one handler's run context and register its exit on `stack`.
+
+    Errors are logged and swallowed unless the handler sets `raise_error`, matching
+    how errors in other callback methods are handled.
+    """
+    try:
+        run_context = handler.enter_run_context(parent_run_id)
+        if run_context is None:
+            return
+        run_context.__enter__()
+    except Exception as e:
+        _log_handler_run_context_error(handler, e)
+        if handler.raise_error:
+            raise
+        return
+    stack.push(partial(_exit_handler_run_context, handler, run_context))
+
+
+def _exit_handler_run_context(
+    handler: BaseCallbackHandler,
+    run_context: AbstractContextManager[None],
+    *exc_info: Any,
+) -> None:
+    """Exit one handler's run context without ever suppressing an exception."""
+    try:
+        run_context.__exit__(*exc_info)
+    except Exception as e:
+        _log_handler_run_context_error(handler, e)
+        if handler.raise_error:
+            raise
+
+
+def _log_handler_run_context_error(
+    handler: BaseCallbackHandler, error: Exception
+) -> None:
+    logger.warning(
+        "Error in %s.enter_run_context: %s", handler.__class__.__name__, repr(error)
+    )
 
 
 def ensure_config(config: RunnableConfig | None = None) -> RunnableConfig:

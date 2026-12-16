@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from contextlib import AbstractContextManager
     from typing import Self
     from uuid import UUID
 
@@ -543,6 +544,34 @@ class BaseCallbackHandler(
     def ignore_custom_event(self) -> bool:
         """Ignore custom event."""
         return False
+
+    def enter_run_context(
+        self,
+        parent_run_id: UUID,  # noqa: ARG002
+    ) -> AbstractContextManager[None] | None:
+        """Return a context manager to enter around a child step of a run.
+
+        When a `Runnable` invokes a child step, it runs that step in a copied
+        `contextvars` context. Override this method to set your own context
+        variables (for example, the current span of a tracer) in that copy, so
+        code running inside the child step sees the parent run.
+
+        The returned context manager is entered inside the copied context before
+        the child step starts and exited, in reverse order across handlers, after
+        it finishes.
+
+        !!! warning "Beta"
+
+            This hook is in beta and may change in future releases.
+
+        Args:
+            parent_run_id: The ID of the run that the child step belongs to.
+
+        Returns:
+            A context manager to enter, or `None` if this handler has nothing to
+            set. The default implementation returns `None`.
+        """
+        return None
 
 
 class AsyncCallbackHandler(BaseCallbackHandler):

@@ -1,10 +1,14 @@
 import json
+import logging
 import uuid
-from contextvars import copy_context
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
+from contextvars import ContextVar, copy_context
 from typing import Any, cast
 
 import pytest
 
+from langchain_core.callbacks.base import BaseCallbackHandler
 from langchain_core.callbacks.manager import (
     AsyncCallbackManager,
     CallbackManager,
@@ -13,7 +17,11 @@ from langchain_core.callbacks.manager import (
 )
 from langchain_core.callbacks.stdout import StdOutCallbackHandler
 from langchain_core.callbacks.streaming_stdout import StreamingStdOutCallbackHandler
-from langchain_core.runnables import RunnableBinding, RunnablePassthrough
+from langchain_core.runnables import (
+    RunnableBinding,
+    RunnableLambda,
+    RunnablePassthrough,
+)
 from langchain_core.runnables.config import (
     RunnableConfig,
     _get_langsmith_inheritable_metadata_from_config,
@@ -22,6 +30,7 @@ from langchain_core.runnables.config import (
     ensure_config,
     merge_configs,
     run_in_executor,
+    set_config_context,
 )
 from langchain_core.tracers.stdout import ConsoleCallbackHandler
 
@@ -414,3 +423,191 @@ class TestMergeMetadataDicts:
         assert merged["metadata"] == {
             "lc_versions": {"a": "1", "b": "2", "c": "3"},
         }
+
+
+def _add_one(x: int) -> int:
+    return x + 1
+
+
+current_parent_run_id: ContextVar[uuid.UUID | None] = ContextVar(
+    "current_parent_run_id", default=None
+)
+
+
+class _RunContextHandler(BaseCallbackHandler):
+    """Sets `current_parent_run_id` around child steps, like a third-party tracer."""
+
+    raise_error = True
+
+    def __init__(self, name: str = "handler", events: list[str] | None = None) -> None:
+        self.name = name
+        self.events = events if events is not None else []
+        self.chain_run_ids: list[uuid.UUID] = []
+
+    def on_chain_start(
+        self,
+        serialized: dict[str, Any],  # noqa: ARG002
+        inputs: dict[str, Any],  # noqa: ARG002
+        *,
+        run_id: uuid.UUID,
+        **kwargs: Any,  # noqa: ARG002
+    ) -> None:
+        self.chain_run_ids.append(run_id)
+
+    def enter_run_context(
+        self, parent_run_id: uuid.UUID
+    ) -> AbstractContextManager[None]:
+        return self._run_context(parent_run_id)
+
+    @contextmanager
+    def _run_context(self, parent_run_id: uuid.UUID) -> Iterator[None]:
+        token = current_parent_run_id.set(parent_run_id)
+        self.events.append(f"enter {self.name}")
+        try:
+            yield
+        finally:
+            self.events.append(f"exit {self.name}")
+            # Raises if not reset in the context that set it.
+            current_parent_run_id.reset(token)
+
+
+def test_enter_run_context_propagates_parent_run_to_child_step() -> None:
+    handler = _RunContextHandler()
+    seen: list[uuid.UUID | None] = []
+
+    def step(x: int) -> int:
+        seen.append(current_parent_run_id.get())
+        return x + 1
+
+    assert RunnableLambda(step).invoke(1, {"callbacks": [handler]}) == 2
+
+    assert seen == [handler.chain_run_ids[0]]
+    assert handler.events == ["enter handler", "exit handler"]
+    assert current_parent_run_id.get() is None
+
+
+async def test_enter_run_context_propagates_parent_run_to_async_child_step() -> None:
+    handler = _RunContextHandler()
+    seen: list[uuid.UUID | None] = []
+
+    async def step(x: int) -> int:
+        seen.append(current_parent_run_id.get())
+        return x + 1
+
+    assert await RunnableLambda(step).ainvoke(1, {"callbacks": [handler]}) == 2
+
+    assert seen == [handler.chain_run_ids[0]]
+    assert handler.events == ["enter handler", "exit handler"]
+    assert current_parent_run_id.get() is None
+
+
+def test_enter_run_context_nested_steps_see_their_own_parent() -> None:
+    handler = _RunContextHandler()
+    seen: list[uuid.UUID | None] = []
+
+    def record(x: int) -> int:
+        seen.append(current_parent_run_id.get())
+        return x
+
+    chain = RunnableLambda(record) | RunnableLambda(record)
+    chain.invoke(1, {"callbacks": [handler]})
+
+    # chain_run_ids: [sequence, first lambda, second lambda]
+    assert seen == handler.chain_run_ids[1:]
+
+
+def test_enter_run_context_unwinds_handlers_in_lifo_order() -> None:
+    events: list[str] = []
+    first = _RunContextHandler("first", events)
+    second = _RunContextHandler("second", events)
+
+    RunnableLambda(_add_one).invoke(1, {"callbacks": [first, second]})
+
+    assert events == ["enter first", "enter second", "exit second", "exit first"]
+
+
+def test_enter_run_context_exits_when_child_step_raises() -> None:
+    handler = _RunContextHandler()
+
+    def fail(_: int) -> int:
+        msg = "boom"
+        raise ValueError(msg)
+
+    with pytest.raises(ValueError, match="boom"):
+        RunnableLambda(fail).invoke(1, {"callbacks": [handler]})
+
+    assert handler.events == ["enter handler", "exit handler"]
+    assert current_parent_run_id.get() is None
+
+
+def test_enter_run_context_default_is_noop() -> None:
+    assert BaseCallbackHandler().enter_run_context(uuid.uuid4()) is None
+    assert (
+        RunnableLambda(_add_one).invoke(1, {"callbacks": [BaseCallbackHandler()]}) == 2
+    )
+
+
+def test_enter_run_context_skipped_without_parent_run() -> None:
+    handler = _RunContextHandler()
+
+    with set_config_context({"callbacks": [handler]}):
+        pass
+    with set_config_context({"callbacks": CallbackManager(handlers=[handler])}):
+        pass
+
+    assert handler.events == []
+
+
+class _FailingRunContextHandler(BaseCallbackHandler):
+    def __init__(self, *, fail_on: str, raise_error: bool) -> None:
+        self.fail_on = fail_on
+        self.raise_error = raise_error
+
+    def enter_run_context(
+        self,
+        parent_run_id: uuid.UUID,  # noqa: ARG002
+    ) -> AbstractContextManager[None] | None:
+        if self.fail_on == "call":
+            msg = "call failed"
+            raise RuntimeError(msg)
+        return self._run_context()
+
+    @contextmanager
+    def _run_context(self) -> Iterator[None]:
+        if self.fail_on == "enter":
+            msg = "enter failed"
+            raise RuntimeError(msg)
+        yield
+        if self.fail_on == "exit":
+            msg = "exit failed"
+            raise RuntimeError(msg)
+
+
+@pytest.mark.parametrize("fail_on", ["call", "enter", "exit"])
+def test_enter_run_context_errors_are_logged_by_default(
+    fail_on: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    events: list[str] = []
+    healthy = _RunContextHandler("healthy", events)
+    failing = _FailingRunContextHandler(fail_on=fail_on, raise_error=False)
+
+    with caplog.at_level(logging.WARNING):
+        result = RunnableLambda(_add_one).invoke(1, {"callbacks": [healthy, failing]})
+
+    assert result == 2
+    assert events == ["enter healthy", "exit healthy"]
+    assert "Error in _FailingRunContextHandler.enter_run_context" in caplog.text
+
+
+@pytest.mark.parametrize("fail_on", ["call", "enter", "exit"])
+def test_enter_run_context_errors_raise_with_raise_error(fail_on: str) -> None:
+    events: list[str] = []
+    healthy = _RunContextHandler("healthy", events)
+    failing = _FailingRunContextHandler(fail_on=fail_on, raise_error=True)
+
+    with pytest.raises(RuntimeError, match=f"{fail_on} failed"):
+        RunnableLambda(_add_one).invoke(1, {"callbacks": [healthy, failing]})
+
+    # Handlers entered before the failure are still exited.
+    assert events == ["enter healthy", "exit healthy"]
+    assert current_parent_run_id.get() is None

@@ -2538,7 +2538,8 @@ def _configure(
                         handler._external_run_ids.setdefault(  # noqa: SLF001
                             run_id_str, 0
                         )
-    for var, inheritable, handler_class, env_var in _configure_hooks:
+    # Iterate over a snapshot so concurrent (un)registration can't skip entries.
+    for var, inheritable, handler_class, env_var in tuple(_configure_hooks):
         create_one = (
             env_var is not None
             and env_var_is_set(env_var)

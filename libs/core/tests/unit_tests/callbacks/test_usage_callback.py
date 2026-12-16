@@ -14,6 +14,7 @@ from langchain_core.messages.ai import (
     add_usage,
 )
 from langchain_core.outputs import ChatResult
+from langchain_core.tracers.context import _configure_hooks
 
 usage1 = UsageMetadata(
     input_tokens=1,
@@ -133,3 +134,21 @@ def test_usage_callback_clears_on_exception() -> None:
     # Calls after the block must not accumulate into the previous callback.
     _ = llm.invoke("outside block")
     assert cb.usage_metadata == {"fake": usage1}
+
+
+def test_usage_callback_does_not_grow_configure_hooks() -> None:
+    """Entering the context manager must not leak configure hooks (#32300)."""
+    hooks_before = len(_configure_hooks)
+    llm = FakeChatModelWithResponseMetadata(messages=iter(messages), model_name="fake")
+
+    with get_usage_metadata_callback() as outer:
+        _ = llm.invoke("outer")
+        with get_usage_metadata_callback() as inner:
+            _ = llm.invoke("inner")
+        assert len(_configure_hooks) == hooks_before + 1
+    with contextlib.suppress(RuntimeError), get_usage_metadata_callback():
+        raise RuntimeError
+
+    assert len(_configure_hooks) == hooks_before
+    assert outer.usage_metadata == {"fake": add_usage(usage1, usage2)}
+    assert inner.usage_metadata == {"fake": usage2}

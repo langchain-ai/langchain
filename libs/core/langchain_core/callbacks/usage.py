@@ -12,7 +12,10 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage
 from langchain_core.messages.ai import UsageMetadata, add_usage
 from langchain_core.outputs import ChatGeneration, LLMResult
-from langchain_core.tracers.context import register_configure_hook
+from langchain_core.tracers.context import (
+    register_configure_hook,
+    unregister_configure_hook,
+)
 
 
 class UsageMetadataCallbackHandler(BaseCallbackHandler):
@@ -122,3 +125,6 @@ def get_usage_metadata_callback(
         # Without finally, post-block model calls keep accumulating into cb
         # (see #38989).
         usage_metadata_callback_var.reset(token)
+        # Each call creates a new context var, so drop its hook to keep the
+        # global hook list from growing on every call (see #32300).
+        unregister_configure_hook(usage_metadata_callback_var)
