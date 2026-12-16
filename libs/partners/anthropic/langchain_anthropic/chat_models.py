@@ -2555,8 +2555,13 @@ class ChatAnthropic(BaseChatModel):
                 and not _compact_in_params(payload)
             )
             block_start_event = None
+            message_start_usage = None
             is_first_chunk = True
             for event in stream:
+                if event.type == "message_start":
+                    message_start_usage = event.message.usage
+                elif event.type == "message_delta":
+                    event = _with_cache_creation_split(event, message_start_usage)
                 msg, block_start_event = self._make_message_chunk_from_anthropic_event(
                     event,
                     stream_usage=stream_usage,
@@ -2617,8 +2622,13 @@ class ChatAnthropic(BaseChatModel):
                 and not _compact_in_params(payload)
             )
             block_start_event = None
+            message_start_usage = None
             is_first_chunk = True
             async for event in stream:
+                if event.type == "message_start":
+                    message_start_usage = event.message.usage
+                elif event.type == "message_delta":
+                    event = _with_cache_creation_split(event, message_start_usage)
                 msg, block_start_event = self._make_message_chunk_from_anthropic_event(
                     event,
                     stream_usage=stream_usage,
@@ -3703,6 +3713,37 @@ def _finish_reason_fields(stop_reason: str | None) -> dict[str, str]:
     }
 
 
+# Currently just copying over the 5m and 1h keys, but if more are added in the
+# future we'll need to expand this tuple
+_CACHE_CREATION_TTL_KEYS = ("ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens")
+
+
+def _with_cache_creation_split(
+    event: anthropic.types.RawMessageDeltaEvent,
+    message_start_usage: BaseModel | None,
+) -> anthropic.types.RawMessageDeltaEvent:
+    """Return `event` with `message_start`'s cache write TTL split on its usage.
+
+    Streamed usage is built from `message_delta` usage, which reports only the
+    total cache write; the 5m/1h split is on `message_start` usage. Server-tool
+    turns can write more cache after `message_start`, so the split is added only
+    when it sums to the final total.
+    """
+    cache_creation = getattr(message_start_usage, "cache_creation", None)
+    if cache_creation is None or getattr(event.usage, "cache_creation", None):
+        return event
+    split = (
+        cache_creation.model_dump()
+        if isinstance(cache_creation, BaseModel)
+        else cache_creation
+    )
+    split_total = sum(split.get(k) or 0 for k in _CACHE_CREATION_TTL_KEYS)
+    if split_total != (getattr(event.usage, "cache_creation_input_tokens", None) or 0):
+        return event
+    usage = event.usage.model_copy(update={"cache_creation": cache_creation})
+    return event.model_copy(update={"usage": usage})
+
+
 def _create_usage_metadata(anthropic_usage: BaseModel) -> UsageMetadata:
     """Create LangChain `UsageMetadata` from Anthropic `Usage` data.
 
@@ -3718,14 +3759,11 @@ def _create_usage_metadata(anthropic_usage: BaseModel) -> UsageMetadata:
     # Add cache TTL information if provided (5-minute and 1-hour ephemeral cache)
     cache_creation = getattr(anthropic_usage, "cache_creation", None)
 
-    # Currently just copying over the 5m and 1h keys, but if more are added in the
-    # future we'll need to expand this tuple
-    cache_creation_keys = ("ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens")
     specific_cache_creation_tokens = 0
     if cache_creation:
         if isinstance(cache_creation, BaseModel):
             cache_creation = cache_creation.model_dump()
-        for k in cache_creation_keys:
+        for k in _CACHE_CREATION_TTL_KEYS:
             specific_cache_creation_tokens += cache_creation.get(k) or 0
             input_token_details[k] = cache_creation.get(k)
         if not isinstance(specific_cache_creation_tokens, int):
