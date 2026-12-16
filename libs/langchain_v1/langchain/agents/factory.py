@@ -1366,6 +1366,22 @@ def create_agent(
                         ],
                     }
 
+        if tool_node is None and isinstance(output, AIMessage) and output.tool_calls:
+            unregistered_calls = [
+                tc for tc in output.tool_calls if tc["name"] not in structured_output_tools
+            ]
+            if unregistered_calls:
+                error_messages = [
+                    ToolMessage(
+                        content=f"Error: {tc['name']} is not a valid tool, try one of [].",
+                        tool_call_id=tc["id"],
+                        name=tc["name"],
+                        status="error",
+                    )
+                    for tc in unregistered_calls
+                ]
+                return {"messages": [output, *error_messages]}
+
         return {"messages": [output]}
 
     def _get_bound_model(
