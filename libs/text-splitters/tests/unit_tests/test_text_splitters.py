@@ -1462,6 +1462,18 @@ def test_md_header_text_splitter_1() -> None:
     assert output == expected_output
 
 
+def test_md_header_text_splitter_trailing_newline() -> None:
+    """Test markdown splitter handles trailing newlines without IndexError."""
+    markdown_document = "# Header\nContent\n"
+    headers_to_split_on = [("#", "Header 1")]
+    markdown_splitter = MarkdownHeaderTextSplitter(
+        headers_to_split_on=headers_to_split_on,
+    )
+    output = markdown_splitter.split_text(markdown_document)
+    assert isinstance(output, list)
+    assert all(isinstance(chunk, Document) for chunk in output)
+
+
 def test_md_header_text_splitter_2() -> None:
     """Test markdown splitter by header: Case 2."""
     markdown_document = (
