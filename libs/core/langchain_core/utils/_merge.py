@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 
@@ -106,75 +107,108 @@ def merge_lists(left: list[Any] | None, *others: list[Any] | None) -> list[Any] 
         The merged list.
     """
     merged = left.copy() if left is not None else None
+    # Built on the first indexed item, so lists without one never pay for it.
+    targets: _MergeTargets | None = None
     for other in others:
         if other is None:
             continue
         if merged is None:
             merged = other.copy()
-        else:
-            for e in other:
-                if (
-                    isinstance(e, dict)
-                    and "index" in e
-                    and (
-                        isinstance(e["index"], int)
-                        or (
-                            isinstance(e["index"], str) and e["index"].startswith("lc_")
-                        )
+            continue
+        for e in other:
+            if _has_mergeable_index(e):
+                if targets is None:
+                    targets = _MergeTargets(merged)
+                to_merge = targets.find(merged, e)
+                if to_merge is not None:
+                    merged[to_merge] = merge_dicts(
+                        merged[to_merge], _merge_payload(merged[to_merge], e)
                     )
-                ):
-                    to_merge = [
-                        i
-                        for i, e_left in enumerate(merged)
-                        if (
-                            isinstance(e_left, dict)
-                            and "index" in e_left
-                            and e_left["index"] == e["index"]  # index matches
-                            and (  # IDs not inconsistent
-                                e_left.get("id") in {None, ""}
-                                or e.get("id") in {None, ""}
-                                or e_left.get("id") == e.get("id")
-                            )
-                        )
-                    ]
-                    if to_merge:
-                        # TODO: Remove this once merge_dict is updated with special
-                        # handling for 'type'.
-                        if (left_type := merged[to_merge[0]].get("type")) and (
-                            e.get("type") == "non_standard" and "value" in e
-                        ):
-                            if left_type != "non_standard":
-                                # standard + non_standard
-                                new_e: dict[str, Any] = {
-                                    "extras": {
-                                        k: v
-                                        for k, v in e["value"].items()
-                                        if k != "type"
-                                    }
-                                }
-                            else:
-                                # non_standard + non_standard
-                                new_e = {
-                                    "value": {
-                                        k: v
-                                        for k, v in e["value"].items()
-                                        if k != "type"
-                                    }
-                                }
-                                if "index" in e:
-                                    new_e["index"] = e["index"]
-                        else:
-                            new_e = (
-                                {k: v for k, v in e.items() if k != "type"}
-                                if "type" in e
-                                else e
-                            )
-                        merged[to_merge[0]] = merge_dicts(merged[to_merge[0]], new_e)
-                    else:
-                        merged.append(e)
-                else:
-                    merged.append(e)
+                    continue
+            merged.append(e)
+            if targets is not None:
+                targets.add(len(merged) - 1, e)
     return merged
+
+
+def _has_mergeable_index(e: Any) -> bool:
+    """Whether `merge_lists` merges `e` into an earlier item with the same index."""
+    return (
+        isinstance(e, dict)
+        and "index" in e
+        and (
+            isinstance(e["index"], int)
+            or (isinstance(e["index"], str) and e["index"].startswith("lc_"))
+        )
+    )
+
+
+def _is_merge_target(e_left: Any, e: dict[str, Any]) -> bool:
+    """Whether `e` merges into `e_left`: same index, and IDs not inconsistent."""
+    return (
+        isinstance(e_left, dict)
+        and "index" in e_left
+        and e_left["index"] == e["index"]
+        and (
+            e_left.get("id") in {None, ""}
+            or e.get("id") in {None, ""}
+            or e_left.get("id") == e.get("id")
+        )
+    )
+
+
+def _merge_payload(e_left: dict[str, Any], e: dict[str, Any]) -> dict[str, Any]:
+    """The dict to merge into `e_left` in place of `e`."""
+    # TODO: Remove this once merge_dict is updated with special
+    # handling for 'type'.
+    if (left_type := e_left.get("type")) and (
+        e.get("type") == "non_standard" and "value" in e
+    ):
+        if left_type != "non_standard":
+            # standard + non_standard
+            return {"extras": {k: v for k, v in e["value"].items() if k != "type"}}
+        # non_standard + non_standard
+        new_e: dict[str, Any] = {
+            "value": {k: v for k, v in e["value"].items() if k != "type"}
+        }
+        if "index" in e:
+            new_e["index"] = e["index"]
+        return new_e
+    return {k: v for k, v in e.items() if k != "type"} if "type" in e else e
+
+
+class _MergeTargets:
+    """Positions of the items in a list that have an `index`, grouped by index.
+
+    Finds the item `merge_lists` merges into without scanning the whole list, so
+    merging K indexed items (for example, K parallel tool call chunks) is linear
+    in K rather than quadratic.
+
+    Positions are kept in ascending order, so the first match in a group is the
+    first match in the list. A merge never changes an item's index, so groups
+    only grow as items are appended.
+    """
+
+    def __init__(self, items: list[Any]) -> None:
+        self._groups: dict[Any, list[int]] = {}
+        for position, item in enumerate(items):
+            self.add(position, item)
+
+    def add(self, position: int, item: Any) -> None:
+        """Record the item appended at `position`."""
+        if not (isinstance(item, dict) and "index" in item):
+            return
+        # An unhashable index never equals the int or str index of an item being
+        # merged, so that item can't be a merge target.
+        with contextlib.suppress(TypeError):
+            self._groups.setdefault(item["index"], []).append(position)
+
+    def find(self, items: list[Any], e: dict[str, Any]) -> int | None:
+        """Return the position of the first item `e` merges into, if any."""
+        for position in self._groups.get(e["index"], ()):
+            if _is_merge_target(items[position], e):
+                return position
+        return None
 
 
 def merge_obj(left: Any, right: Any) -> Any:
