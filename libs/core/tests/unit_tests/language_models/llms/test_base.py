@@ -423,3 +423,15 @@ def test_llm_invoke_accepts_single_message() -> None:
         "Human: hello"
     )
     assert llm.invoke(HumanMessage(content="hello")) == "ok"
+
+
+async def test_agenerate_with_empty_callbacks_list() -> None:
+    """An empty callbacks list is valid and must not be indexed.
+
+    generate() guards the callbacks[0] lookup with `and callbacks`; agenerate()
+    did not, so callbacks=[] raised IndexError on the async path only.
+    """
+    llm = FakeListLLM(responses=["foo"])
+    sync_result = llm.generate(["prompt"], callbacks=[])
+    async_result = await llm.agenerate(["prompt"], callbacks=[])
+    assert async_result.generations[0][0].text == sync_result.generations[0][0].text

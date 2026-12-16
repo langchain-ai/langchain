@@ -1202,9 +1202,13 @@ class BaseLLM(BaseLanguageModel[str], ABC):
                 **self._get_ls_params_with_defaults(stop=stop, **kwargs),
             }
         # Create callback managers
-        if isinstance(callbacks, list) and (
-            isinstance(callbacks[0], (list, BaseCallbackManager))
-            or callbacks[0] is None
+        if (
+            isinstance(callbacks, list)
+            and callbacks
+            and (
+                isinstance(callbacks[0], (list, BaseCallbackManager))
+                or callbacks[0] is None
+            )
         ):
             # We've received a list of callbacks args to apply to each input
             if len(callbacks) != len(prompts):
