@@ -4265,6 +4265,170 @@ def test_streaming_cache_token_reporting() -> None:
     assert delta_chunk.usage_metadata["total_tokens"] == 185
 
 
+_CACHE_WRITE_USAGE = {
+    "input_tokens": 12,
+    "cache_creation_input_tokens": 50_000,
+    "cache_read_input_tokens": 40_000,
+    "output_tokens": 5,
+}
+_ONE_HOUR_CACHE_WRITE = {
+    "ephemeral_5m_input_tokens": 0,
+    "ephemeral_1h_input_tokens": 50_000,
+}
+
+
+def _cache_write_transport(message_start_usage: dict[str, Any]) -> Any:
+    """Answer with `_CACHE_WRITE_USAGE`, as a stream or as one message.
+
+    As in the Claude API, only `message_start` usage carries the
+    `cache_creation` TTL split; `message_delta` usage carries the totals.
+    """
+
+    def handler(request: Any) -> Any:
+        if not json.loads(request.content).get("stream"):
+            usage = {**_CACHE_WRITE_USAGE, "cache_creation": _ONE_HOUR_CACHE_WRITE}
+            return httpx.Response(200, json={**_MESSAGE_RESPONSE, "usage": usage})
+        message_start, content_delta, message_delta, message_stop = _STREAM_EVENTS
+        events = [
+            {
+                **message_start,
+                "message": {**message_start["message"], "usage": message_start_usage},
+            },
+            content_delta,
+            {**message_delta, "usage": _CACHE_WRITE_USAGE},
+            message_stop,
+        ]
+        body = "".join(
+            f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events
+        )
+        return httpx.Response(
+            200, text=body, headers={"content-type": "text/event-stream"}
+        )
+
+    return httpx.MockTransport(handler)
+
+
+_MATCHING_START_USAGE = {
+    **_CACHE_WRITE_USAGE,
+    "output_tokens": 1,
+    "cache_creation": _ONE_HOUR_CACHE_WRITE,
+}
+
+
+def test_stream_usage_reports_cache_creation_ttl_like_invoke() -> None:
+    llm = ChatAnthropic(model=MODEL_NAME, api_key="test")  # type: ignore[call-arg]
+    client = anthropic.Client(
+        api_key="test",
+        http_client=httpx.Client(
+            transport=_cache_write_transport(_MATCHING_START_USAGE)
+        ),
+    )
+    streamed: AIMessageChunk | None = None
+    with patch.object(llm, "_client", client):
+        invoked = llm.invoke("hi").usage_metadata
+        for chunk in llm.stream("hi"):
+            streamed = chunk if streamed is None else streamed + chunk
+
+    assert invoked is not None
+    assert invoked["input_token_details"].get("ephemeral_1h_input_tokens") == 50_000
+    assert streamed is not None
+    assert streamed.usage_metadata == invoked
+
+
+async def test_astream_usage_reports_cache_creation_ttl_like_ainvoke() -> None:
+    llm = ChatAnthropic(model=MODEL_NAME, api_key="test")  # type: ignore[call-arg]
+    client = anthropic.AsyncClient(
+        api_key="test",
+        http_client=httpx.AsyncClient(
+            transport=_cache_write_transport(_MATCHING_START_USAGE)
+        ),
+    )
+    streamed: AIMessageChunk | None = None
+    with patch.object(llm, "_async_client", client):
+        invoked = (await llm.ainvoke("hi")).usage_metadata
+        async for chunk in llm.astream("hi"):
+            streamed = chunk if streamed is None else streamed + chunk
+
+    assert invoked is not None
+    assert invoked["input_token_details"].get("ephemeral_1h_input_tokens") == 50_000
+    assert streamed is not None
+    assert streamed.usage_metadata == invoked
+
+
+def test_stream_keeps_cache_creation_ttl_with_event_converter_override() -> None:
+    """Subclasses (e.g. langchain-aws's `ChatAnthropicBedrock`) override the converter.
+
+    The stream loop must keep calling it with the arguments they accept.
+    """
+
+    class _Subclass(ChatAnthropic):
+        def _make_message_chunk_from_anthropic_event(
+            self,
+            event: Any,
+            *,
+            stream_usage: bool = True,
+            coerce_content_to_string: bool,
+            block_start_event: Any = None,
+        ) -> Any:
+            return super()._make_message_chunk_from_anthropic_event(
+                event,
+                stream_usage=stream_usage,
+                coerce_content_to_string=coerce_content_to_string,
+                block_start_event=block_start_event,
+            )
+
+    llm = _Subclass(model=MODEL_NAME, api_key="test")  # type: ignore[call-arg]
+    client = anthropic.Client(
+        api_key="test",
+        http_client=httpx.Client(
+            transport=_cache_write_transport(_MATCHING_START_USAGE)
+        ),
+    )
+    streamed: AIMessageChunk | None = None
+    with patch.object(llm, "_client", client):
+        for chunk in llm.stream("hi"):
+            streamed = chunk if streamed is None else streamed + chunk
+
+    assert streamed is not None
+    assert streamed.usage_metadata is not None
+    details = streamed.usage_metadata["input_token_details"]
+    assert details.get("ephemeral_1h_input_tokens") == 50_000
+
+
+def test_stream_usage_drops_ttl_split_that_no_longer_matches_cache_writes() -> None:
+    """Server-tool turns can write more cache after `message_start`.
+
+    Totals still come from `message_delta`, and a split that covers only part
+    of the final cache write is not reported.
+    """
+    stale_start_usage = {
+        **_CACHE_WRITE_USAGE,
+        "output_tokens": 1,
+        "cache_creation_input_tokens": 20_000,
+        "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 20_000,
+        },
+    }
+    llm = ChatAnthropic(model=MODEL_NAME, api_key="test")  # type: ignore[call-arg]
+    client = anthropic.Client(
+        api_key="test",
+        http_client=httpx.Client(transport=_cache_write_transport(stale_start_usage)),
+    )
+    streamed: AIMessageChunk | None = None
+    with patch.object(llm, "_client", client):
+        for chunk in llm.stream("hi"):
+            streamed = chunk if streamed is None else streamed + chunk
+
+    assert streamed is not None
+    assert streamed.usage_metadata is not None
+    assert streamed.usage_metadata["input_tokens"] == 12 + 40_000 + 50_000
+    assert streamed.usage_metadata["input_token_details"] == {
+        "cache_read": 40_000,
+        "cache_creation": 50_000,
+    }
+
+
 def _aggregate_anthropic_events(
     llm: ChatAnthropic,
     events: list[Any],
