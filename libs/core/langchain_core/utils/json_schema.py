@@ -6,7 +6,7 @@ from copy import deepcopy
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import unquote
 
-from jsonpointer import (  # type: ignore[import-untyped]
+from jsonpointer import (
     JsonPointer,
     JsonPointerException,
 )
