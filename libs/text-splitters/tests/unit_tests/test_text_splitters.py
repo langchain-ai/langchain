@@ -3566,6 +3566,13 @@ def test_split_json_convert_lists_true_non_list_no_misleading_hint() -> None:
     assert "convert_lists" not in str(exc_info.value)
 
 
+def test_recursive_json_splitter_set_nested_dict_empty_path() -> None:
+    """Empty path should be a no-op instead of raising IndexError."""
+    target: dict[str, Any] = {}
+    RecursiveJsonSplitter._set_nested_dict(target, [], "value")
+    assert target == {}
+
+
 def test_powershell_code_splitter_short_code() -> None:
     splitter = RecursiveCharacterTextSplitter.from_language(
         Language.POWERSHELL, chunk_size=60, chunk_overlap=0

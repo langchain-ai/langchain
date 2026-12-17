@@ -62,6 +62,8 @@ class RecursiveJsonSplitter:
         value: Any,  # noqa: ANN401
     ) -> None:
         """Set a value in a nested dictionary based on the given path."""
+        if not path:
+            return
         for key in path[:-1]:
             d = d.setdefault(key, {})
         d[path[-1]] = value
