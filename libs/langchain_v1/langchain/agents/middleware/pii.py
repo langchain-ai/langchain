@@ -576,6 +576,11 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
     checks each string and each block's `text` field independently. It does not
     extract text from PDFs, images, or other binary attachments.
 
+    With `strategy="block"`, raising `PIIDetectionError` does not remove the input
+    from checkpointed state. A clean follow-up still fails while the blocked message
+    remains in the thread. To continue, use `agent.update_state` to replace it with
+    a corrected `HumanMessage` with the same ID or remove it with `RemoveMessage`.
+
     Built-in PII types:
 
     - `email`: Email addresses

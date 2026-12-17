@@ -17,6 +17,7 @@ from langchain_core.messages import (
     BaseMessage,
     HumanMessage,
     InvalidToolCall,
+    RemoveMessage,
     ToolCall,
     ToolMessage,
 )
@@ -584,6 +585,32 @@ class TestPIIMiddlewareIntegration:
         with pytest.raises(PIIDetectionError):
             await agent.ainvoke({"messages": [HumanMessage(_RAW_EMAIL), HumanMessage("continue")]})
         assert model.index == 0
+
+    @pytest.mark.parametrize(
+        ("correction", "expected"),
+        [
+            (RemoveMessage(id="blocked"), "continue"),
+            (HumanMessage("corrected", id="blocked"), "corrected-continue"),
+        ],
+    )
+    def test_block_checkpointed_input_until_corrected(
+        self, correction: HumanMessage | RemoveMessage, expected: str
+    ) -> None:
+        model = FakeToolCallingModel()
+        agent = create_agent(
+            model,
+            middleware=[PIIMiddleware("email", strategy="block")],
+            checkpointer=InMemorySaver(),
+        )
+        with pytest.raises(PIIDetectionError):
+            agent.invoke({"messages": [HumanMessage(_RAW_EMAIL, id="blocked")]}, _THREAD)
+        with pytest.raises(PIIDetectionError):
+            agent.invoke({"messages": [HumanMessage("continue")]}, _THREAD)
+        assert model.index == 0
+
+        agent.update_state(_THREAD, {"messages": [correction]})
+        result = agent.invoke(None, _THREAD)
+        assert result["messages"][-1].content == expected
 
     def test_only_scan_new_or_edited_inputs(self) -> None:
         scanned: list[str] = []
