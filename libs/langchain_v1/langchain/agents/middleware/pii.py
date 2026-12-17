@@ -571,6 +571,9 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
     to handle them. It can detect emails, credit cards, IP addresses, MAC addresses, and
     URLs in both user input and agent output.
 
+    Built-in detectors look for common formats and can miss sensitive values or match
+    unrelated text. Do not rely on them as the sole safeguard against disclosure.
+
     With `apply_to_input=True`, the middleware checks the text of all user messages
     in state before each model call. For messages with multiple content blocks, it
     checks each string and each block's `text` field independently. It does not
@@ -585,7 +588,7 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
 
     - `email`: Email addresses
     - `credit_card`: Credit card numbers (validated with Luhn algorithm)
-    - `ip`: IP addresses (validated with stdlib)
+    - `ip`: IPv4 and IPv6 addresses (validated with the standard library)
     - `mac_address`: MAC addresses
     - `url`: URLs (both `http`/`https` and bare URLs)
 
@@ -600,8 +603,8 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
 
     | Strategy | Preserves Identity? | Best For                                |
     | -------- | ------------------- | --------------------------------------- |
-    | `block`  | N/A                 | Avoid PII completely                    |
-    | `redact` | No                  | General compliance, log sanitization    |
+    | `block`  | N/A                 | Reject messages with detected PII       |
+    | `redact` | No                  | Replace detected PII with placeholders   |
     | `mask`   | No                  | Human readability, customer service UIs |
     | `hash`   | Yes (pseudonymous)  | Analytics, debugging                    |
 

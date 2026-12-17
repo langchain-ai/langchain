@@ -155,6 +155,23 @@ class TestIPDetection:
         assert matches[0]["type"] == "ip"
         assert matches[0]["value"] == "192.168.1.1"
 
+    @pytest.mark.parametrize(
+        "address",
+        ["2001:0DB8:0:0:0:0:0:1", "2001:db8::1", "::1", "::", "fe80::abcd", "::ffff:192.0.2.1"],
+    )
+    def test_detect_valid_ipv6(self, address: str) -> None:
+        content = f"Connect to [{address}]:443 or 192.0.2.2."
+        matches = detect_ip(content)
+
+        assert [match["value"] for match in matches] == [address, "192.0.2.2"]
+        assert all(content[match["start"] : match["end"]] == match["value"] for match in matches)
+
+    @pytest.mark.parametrize(
+        "text", ["12:34:56", "2001:db8:::1", "2001:db8::1g", "010.001.001.001"]
+    )
+    def test_reject_invalid_ips(self, text: str) -> None:
+        assert detect_ip(f"Value: {text}.") == []
+
     def test_detect_multiple_ips(self) -> None:
         content = "Connect to 10.0.0.1 or 8.8.8.8"
         matches = detect_ip(content)
@@ -327,16 +344,18 @@ class TestMaskStrategy:
         assert "0366" in content  # Last 4 digits visible
         assert "4532015112830366" not in content
 
-    def test_mask_ip(self) -> None:
+    @pytest.mark.parametrize(
+        ("address", "masked"),
+        [("192.168.1.100", "*.*.*.100"), ("2001:db8::1", "****"), ("::ffff:192.0.2.1", "****")],
+    )
+    def test_mask_ip(self, address: str, masked: str) -> None:
         middleware = PIIMiddleware("ip", strategy="mask")
-        state = AgentState[Any](messages=[HumanMessage("IP: 192.168.1.100")])
+        state = AgentState[Any](messages=[HumanMessage(f"IP: {address}")])
 
         result = middleware.before_model(state, Runtime())
 
         assert result is not None
-        content = result["messages"][0].content
-        assert "*.*.*.100" in content
-        assert "192.168.1.100" not in content
+        assert result["messages"][0].content == f"IP: {masked}"
 
 
 class TestHashStrategy:
