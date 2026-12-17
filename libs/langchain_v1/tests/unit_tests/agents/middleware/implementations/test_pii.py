@@ -450,13 +450,25 @@ class TestPIIMiddlewareIntegration:
         result = middleware.after_model(state, Runtime())
         assert result is not None
 
-    def test_no_pii_returns_none(self) -> None:
-        """Test that middleware returns None when no PII detected."""
-        middleware = PIIMiddleware("email", strategy="redact")
-        state = AgentState[Any](messages=[HumanMessage("No PII here")])
+    def test_clean_input_only_updates_fingerprints_once(self) -> None:
+        middleware = PIIMiddleware("email")
+        state = middleware.state_schema(messages=[HumanMessage("No PII here")])
 
         result = middleware.before_model(state, Runtime())
-        assert result is None
+        assert result is not None
+        assert result.keys() == {"pii_input_fingerprints"}
+        state["pii_input_fingerprints"] = result["pii_input_fingerprints"]
+        assert middleware.before_model(state, Runtime()) is None
+
+    def test_changed_detector_rechecks_inputs(self) -> None:
+        first = PIIMiddleware("custom", detector="first", strategy="block")
+        second = PIIMiddleware("custom", detector="second", strategy="block")
+        state = first.state_schema(messages=[HumanMessage("second")])
+        result = first.before_model(state, Runtime())
+        assert result is not None
+        state["pii_input_fingerprints"] = result["pii_input_fingerprints"]
+        with pytest.raises(PIIDetectionError):
+            second.before_model(state, Runtime())
 
     def test_empty_messages(self) -> None:
         """Test that middleware handles empty messages gracefully."""
@@ -556,6 +568,46 @@ class TestPIIMiddlewareIntegration:
         # The first message should have been processed
         messages = result["messages"]
         assert any("[REDACTED_EMAIL]" in str(msg.content) for msg in messages)
+
+    def test_redact_input_history(self) -> None:
+        agent = create_agent(FakeToolCallingModel(), middleware=[PIIMiddleware("email")])
+        result = agent.invoke(
+            {"messages": [HumanMessage(_RAW_EMAIL), AIMessage("ok"), HumanMessage("continue")]}
+        )
+
+        assert result["messages"][-1].content == "[REDACTED_EMAIL]-ok-continue"
+
+    async def test_block_input_history(self) -> None:
+        model = FakeToolCallingModel()
+        agent = create_agent(model, middleware=[PIIMiddleware("email", strategy="block")])
+
+        with pytest.raises(PIIDetectionError):
+            await agent.ainvoke({"messages": [HumanMessage(_RAW_EMAIL), HumanMessage("continue")]})
+        assert model.index == 0
+
+    def test_only_scan_new_or_edited_inputs(self) -> None:
+        scanned: list[str] = []
+
+        def detector(text: str) -> list[PIIMatch]:
+            scanned.append(text)
+            return detect_email(text)
+
+        agent = create_agent(
+            FakeToolCallingModel(),
+            middleware=[PIIMiddleware("email", detector=detector), PIIMiddleware("ip")],
+            checkpointer=InMemorySaver(),
+        )
+        agent.invoke(
+            {"messages": [HumanMessage(_RAW_EMAIL), HumanMessage("hello", id="edit")]}, _THREAD
+        )
+        agent.invoke({"messages": [HumanMessage("continue")]}, _THREAD)
+        assert scanned == [_RAW_EMAIL, "hello", "continue"]
+
+        edited = HumanMessage(content=[{"type": "text", "text": _RAW_EMAIL}], id="edit")
+        result = agent.invoke({"messages": [edited]}, _THREAD)
+        assert scanned == [_RAW_EMAIL, "hello", "continue", _RAW_EMAIL]
+        assert result["messages"][1].text == "[REDACTED_EMAIL]"
+        assert "pii_input_fingerprints" not in result
 
     def test_input_list_content_preserved(self) -> None:
         """List-of-content-blocks input is redacted in place, not stringified.
