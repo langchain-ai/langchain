@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import contextlib
 from typing import Any
 
 
@@ -191,24 +190,36 @@ class _MergeTargets:
 
     def __init__(self, items: list[Any]) -> None:
         self._groups: dict[Any, list[int]] = {}
+        self._has_unhashable_index = False
         for position, item in enumerate(items):
             self.add(position, item)
 
     def add(self, position: int, item: Any) -> None:
         """Record the item appended at `position`."""
-        if not (isinstance(item, dict) and "index" in item):
+        if self._has_unhashable_index or not (
+            isinstance(item, dict) and "index" in item
+        ):
             return
-        # An unhashable index never equals the int or str index of an item being
-        # merged, so that item can't be a merge target.
-        with contextlib.suppress(TypeError):
+        try:
             self._groups.setdefault(item["index"], []).append(position)
+        except TypeError:
+            self._has_unhashable_index = True
 
     def find(self, items: list[Any], e: dict[str, Any]) -> int | None:
-        """Return the position of the first item `e` merges into, if any."""
-        for position in self._groups.get(e["index"], ()):
-            if _is_merge_target(items[position], e):
-                return position
-        return None
+        """Use the original scan if either side has an unhashable index."""
+        positions: range | list[int] | tuple[()]
+        if self._has_unhashable_index:
+            positions = range(len(items))
+        else:
+            try:
+                positions = self._groups.get(e["index"], ())
+            except TypeError:
+                positions = range(len(items))
+        first = None
+        for position in positions:
+            if _is_merge_target(items[position], e) and first is None:
+                first = position
+        return first
 
 
 def merge_obj(left: Any, right: Any) -> Any:

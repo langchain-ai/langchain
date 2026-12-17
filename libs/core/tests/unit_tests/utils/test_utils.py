@@ -620,6 +620,22 @@ def test_merge_lists_unhashable_index() -> None:
     ]
 
 
+def test_merge_lists_unhashable_int_index() -> None:
+    class UnhashableInt(int):
+        def __hash__(self) -> int:
+            msg = "Unhashable index"
+            raise TypeError(msg)
+
+    index = UnhashableInt(0)
+    assert merge_lists(
+        [], [{"index": index, "args": "a"}], [{"index": index, "args": "b"}]
+    ) == [
+        {"index": index, "args": "ab"},
+    ]
+    with pytest.raises(TypeError, match="different type"):
+        merge_lists([{"index": index}], [{"index": 0}])
+
+
 def test_merge_lists_is_linear_in_parallel_tool_calls() -> None:
     """Merging K tool call chunks checks O(K) candidates, not O(K²)."""
     k = 500
