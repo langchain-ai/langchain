@@ -36,7 +36,7 @@ from langgraph.constants import END, START
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.graph.state import StateGraph
 from langgraph.prebuilt import ToolCallTransformer
-from langgraph.prebuilt.tool_node import ToolNode
+from langgraph.prebuilt.tool_node import INVALID_TOOL_NAME_ERROR_TEMPLATE, ToolNode
 from langgraph.types import Command, Send
 from langsmith import traceable
 from typing_extensions import TypedDict
@@ -1301,6 +1301,24 @@ def create_agent(
             structured_tool_calls = [
                 tc for tc in output.tool_calls if tc["name"] in structured_output_tools
             ]
+            # When no ToolNode exists (no registered client-side tools), any non-structured
+            # tool call would otherwise go unanswered and orphan its tool_call_id on retry.
+            unregistered_tool_messages: list[ToolMessage] = []
+            if tool_node is None:
+                available_names = ", ".join(sorted(structured_output_tools))
+                for tc in output.tool_calls:
+                    if tc["name"] not in structured_output_tools:
+                        unregistered_tool_messages.append(
+                            ToolMessage(
+                                content=INVALID_TOOL_NAME_ERROR_TEMPLATE.format(
+                                    requested_tool=tc["name"],
+                                    available_tools=available_names,
+                                ),
+                                name=tc["name"],
+                                tool_call_id=tc["id"],
+                                status="error",
+                            )
+                        )
 
             if structured_tool_calls:
                 exception: StructuredOutputError | None = None
@@ -1323,7 +1341,7 @@ def create_agent(
                         )
                         for tc in structured_tool_calls
                     ]
-                    return {"messages": [output, *tool_messages]}
+                    return {"messages": [output, *tool_messages, *unregistered_tool_messages]}
 
                 # Handle single structured output
                 tool_call = structured_tool_calls[0]
@@ -1344,6 +1362,7 @@ def create_agent(
                                 tool_call_id=tool_call["id"],
                                 name=tool_call["name"],
                             ),
+                            *unregistered_tool_messages,
                         ],
                         "structured_response": structured_response,
                     }
@@ -1363,8 +1382,12 @@ def create_agent(
                                 tool_call_id=tool_call["id"],
                                 name=tool_call["name"],
                             ),
+                            *unregistered_tool_messages,
                         ],
                     }
+
+            if unregistered_tool_messages:
+                return {"messages": [output, *unregistered_tool_messages]}
 
         return {"messages": [output]}
 
