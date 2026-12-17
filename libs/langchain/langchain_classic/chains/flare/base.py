@@ -65,7 +65,7 @@ def _low_confidence_spans(
     try:
         import numpy as np
 
-        _low_idx = np.where(np.exp(log_probs) < min_prob)[0]
+        _low_idx = (np.where(np.exp(log_probs) < min_prob)[0]).tolist()
     except ImportError:
         logger.warning(
             "NumPy not found in the current Python environment. FlareChain will use a "
@@ -76,7 +76,7 @@ def _low_confidence_spans(
         )
         import math
 
-        _low_idx = [  # type: ignore[assignment]
+        _low_idx = [
             idx
             for idx, log_prob in enumerate(log_probs)
             if math.exp(log_prob) < min_prob
