@@ -236,10 +236,10 @@ def _describe_new_model(profile: ModelProfile) -> str:
     """Produce a short descriptor for a newly added model."""
     parts: list[str] = []
     context = profile.get("max_input_tokens")
-    if context is not None:
+    if context is not None and context != 0:
         parts.append(f"{context:,} ctx")
     output = profile.get("max_output_tokens")
-    if output is not None:
+    if output is not None and output != 0:
         parts.append(f"{output:,} out")
     modalities = [
         name
@@ -249,13 +249,13 @@ def _describe_new_model(profile: ModelProfile) -> str:
             ("video_inputs", "video"),
             ("pdf_inputs", "pdf"),
         )
-        if profile.get(key) is not None
+        if profile.get(key) is True
     ]
     if modalities:
         parts.append("text+" + "+".join(modalities) + " in")
-    if profile.get("reasoning_output") is not None:
+    if profile.get("reasoning_output") is True:
         parts.append("reasoning")
-    if profile.get("tool_calling") is not None:
+    if profile.get("tool_calling") is True:
         parts.append("tools")
     return ", ".join(parts)
 

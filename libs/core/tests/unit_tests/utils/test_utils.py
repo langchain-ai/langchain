@@ -1,4 +1,5 @@
 import os
+import random
 import re
 import sys
 from contextlib import AbstractContextManager, nullcontext
@@ -14,6 +15,7 @@ from pydantic.v1 import Field as PydanticV1Field
 from langchain_core import utils
 from langchain_core.outputs import GenerationChunk
 from langchain_core.utils import (
+    _merge,
     check_package_version,
     from_env,
     get_pydantic_field_names,
@@ -483,6 +485,175 @@ def test_merge_lists_all_none() -> None:
     """Test `merge_lists` with all `None` arguments."""
     result = merge_lists(None, None, None)
     assert result is None
+
+
+def _scan_merge_lists(left: list[Any] | None, *others: list[Any] | None) -> Any:
+    """`merge_lists` as it was before indexing: scan the list for every item."""
+    merged = left.copy() if left is not None else None
+    for other in others:
+        if other is None:
+            continue
+        if merged is None:
+            merged = other.copy()
+            continue
+        for e in other:
+            if (
+                isinstance(e, dict)
+                and "index" in e
+                and (
+                    isinstance(e["index"], int)
+                    or (isinstance(e["index"], str) and e["index"].startswith("lc_"))
+                )
+            ):
+                to_merge = [
+                    i
+                    for i, e_left in enumerate(merged)
+                    if (
+                        isinstance(e_left, dict)
+                        and "index" in e_left
+                        and e_left["index"] == e["index"]
+                        and (
+                            e_left.get("id") in {None, ""}
+                            or e.get("id") in {None, ""}
+                            or e_left.get("id") == e.get("id")
+                        )
+                    )
+                ]
+                if to_merge:
+                    target = merged[to_merge[0]]
+                    if (left_type := target.get("type")) and (
+                        e.get("type") == "non_standard" and "value" in e
+                    ):
+                        value = {k: v for k, v in e["value"].items() if k != "type"}
+                        if left_type != "non_standard":
+                            new_e: dict[str, Any] = {"extras": value}
+                        else:
+                            new_e = {"value": value}
+                            if "index" in e:
+                                new_e["index"] = e["index"]
+                    else:
+                        new_e = (
+                            {k: v for k, v in e.items() if k != "type"}
+                            if "type" in e
+                            else e
+                        )
+                    merged[to_merge[0]] = merge_dicts(target, new_e)
+                    continue
+            merged.append(e)
+    return merged
+
+
+def _random_list_item(rng: random.Random) -> Any:
+    """An item that collides with others on index, id and type."""
+    if rng.random() < 0.05:
+        return "text"
+    item: dict[str, Any] = {"args": rng.choice(["a", "b", ""])}
+    index_kind = rng.random()
+    if index_kind < 0.6:
+        item["index"] = rng.randrange(6)
+    elif index_kind < 0.75:
+        item["index"] = f"lc_{rng.randrange(3)}"
+    elif index_kind < 0.85:
+        item["index"] = rng.choice([None, "plain", True])
+    if rng.random() < 0.6:
+        item["id"] = rng.choice([None, "", "call_a", "call_b"])
+    if rng.random() < 0.2:
+        item["type"] = "non_standard"
+        item["value"] = {"type": "x", "n": rng.choice(["1", "2"])}
+    elif rng.random() < 0.3:
+        item["type"] = "tool_call_chunk"
+    return item
+
+
+def _merge_outcome(func: Any, lists: list[list[Any] | None]) -> Any:
+    try:
+        return ("ok", func(*deepcopy(lists)))
+    except (TypeError, ValueError) as e:
+        return ("error", type(e))
+
+
+@pytest.mark.parametrize("seed", range(300))
+def test_merge_lists_matches_scan(seed: int) -> None:
+    """Indexed lookups pick the same item the old scan picked."""
+    rng = random.Random(seed)
+    lists: list[list[Any] | None] = [
+        None
+        if rng.random() < 0.1
+        else [_random_list_item(rng) for _ in range(rng.randrange(12))]
+        for _ in range(rng.randrange(1, 6))
+    ]
+    assert _merge_outcome(merge_lists, lists) == _merge_outcome(
+        _scan_merge_lists, lists
+    )
+
+
+def test_merge_lists_merges_into_first_compatible_item() -> None:
+    """With several items at one index, the first compatible one wins."""
+    left = [
+        {"index": 0, "id": "call_a", "args": "a"},
+        {"index": 0, "id": "call_b", "args": "b"},
+    ]
+    assert merge_lists(left, [{"index": 0, "id": "call_b", "args": "!"}]) == [
+        {"index": 0, "id": "call_a", "args": "a"},
+        {"index": 0, "id": "call_b", "args": "b!"},
+    ]
+    assert merge_lists(left, [{"index": 0, "id": None, "args": "!"}]) == [
+        {"index": 0, "id": "call_a", "args": "a!"},
+        {"index": 0, "id": "call_b", "args": "b"},
+    ]
+
+
+def test_merge_lists_unhashable_index() -> None:
+    """An item with an unhashable index doesn't break later merges."""
+    left = [{"index": [0], "args": "x"}, {"index": 0, "args": "a"}]
+    assert merge_lists(left, [{"index": 0, "args": "b"}]) == [
+        {"index": [0], "args": "x"},
+        {"index": 0, "args": "ab"},
+    ]
+    right = [{"index": [1]}, {"index": 1, "args": "c"}, {"index": 1, "args": "d"}]
+    # Unhashable index seen while building the lookup, then after it.
+    assert merge_lists([], right) == [{"index": [1]}, {"index": 1, "args": "cd"}]
+    assert merge_lists([{"index": 2}], right) == [
+        {"index": 2},
+        {"index": [1]},
+        {"index": 1, "args": "cd"},
+    ]
+
+
+def test_merge_lists_unhashable_int_index() -> None:
+    class UnhashableInt(int):
+        def __hash__(self) -> int:
+            msg = "Unhashable index"
+            raise TypeError(msg)
+
+    index = UnhashableInt(0)
+    assert merge_lists(
+        [], [{"index": index, "args": "a"}], [{"index": index, "args": "b"}]
+    ) == [
+        {"index": index, "args": "ab"},
+    ]
+    with pytest.raises(TypeError, match="different type"):
+        merge_lists([{"index": index}], [{"index": 0}])
+
+
+def test_merge_lists_is_linear_in_parallel_tool_calls() -> None:
+    """Merging K tool call chunks checks O(K) candidates, not O(K²)."""
+    k = 500
+    headers = [{"index": i, "id": f"call_{i}", "args": ""} for i in range(k)]
+    deltas = [[{"index": i, "id": None, "args": "{}"}] for i in range(k)]
+    checks = 0
+    original = _merge._is_merge_target
+
+    def counting(e_left: Any, e: dict[str, Any]) -> bool:
+        nonlocal checks
+        checks += 1
+        return original(e_left, e)
+
+    with patch.object(_merge, "_is_merge_target", counting):
+        merged = merge_lists(headers, *deltas)
+    assert merged is not None
+    assert [item["args"] for item in merged] == ["{}"] * k
+    assert checks == k
 
 
 @pytest.mark.parametrize(

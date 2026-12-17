@@ -280,6 +280,25 @@ def test_describe_new_model_modalities() -> None:
     assert "tools" in descriptor
 
 
+def test_describe_new_model_omits_disabled_capabilities_and_zero_limits() -> None:
+    """Omit disabled capabilities and zero token limits."""
+    assert (
+        _describe_new_model(
+            {
+                "max_input_tokens": 0,
+                "max_output_tokens": 0,
+                "image_inputs": False,
+                "audio_inputs": False,
+                "video_inputs": False,
+                "pdf_inputs": False,
+                "reasoning_output": False,
+                "tool_calling": False,
+            }
+        )
+        == ""
+    )
+
+
 def test_describe_new_model_empty() -> None:
     """A profile with no notable fields yields an empty descriptor."""
     assert _describe_new_model({"name": "x"}) == ""
