@@ -571,6 +571,11 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
     to handle them. It can detect emails, credit cards, IP addresses, MAC addresses, and
     URLs in both user input and agent output.
 
+    With `apply_to_input=True`, the middleware checks the text of all user messages
+    in state before each model call. For messages with multiple content blocks, it
+    checks each string and each block's `text` field independently. It does not
+    extract text from PDFs, images, or other binary attachments.
+
     Built-in PII types:
 
     - `email`: Email addresses
