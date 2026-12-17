@@ -2961,3 +2961,93 @@ async def test_aindex_with_upsert_kwargs(
         # Check other arguments
         assert kwargs["batch_size"] == 100
         assert kwargs["vector_field"] == "embedding"
+
+
+@pytest.mark.parametrize("cleanup_mode", ["incremental", "scoped_full"])
+def test_index_preserves_source_association_on_embedding_failure(
+    cleanup_mode: Literal["incremental", "scoped_full"],
+) -> None:
+    """Existing chunks keep their group_id if adding new chunks fails."""
+    from langchain_core.embeddings import Embeddings
+    from langchain_core.indexing.base import InMemoryRecordManager
+    from langchain_core.vectorstores import InMemoryVectorStore
+
+    class FailingEmbeddings(Embeddings):
+        def embed_documents(self, texts: list[str]) -> list[list[float]]:
+            if "new chunk" in texts:
+                raise TimeoutError("simulated embedding timeout")
+            return [[1.0] for _ in texts]
+
+        def embed_query(self, text: str) -> list[float]:
+            return [1.0]
+
+    records = InMemoryRecordManager("test")
+    store = InMemoryVectorStore(FailingEmbeddings())
+
+    def refresh(*texts: str) -> dict[str, int]:
+        docs = [Document(page_content=t, metadata={"source": "manual"}) for t in texts]
+        return index(
+            docs,
+            records,
+            store,
+            cleanup=cleanup_mode,
+            source_id_key="source",
+            key_encoder="sha256",
+        )
+
+    refresh("obsolete")
+    old_ids = records.list_keys(group_ids=["manual"])
+    assert len(old_ids) == 1
+
+    with pytest.raises(TimeoutError):
+        refresh("obsolete", "new chunk")
+
+    assert records.list_keys(group_ids=["manual"]) == old_ids
+    result = refresh("replacement")
+    assert result["num_deleted"] == 1
+    assert not store.get_by_ids(old_ids)
+
+
+@pytest.mark.parametrize("cleanup_mode", ["incremental", "scoped_full"])
+async def test_aindex_preserves_source_association_on_embedding_failure(
+    cleanup_mode: Literal["incremental", "scoped_full"],
+) -> None:
+    """Existing chunks keep their group_id in aindex if adding new chunks fails."""
+    from langchain_core.embeddings import Embeddings
+    from langchain_core.indexing.base import InMemoryRecordManager
+    from langchain_core.vectorstores import InMemoryVectorStore
+
+    class FailingEmbeddings(Embeddings):
+        def embed_documents(self, texts: list[str]) -> list[list[float]]:
+            if "new chunk" in texts:
+                raise TimeoutError("simulated embedding timeout")
+            return [[1.0] for _ in texts]
+
+        def embed_query(self, text: str) -> list[float]:
+            return [1.0]
+
+    records = InMemoryRecordManager("test")
+    store = InMemoryVectorStore(FailingEmbeddings())
+
+    async def refresh(*texts: str) -> dict[str, int]:
+        docs = [Document(page_content=t, metadata={"source": "manual"}) for t in texts]
+        return await aindex(
+            docs,
+            records,
+            store,
+            cleanup=cleanup_mode,
+            source_id_key="source",
+            key_encoder="sha256",
+        )
+
+    await refresh("obsolete")
+    old_ids = await records.alist_keys(group_ids=["manual"])
+    assert len(old_ids) == 1
+
+    with pytest.raises(TimeoutError):
+        await refresh("obsolete", "new chunk")
+
+    assert await records.alist_keys(group_ids=["manual"]) == old_ids
+    result = await refresh("replacement")
+    assert result["num_deleted"] == 1
+    assert not await store.aget_by_ids(old_ids)
