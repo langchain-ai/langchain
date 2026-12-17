@@ -17,12 +17,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, TypedDict, cast
 
-from langchain_core.language_models.model_profile import ModelProfileRegistry
-
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from langchain_core.language_models.model_profile import ModelProfile
+    from langchain_core.language_models.model_profile import (
+        ModelProfile,
+        ModelProfileRegistry,
+    )
 
 # Maximum number of bullet rows rendered per section before truncating.
 _MAX_ROWS = 25
@@ -164,7 +165,7 @@ def extract_profiles(source: str) -> ModelProfileRegistry:
                 msg = f"`_PROFILES` is not a dict (got {type(value).__name__})"
                 raise ProfileParseError(msg)
             return cast("ModelProfileRegistry", value)
-    return ModelProfileRegistry()
+    return {}
 
 
 def diff_profiles(old: ModelProfileRegistry, new: ModelProfileRegistry) -> ProfileDiff:
