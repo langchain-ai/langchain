@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 from contextlib import contextmanager
 from dataclasses import replace
 from functools import partial
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, TypeVar
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, NotRequired, TypeVar, cast
+from uuid import uuid4
 
 from langchain_core.callbacks import CallbackManager
 from langchain_core.messages import (
@@ -43,6 +45,7 @@ from langchain.agents.middleware.types import (
     ContextT,
     ModelRequest,
     ModelResponse,
+    PrivateStateAttr,
     ResponseT,
     ToolCallRequest,
     hook_config,
@@ -555,12 +558,28 @@ class _PIIStreamTransformer(StreamTransformer):
         self._tool_buffers.clear()
 
 
+class _PIIState(AgentState[Any]):
+    """Post-scan input fingerprints by middleware name and message ID."""
+
+    pii_input_fingerprints: NotRequired[Annotated[dict[str, dict[str, str]], PrivateStateAttr]]
+
+
 class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT]):
     """Detect and handle Personally Identifiable Information (PII) in conversations.
 
     This middleware detects common PII types and applies configurable strategies
     to handle them. It can detect emails, credit cards, IP addresses, MAC addresses, and
     URLs in both user input and agent output.
+
+    With `apply_to_input=True`, the middleware checks the text of all user messages
+    in state before each model call. For messages with multiple content blocks, it
+    checks each string and each block's `text` field independently. It does not
+    extract text from PDFs, images, or other binary attachments.
+
+    With `strategy="block"`, raising `PIIDetectionError` does not remove the input
+    from checkpointed state. A clean follow-up still fails while the blocked message
+    remains in the thread. To continue, use `agent.update_state` to replace it with
+    a corrected `HumanMessage` with the same ID or remove it with `RemoveMessage`.
 
     Built-in PII types:
 
@@ -630,6 +649,8 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
         ```
     """
 
+    state_schema = _PIIState
+
     def __init__(
         self,
         # From a typing point of view, the literals are covered by 'str'.
@@ -664,7 +685,8 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
                     list of `PIIMatch` objects
                 * If `str`: Regex pattern to match PII
                 * If `None`: Uses built-in detector for the `pii_type`
-            apply_to_input: Whether to check user messages before model call.
+            apply_to_input: Check all user messages in state before each model call.
+                Unchanged inputs are skipped on subsequent calls in the same thread.
             apply_to_output: Whether to check AI messages after model call.
 
                 The reply is checked before it is written to state or streamed.
@@ -701,6 +723,8 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
         self.pii_type = self._resolved_rule.pii_type
         self.strategy = self._resolved_rule.strategy
         self.detector = self._resolved_rule.detector
+        detector_key = uuid4() if callable(detector) else detector
+        self._input_rule = repr((strategy, detector_key)).encode()
 
         # Stream transformer scrubs the streamed surface of the same
         # messages that the state-level hooks scrub in graph state.
@@ -726,6 +750,14 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
     def name(self) -> str:
         """Name of the middleware."""
         return f"{self.__class__.__name__}[{self.pii_type}]"
+
+    def _input_fingerprint(self, message: HumanMessage) -> str:
+        """Fingerprint the text seen by the detector, preserving block boundaries."""
+        content = message.content
+        if isinstance(content, str):
+            return hashlib.sha256(self._input_rule + b"text:" + content.encode()).hexdigest()
+        texts = [block if isinstance(block, str) else block.get("text") for block in content]
+        return hashlib.sha256(self._input_rule + repr(texts).encode()).hexdigest()
 
     def _process_content(
         self, content: str | list[str | dict[str, Any]]
@@ -805,8 +837,7 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
             runtime: The langgraph runtime.
 
         Returns:
-            Updated state with PII handled according to strategy, or `None` if no PII
-                detected.
+            Updated messages or input fingerprints, or `None` if unchanged.
 
         Raises:
             PIIDetectionError: If PII is detected and strategy is `'block'`.
@@ -821,25 +852,25 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
         new_messages = list(messages)
         any_modified = False
 
-        # Check user input if enabled
+        updates: dict[str, Any] = {}
         if self.apply_to_input:
-            # Get last user message
-            last_user_msg = None
-            last_user_idx = None
-            for i in range(len(messages) - 1, -1, -1):
-                if isinstance(messages[i], HumanMessage):
-                    last_user_msg = messages[i]
-                    last_user_idx = i
-                    break
-
-            if last_user_idx is not None and last_user_msg and last_user_msg.content:
-                new_content, changed = self._process_content(last_user_msg.content)
-
-                if changed:
-                    new_messages[last_user_idx] = last_user_msg.model_copy(
-                        update={"content": new_content}
-                    )
-                    any_modified = True
+            fingerprints = cast("_PIIState", state).get("pii_input_fingerprints", {})
+            previous = fingerprints.get(self.name, {})
+            current: dict[str, str] = {}
+            for i, message in enumerate(messages):
+                if not isinstance(message, HumanMessage) or not message.content:
+                    continue
+                digest = self._input_fingerprint(message)
+                if message.id is None or previous.get(message.id) != digest:
+                    redacted = self._redact_message(message)
+                    if redacted is not message:
+                        new_messages[i] = redacted
+                        any_modified = True
+                        digest = self._input_fingerprint(redacted)
+                if message.id is not None:
+                    current[message.id] = digest
+            if current != previous:
+                updates["pii_input_fingerprints"] = {**fingerprints, self.name: current}
 
         # Check tool results if enabled
         if self.apply_to_tool_results:
@@ -868,9 +899,9 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
                         any_modified = True
 
         if any_modified:
-            return {"messages": new_messages}
+            updates["messages"] = new_messages
 
-        return None
+        return updates or None
 
     @hook_config(can_jump_to=["end"])
     async def abefore_model(
@@ -885,8 +916,7 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
             runtime: The langgraph runtime.
 
         Returns:
-            Updated state with PII handled according to strategy, or `None` if no PII
-                detected.
+            Updated messages or input fingerprints, or `None` if unchanged.
 
         Raises:
             PIIDetectionError: If PII is detected and strategy is `'block'`.
