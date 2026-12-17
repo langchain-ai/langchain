@@ -511,21 +511,29 @@ def index(
         uids = []
         docs_to_index = []
         uids_to_refresh = []
+        group_ids_to_refresh: list[str | None] = []
         seen_docs: set[str] = set()
-        for hashed_doc, doc_exists in zip(hashed_docs, exists_batch, strict=False):
+        for hashed_doc, doc_exists, source_id in zip(
+            hashed_docs, exists_batch, source_ids, strict=False
+        ):
             hashed_id = cast("str", hashed_doc.id)
             if doc_exists:
                 if force_update:
                     seen_docs.add(hashed_id)
                 else:
                     uids_to_refresh.append(hashed_id)
+                    group_ids_to_refresh.append(source_id)
                     continue
             uids.append(hashed_id)
             docs_to_index.append(hashed_doc)
 
         # Update refresh timestamp
         if uids_to_refresh:
-            record_manager.update(uids_to_refresh, time_at_least=index_start_dt)
+            record_manager.update(
+                uids_to_refresh,
+                group_ids=group_ids_to_refresh,
+                time_at_least=index_start_dt,
+            )
             num_skipped += len(uids_to_refresh)
 
         # Be pessimistic and assume that all vector store write will fail.
@@ -861,21 +869,29 @@ async def aindex(
         uids: list[str] = []
         docs_to_index: list[Document] = []
         uids_to_refresh = []
+        group_ids_to_refresh: list[str | None] = []
         seen_docs: set[str] = set()
-        for hashed_doc, doc_exists in zip(hashed_docs, exists_batch, strict=False):
+        for hashed_doc, doc_exists, source_id in zip(
+            hashed_docs, exists_batch, source_ids, strict=False
+        ):
             hashed_id = cast("str", hashed_doc.id)
             if doc_exists:
                 if force_update:
                     seen_docs.add(hashed_id)
                 else:
                     uids_to_refresh.append(hashed_id)
+                    group_ids_to_refresh.append(source_id)
                     continue
             uids.append(hashed_id)
             docs_to_index.append(hashed_doc)
 
         if uids_to_refresh:
             # Must be updated to refresh timestamp.
-            await record_manager.aupdate(uids_to_refresh, time_at_least=index_start_dt)
+            await record_manager.aupdate(
+                uids_to_refresh,
+                group_ids=group_ids_to_refresh,
+                time_at_least=index_start_dt,
+            )
             num_skipped += len(uids_to_refresh)
 
         # Be pessimistic and assume that all vector store write will fail.

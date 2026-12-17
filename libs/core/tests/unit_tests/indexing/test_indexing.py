@@ -2961,3 +2961,93 @@ async def test_aindex_with_upsert_kwargs(
         # Check other arguments
         assert kwargs["batch_size"] == 100
         assert kwargs["vector_field"] == "embedding"
+
+
+def test_index_preserves_group_ids_on_refresh_failure(
+    record_manager: InMemoryRecordManager,
+    upserting_vector_store: InMemoryVectorStore,
+) -> None:
+    """Test that refreshing unchanged docs preserves group_ids if upsert fails."""
+    doc1 = Document(page_content="unchanged", metadata={"source": "s1"})
+    doc2 = Document(page_content="new", metadata={"source": "s1"})
+
+    index(
+        [doc1],
+        record_manager,
+        upserting_vector_store,
+        cleanup="incremental",
+        source_id_key="source",
+    )
+
+    with (
+        patch.object(
+            upserting_vector_store,
+            "add_documents",
+            side_effect=TimeoutError("embedding timeout"),
+        ),
+        pytest.raises(TimeoutError),
+    ):
+        index(
+            [doc1, doc2],
+            record_manager,
+            upserting_vector_store,
+            cleanup="incremental",
+            source_id_key="source",
+        )
+
+    assert len(record_manager.list_keys(group_ids=["s1"])) == 1
+
+    doc1_updated = Document(page_content="replaced", metadata={"source": "s1"})
+    result = index(
+        [doc1_updated],
+        record_manager,
+        upserting_vector_store,
+        cleanup="incremental",
+        source_id_key="source",
+    )
+    assert result["num_deleted"] == 1
+
+
+async def test_aindex_preserves_group_ids_on_refresh_failure(
+    arecord_manager: InMemoryRecordManager,
+    upserting_vector_store: InMemoryVectorStore,
+) -> None:
+    """Test that async refresh preserves group_ids if aadd_documents fails."""
+    doc1 = Document(page_content="unchanged", metadata={"source": "s1"})
+    doc2 = Document(page_content="new", metadata={"source": "s1"})
+
+    await aindex(
+        [doc1],
+        arecord_manager,
+        upserting_vector_store,
+        cleanup="incremental",
+        source_id_key="source",
+    )
+
+    with (
+        patch.object(
+            upserting_vector_store,
+            "aadd_documents",
+            side_effect=TimeoutError("embedding timeout"),
+        ),
+        pytest.raises(TimeoutError),
+    ):
+        await aindex(
+            [doc1, doc2],
+            arecord_manager,
+            upserting_vector_store,
+            cleanup="incremental",
+            source_id_key="source",
+        )
+
+    assert len(await arecord_manager.alist_keys(group_ids=["s1"])) == 1
+
+    doc1_updated = Document(page_content="replaced", metadata={"source": "s1"})
+    result = await aindex(
+        [doc1_updated],
+        arecord_manager,
+        upserting_vector_store,
+        cleanup="incremental",
+        source_id_key="source",
+    )
+    assert result["num_deleted"] == 1
