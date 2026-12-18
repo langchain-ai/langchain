@@ -19,7 +19,8 @@ from langchain.agents.middleware.file_search import (
 class TestFilesystemGrepSearch:
     """Tests for filesystem-backed grep search."""
 
-    def test_grep_invalid_include_pattern(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("include", ["*.{py", "{" * 1000 + "}" * 1000])
+    def test_grep_invalid_include_pattern(self, tmp_path: Path, include: str) -> None:
         """Return error when include glob cannot be parsed."""
         (tmp_path / "example.py").write_text("print('hello')\n", encoding="utf-8")
 
@@ -27,7 +28,7 @@ class TestFilesystemGrepSearch:
 
         assert isinstance(middleware.grep_search, StructuredTool)
         assert middleware.grep_search.func is not None
-        result = middleware.grep_search.func(pattern="print", include="*.{py")
+        result = middleware.grep_search.func(pattern="print", include=include)
 
         assert result == "Invalid include pattern"
 
@@ -511,12 +512,27 @@ class TestExpandIncludePatterns:
         assert "test.a.c" in result
         assert "test.b.d" in result
 
+    def test_expand_patterns_sequential_and_nested_braces(self) -> None:
+        """Test sequential groups and nested groups expand like bash."""
+        assert _expand_include_patterns("{a,b}{a,b}") == ["aa", "ab", "ba", "bb"]
+        assert _expand_include_patterns("{a,{b,c}}") == ["a", "b", "c"]
+        assert _expand_include_patterns("{a,b}" * 9) is not None
+
+    def test_expand_patterns_many_groups(self) -> None:
+        """Test many brace groups expand without recursing per group."""
+        assert _expand_include_patterns("{a}" * 300) == ["a" * 300]
+
     @pytest.mark.parametrize(
         "pattern",
         [
             "*.py}",  # closing brace without opening
             "*.{}",  # empty braces
             "*.{py",  # unclosed brace
+            "*.{py,js}}",  # stray closing brace after a group
+            "{" * 1000 + "}" * 1000,  # pattern too long
+            "{" * 400 + "}" * 400,  # empty innermost braces
+            "{a,b}" * 30,  # too many expansions
+            "{" + ",".join(map(str, range(1001))) + "}",  # too many expansions
         ],
     )
     def test_expand_patterns_invalid_braces(self, pattern: str) -> None:
