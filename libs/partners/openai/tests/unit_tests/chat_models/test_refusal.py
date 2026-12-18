@@ -1,7 +1,7 @@
 """Replay standardized refusals through OpenAI APIs."""
 
 from collections.abc import AsyncIterator, Iterator
-from typing import Any
+from typing import Any, Self
 from unittest.mock import patch
 
 import pytest
@@ -157,7 +157,7 @@ STREAMED_REFUSAL = [
 class _BetaStream:
     """`beta.chat.completions.stream`: chunk events, then the final completion."""
 
-    def __enter__(self) -> "_BetaStream":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *args: object) -> None:

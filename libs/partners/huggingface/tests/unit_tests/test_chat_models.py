@@ -186,8 +186,10 @@ def tool_mock() -> dict:
             [tool_mock()],
             {"type": "function", "function": {"name": "other_tool"}},
             ValueError,
-            "Tool choice {'type': 'function', 'function': {'name': 'other_tool'}} "
-            "was specified, but the only provided tool was test_tool.",
+            (
+                "Tool choice {'type': 'function', 'function': {'name': 'other_tool'}} "
+                "was specified, but the only provided tool was test_tool."
+            ),
         ),
     ],
 )

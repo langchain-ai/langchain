@@ -1,7 +1,7 @@
 """Integration tests for Exa find similar tool."""
 
 from langchain_exa import (
-    ExaFindSimilarResults,  # type: ignore[import-not-found, import-not-found]
+    ExaFindSimilarResults,  # type: ignore[import-not-found]
 )
 
 

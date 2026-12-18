@@ -321,7 +321,7 @@ def test_initialization() -> None:
     with patch.dict(os.environ, {"ANTHROPIC_API_URL": "https://api.anthropic.com"}):
         for model in [
             ChatAnthropic(model_name=MODEL_NAME, api_key="xyz", timeout=2),  # type: ignore[arg-type, call-arg]
-            ChatAnthropic(  # type: ignore[call-arg, call-arg, call-arg]
+            ChatAnthropic(  # type: ignore[call-arg]
                 model=MODEL_NAME,
                 anthropic_api_key="xyz",
                 default_request_timeout=2,
@@ -654,7 +654,7 @@ def test_set_default_max_tokens() -> None:
 
 @pytest.mark.requires("anthropic")
 def test_anthropic_model_name_param() -> None:
-    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg]
     assert llm.model == MODEL_NAME
 
 
@@ -666,7 +666,7 @@ def test_anthropic_model_param() -> None:
 
 @pytest.mark.requires("anthropic")
 def test_anthropic_model_kwargs() -> None:
-    llm = ChatAnthropic(model_name=MODEL_NAME, model_kwargs={"foo": "bar"})  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model_name=MODEL_NAME, model_kwargs={"foo": "bar"})  # type: ignore[call-arg]
     assert llm.model_kwargs == {"foo": "bar"}
 
 
@@ -696,7 +696,7 @@ def test_anthropic_fields_in_model_kwargs() -> None:
 @pytest.mark.requires("anthropic")
 def test_anthropic_incorrect_field() -> None:
     with pytest.warns(match="not default parameter"):
-        llm = ChatAnthropic(model=MODEL_NAME, foo="bar")  # type: ignore[call-arg, call-arg]
+        llm = ChatAnthropic(model=MODEL_NAME, foo="bar")  # type: ignore[call-arg]
     assert llm.model_kwargs == {"foo": "bar"}
 
 
@@ -705,7 +705,7 @@ def test_anthropic_initialization() -> None:
     """Test anthropic initialization."""
     # Verify that chat anthropic can be initialized using a secret key provided
     # as a parameter rather than an environment variable.
-    ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg, call-arg]
+    ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg]
 
 
 def test__format_output() -> None:
@@ -729,7 +729,7 @@ def test__format_output() -> None:
         },
         response_metadata={"model_provider": "anthropic"},
     )
-    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg]
     actual = llm._format_output(anthropic_msg)
     assert actual.generations[0].message == expected
 
@@ -761,7 +761,7 @@ def test__format_output_cached() -> None:
         response_metadata={"model_provider": "anthropic"},
     )
 
-    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg]
     actual = llm._format_output(anthropic_msg)
     assert actual.generations[0].message == expected
 
@@ -2949,7 +2949,7 @@ def test__format_messages_requires_model() -> None:
 
 def test_anthropic_api_key_is_secret_string() -> None:
     """Test that the API key is stored as a SecretStr."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -2975,7 +2975,7 @@ def test_anthropic_api_key_masked_when_passed_via_constructor(
     capsys: CaptureFixture,
 ) -> None:
     """Test that the API key is masked when passed via the constructor."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -2987,7 +2987,7 @@ def test_anthropic_api_key_masked_when_passed_via_constructor(
 
 def test_anthropic_uses_actual_secret_value_from_secretstr() -> None:
     """Test that the actual secret value is correctly retrieved."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3004,7 +3004,7 @@ class GetWeather(BaseModel):
 
 
 def test_anthropic_bind_tools_tool_choice() -> None:
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3035,7 +3035,7 @@ def test_anthropic_bind_tools_tool_choice() -> None:
 
 
 def test_anthropic_bind_tools_does_not_mutate_tool_choice() -> None:
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3060,7 +3060,7 @@ def test_bind_tools_drops_top_level_composition() -> None:
     level, failing the whole request. MCP servers can emit them. See
     https://github.com/langchain-ai/langchain/issues/39271.
     """
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3101,7 +3101,7 @@ def test_bind_tools_drops_top_level_composition() -> None:
 
 def test_bind_tools_keeps_nested_composition_without_warning() -> None:
     """Combinators nested under `properties` are valid and left untouched."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3155,7 +3155,7 @@ def _plain_tool(name: str) -> dict:
 @pytest.mark.parametrize("keyword", ["oneOf", "anyOf"])
 def test_bind_tools_drops_each_root_combinator(keyword: str) -> None:
     """Every combinator in the unsupported set is filtered and named in the warning."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3172,7 +3172,7 @@ def test_bind_tools_drops_each_root_combinator(keyword: str) -> None:
 
 def test_bind_tools_keeps_root_all_of_without_warning() -> None:
     """A root `allOf` schema is supported and remains available to the model."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3188,7 +3188,7 @@ def test_bind_tools_keeps_root_all_of_without_warning() -> None:
 
 def test_bind_tools_warning_names_every_offending_combinator() -> None:
     """A schema with several root combinators reports all of them."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3200,7 +3200,7 @@ def test_bind_tools_warning_names_every_offending_combinator() -> None:
 
 def test_bind_tools_passes_builtin_tools_through_unfiltered() -> None:
     """Built-in server-side tools have no `input_schema` and are never dropped."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3230,7 +3230,7 @@ def test_drop_unsupported_tools_describes_unnamed_tool() -> None:
 
 def test_bind_tools_all_tools_dropped_raises() -> None:
     """No usable tool remains, so there is nothing to salvage by dropping."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3243,7 +3243,7 @@ def test_bind_tools_all_tools_dropped_raises() -> None:
 
 def test_bind_tools_no_tools_does_not_claim_tools_were_dropped() -> None:
     """An empty tool list is not a dropped tool list, and must not say so."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3256,7 +3256,7 @@ def test_bind_tools_dropped_tool_forced_by_tool_choice_raises(
     tool_choice: str | dict,
 ) -> None:
     """A dropped forced tool raises locally even when valid tools remain."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3279,7 +3279,7 @@ def test_bind_tools_partial_drop_under_forced_any_raises(
     Under `create_agent`'s `ToolStrategy`, `tool_choice='any'` plus a dropped
     structured-output tool would otherwise loop until `GraphRecursionError`.
     """
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3299,7 +3299,7 @@ def test_bind_tools_unknown_forced_tool_choice_is_left_to_the_api() -> None:
     `mcp_toolset` tools expose no per-tool `name` -- the names live on the MCP
     server -- so a forced choice naming one is only resolvable server-side.
     """
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3315,7 +3315,7 @@ def test_bind_tools_unknown_forced_tool_choice_is_left_to_the_api() -> None:
 
 def test_with_structured_output_root_combinator_raises_actionable_error() -> None:
     """A root-combinator schema fails at bind time, naming the real remedy."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3342,7 +3342,7 @@ def test_with_structured_output_root_combinator_raises_when_thinking_enabled() -
     Without the bind-time raise, this spends an API call and then reports the
     failure as a `thinking` limitation rather than a schema problem.
     """
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
         thinking={"type": "enabled", "budget_tokens": 1024},
@@ -3391,7 +3391,7 @@ def test_with_structured_output_skips_forced_tool_choice_when_unsupported(
     thinking: dict[str, Any] | None,
 ) -> None:
     """Models that reject forced `tool_choice` bind the tool without forcing it."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=model,
         anthropic_api_key="secret-api-key",
         thinking=thinking,
@@ -3408,7 +3408,7 @@ def test_with_structured_output_skips_forced_tool_choice_when_unsupported(
 
 def test_with_structured_output_forces_tool_choice_when_supported() -> None:
     """Models that accept forced `tool_choice` keep `function_calling`."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model="claude-opus-5",
         anthropic_api_key="secret-api-key",
     )
@@ -3427,7 +3427,7 @@ def test_with_structured_output_forces_tool_choice_when_supported() -> None:
 
 def test_get_num_tokens_from_messages_filters_unsupported_tools() -> None:
     """Token counting and sending agree on which tools the API will accept."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -6995,7 +6995,7 @@ def test__format_output_finish_reason(
         usage=Usage(input_tokens=2, output_tokens=1),
         type="message",
     )
-    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg]
     metadata = (
         llm._format_output(anthropic_msg).generations[0].message.response_metadata
     )

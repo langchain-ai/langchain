@@ -20,5 +20,5 @@ class TestPythonVersions(unittest.TestCase):
                     )
                     self.assertEqual(
                         [config["python-version"] for config in configs],
-                        ["3.11", "3.14"],
+                        ["3.11", "3.15"],
                     )

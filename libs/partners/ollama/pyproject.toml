@@ -47,10 +47,10 @@ test = [
     "langchain-tests>=1.1.9,<2.0.0",
 ]
 test_integration = []
-lint = ["ruff>=0.13.1,<0.14.0"]
+lint = ["ruff>=0.17.8,<0.18.0"]
 dev = []
 typing = [
-    "ty>=1.1.0",
+    "ty>=1.5.0,<1.6.0",
 ]
 
 [tool.uv]
@@ -68,6 +68,7 @@ docstring-code-line-length = 100
 select = ["ALL"]
 ignore = [
     "COM812",  # Messes with the formatter
+    "CPY",     # No copyright
     "ISC001",  # Messes with the formatter
     "PERF203", # Rarely useful
     "S112",    # Rarely useful

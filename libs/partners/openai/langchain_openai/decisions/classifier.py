@@ -119,7 +119,7 @@ class OpenAIClassifier(BaseDecisionModel):
     model: str = Field(min_length=1)
     """Decisions model name, such as `gpt-6-luna`."""
 
-    api_key: SecretStr | None | Callable[[], str] | Callable[[], Awaitable[str]] = None
+    api_key: SecretStr | Callable[[], str] | Callable[[], Awaitable[str]] | None = None
     """API key used to authenticate requests.
 
     Automatically inferred from env var `OPENAI_API_KEY` if not provided. When
