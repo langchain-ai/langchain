@@ -840,7 +840,7 @@ def create_agent(
     tools: Sequence[BaseTool | Callable[..., Any] | dict[str, Any]] | None = None,
     *,
     system_prompt: str | SystemMessage | None = None,
-    middleware: Sequence[AgentMiddleware[StateT_co, ContextT]] = (),
+    middleware: Sequence[AgentMiddleware[StateT_co, ContextT]] | None = None,
     response_format: None = None,
     state_schema: None = None,
     context_schema: type[ContextT] | None = None,
@@ -862,7 +862,7 @@ def create_agent(
     tools: Sequence[BaseTool | Callable[..., Any] | dict[str, Any]] | None = None,
     *,
     system_prompt: str | SystemMessage | None = None,
-    middleware: Sequence[AgentMiddleware[StateT_co, ContextT]] = (),
+    middleware: Sequence[AgentMiddleware[StateT_co, ContextT]] | None = None,
     response_format: dict[str, Any],
     state_schema: type[AgentState[dict[str, Any]]] | None = None,
     context_schema: type[ContextT] | None = None,
@@ -886,7 +886,7 @@ def create_agent(
     tools: Sequence[BaseTool | Callable[..., Any] | dict[str, Any]] | None = None,
     *,
     system_prompt: str | SystemMessage | None = None,
-    middleware: Sequence[AgentMiddleware[StateT_co, ContextT]] = (),
+    middleware: Sequence[AgentMiddleware[StateT_co, ContextT]] | None = None,
     response_format: ResponseFormat[ResponseT] | type[ResponseT] | None = None,
     state_schema: type[AgentState[ResponseT]] | None = None,
     context_schema: type[ContextT] | None = None,
@@ -908,7 +908,7 @@ def create_agent(
     tools: Sequence[BaseTool | Callable[..., Any] | dict[str, Any]] | None = None,
     *,
     system_prompt: str | SystemMessage | None = None,
-    middleware: Sequence[AgentMiddleware[StateT_co, ContextT]] = (),
+    middleware: Sequence[AgentMiddleware[StateT_co, ContextT]] | None = None,
     response_format: ResponseFormat[ResponseT] | type[ResponseT] | dict[str, Any] | None = None,
     state_schema: type[AgentState[ResponseT]] | None = None,
     context_schema: type[ContextT] | None = None,
@@ -1064,6 +1064,8 @@ def create_agent(
             print(chunk)
         ```
     """
+    if middleware is None:
+        middleware = ()
     # init chat model
     if isinstance(model, str):
         model = init_chat_model(model)
