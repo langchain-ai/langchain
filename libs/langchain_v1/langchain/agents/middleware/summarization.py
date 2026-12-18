@@ -125,6 +125,7 @@ _LS_PROVIDER_ALIASES: dict[str, frozenset[str]] = {
     # ChatAnthropicMantle traces under ls_provider="anthropic-mantle" but its
     # messages inherit model_provider="anthropic" from BaseChatAnthropic.
     "anthropic-mantle": frozenset({"anthropic"}),
+    "xai": frozenset({"openai"}),
 }
 
 
