@@ -1363,7 +1363,7 @@ def _is_jupyter_environment() -> bool:
     try:
         from IPython.core.getipython import get_ipython
 
-        res = get_ipython()  # type: ignore[no-untyped-call]
+        res = get_ipython()
         return res is not None and "zmqshell" in str(type(res))
     except ImportError:
         return False
