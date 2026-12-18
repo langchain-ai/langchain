@@ -17,6 +17,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 requires-python = ">=3.11.0,<4.0.0"
@@ -49,9 +50,9 @@ test = [
     "langchain-tests>=1.1.9,<2.0.0",
 ]
 test_integration = []
-lint = ["ruff>=0.13.1,<0.14.0"]
+lint = ["ruff>=0.17.8,<0.18.0"]
 typing = [
-    "mypy>=2.1.0,<2.2.0",
+    "mypy>=2.5.0,<2.6.0",
 ]
 dev = []
 
@@ -72,6 +73,7 @@ docstring-code-format = true
 select = ["ALL"]
 ignore = [
     "COM812",  # Messes with the formatter
+    "CPY",     # No copyright
     "ISC001",  # Messes with the formatter
     "PERF203", # Rarely useful
     "S112",    # Rarely useful

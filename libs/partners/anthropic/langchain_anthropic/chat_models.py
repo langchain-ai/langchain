@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-import datetime
+import datetime as dt
 import hashlib
 import json
 import re
@@ -2676,7 +2676,7 @@ class ChatAnthropic(BaseChatModel):
         """
         message_chunk: AIMessageChunk | None = None
         # Reference: Anthropic SDK streaming implementation
-        # https://github.com/anthropics/anthropic-sdk-python/blob/main/src/anthropic/lib/streaming/_messages.py  # noqa: E501
+        # https://github.com/anthropics/anthropic-sdk-python/blob/main/src/anthropic/lib/streaming/_messages.py
         if event.type == "message_start" and stream_usage:
             # Capture model name, but don't include usage_metadata yet
             # as it will be properly reported in message_delta with complete info
@@ -2909,7 +2909,7 @@ class ChatAnthropic(BaseChatModel):
             (container := llm_output.get("container"))
             and isinstance(container, dict)
             and (expires_at := container.get("expires_at"))
-            and isinstance(expires_at, datetime.datetime)
+            and isinstance(expires_at, dt.datetime)
         ):
             # TODO: dump all `data` with `mode="json"`
             llm_output["container"]["expires_at"] = expires_at.isoformat()

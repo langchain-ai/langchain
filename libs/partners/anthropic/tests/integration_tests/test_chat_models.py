@@ -49,7 +49,7 @@ MODEL_NAME = "claude-haiku-4-5-20251001"
 
 def test_stream() -> None:
     """Test streaming tokens from Anthropic."""
-    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg]
 
     full: BaseMessageChunk | None = None
     chunks_with_input_token_counts = 0
@@ -95,7 +95,7 @@ def test_stream() -> None:
 
 async def test_astream() -> None:
     """Test streaming tokens from Anthropic."""
-    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg]
 
     full: BaseMessageChunk | None = None
     chunks_with_input_token_counts = 0
@@ -174,7 +174,7 @@ async def test_stream_usage_override() -> None:
 
 async def test_abatch() -> None:
     """Test streaming tokens."""
-    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg]
 
     result = await llm.abatch(["I'm Pickle Rick", "I'm not Pickle Rick"])
     for token in result:
@@ -183,7 +183,7 @@ async def test_abatch() -> None:
 
 async def test_abatch_tags() -> None:
     """Test batch tokens."""
-    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg]
 
     result = await llm.abatch(
         ["I'm Pickle Rick", "I'm not Pickle Rick"],
@@ -244,7 +244,7 @@ async def test_async_tool_use() -> None:
 
 def test_batch() -> None:
     """Test batch tokens."""
-    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg]
 
     result = llm.batch(["I'm Pickle Rick", "I'm not Pickle Rick"])
     for token in result:
@@ -253,7 +253,7 @@ def test_batch() -> None:
 
 async def test_ainvoke() -> None:
     """Test invoke tokens."""
-    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg]
 
     result = await llm.ainvoke("I'm Pickle Rick", config={"tags": ["foo"]})
     assert isinstance(result.content, str)
@@ -262,7 +262,7 @@ async def test_ainvoke() -> None:
 
 def test_invoke() -> None:
     """Test invoke tokens."""
-    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg]
 
     result = llm.invoke("I'm Pickle Rick", config={"tags": ["foo"]})
     assert isinstance(result.content, str)
@@ -270,14 +270,16 @@ def test_invoke() -> None:
 
 def test_system_invoke() -> None:
     """Test invoke tokens with a system message."""
-    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg]
 
     prompt = ChatPromptTemplate.from_messages(
         [
             (
                 "system",
-                "You are an expert cartographer. If asked, you are a cartographer. "
-                "STAY IN CHARACTER",
+                (
+                    "You are an expert cartographer. If asked, you are a cartographer. "
+                    "STAY IN CHARACTER"
+                ),
             ),
             ("human", "Are you a mathematician?"),
         ],
@@ -434,7 +436,7 @@ def test_streaming() -> None:
     callback_handler = FakeCallbackHandler()
     callback_manager = CallbackManager([callback_handler])
 
-    llm = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(  # type: ignore[call-arg]
         model_name=MODEL_NAME,
         streaming=True,
         callbacks=callback_manager,
@@ -450,7 +452,7 @@ async def test_astreaming() -> None:
     callback_handler = FakeCallbackHandler()
     callback_manager = CallbackManager([callback_handler])
 
-    llm = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(  # type: ignore[call-arg]
         model_name=MODEL_NAME,
         streaming=True,
         callbacks=callback_manager,
@@ -1755,9 +1757,11 @@ def test_web_fetch() -> None:
     pdf_message = {
         "role": "user",
         "content": (
-            "Fetch this PDF: "
-            "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf "
-            "and summarize its content",
+            (
+                "Fetch this PDF: "
+                "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+                " and summarize its content"
+            ),
         ),
     }
     pdf_response = llm_with_tools.invoke([pdf_message])

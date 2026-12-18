@@ -120,7 +120,7 @@ def test_mistralai_initialization() -> None:
     # Verify that ChatMistralAI can be initialized using a secret key provided
     # as a parameter rather than an environment variable.
     for model in [
-        ChatMistralAI(model="test", mistral_api_key="test"),  # type: ignore[call-arg, call-arg]
+        ChatMistralAI(model="test", mistral_api_key="test"),  # type: ignore[call-arg]
         ChatMistralAI(model="test", api_key="test"),  # type: ignore[call-arg, arg-type]
     ]:
         assert cast("SecretStr", model.mistral_api_key).get_secret_value() == "test"
