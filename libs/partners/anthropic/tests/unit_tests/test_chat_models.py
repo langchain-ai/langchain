@@ -4265,6 +4265,84 @@ def test_streaming_cache_token_reporting() -> None:
     assert delta_chunk.usage_metadata["total_tokens"] == 185
 
 
+def _cache_ttl_stream_events() -> list[Any]:
+    from anthropic.types import (
+        CacheCreation,
+        MessageDeltaUsage,
+        RawMessageDeltaEvent,
+        RawMessageStartEvent,
+    )
+    from anthropic.types.raw_message_delta_event import Delta
+
+    msg = Message(
+        id="msg_cache_ttl",
+        content=[],
+        model=MODEL_NAME,
+        role="assistant",
+        stop_reason=None,
+        stop_sequence=None,
+        usage=Usage(
+            input_tokens=8,
+            output_tokens=1,
+            cache_read_input_tokens=0,
+            cache_creation_input_tokens=4527,
+            cache_creation=CacheCreation(
+                ephemeral_5m_input_tokens=0, ephemeral_1h_input_tokens=4527
+            ),
+        ),
+        type="message",
+    )
+    return [
+        RawMessageStartEvent(message=msg, type="message_start"),
+        RawMessageDeltaEvent(
+            type="message_delta",
+            delta=Delta(stop_reason="end_turn", stop_sequence=None),
+            usage=MessageDeltaUsage(
+                input_tokens=8,
+                output_tokens=20,
+                cache_read_input_tokens=0,
+                cache_creation_input_tokens=4527,
+            ),
+        ),
+    ]
+
+
+def _assert_cache_ttl_usage(chunks: list[AIMessageChunk]) -> None:
+    usage = sum(chunks[1:], chunks[0]).usage_metadata
+    assert usage is not None
+    assert usage["input_tokens"] == 8 + 4527
+    assert usage["input_token_details"] == {
+        "cache_read": 0,
+        "cache_creation": 0,
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 4527,
+    }
+
+
+def test_stream_usage_keeps_cache_ttl_breakdown() -> None:
+    """Streamed usage keeps `message_start`'s 5m/1h cache-write breakdown."""
+    llm = ChatAnthropic(model=MODEL_NAME)  # type: ignore[call-arg]
+    with patch.object(ChatAnthropic, "_create") as mock_create:
+        mock_create.return_value.parse.return_value = iter(_cache_ttl_stream_events())
+        chunks = list(llm.stream("hi"))
+    _assert_cache_ttl_usage(chunks)
+
+
+async def test_astream_usage_keeps_cache_ttl_breakdown() -> None:
+    """Async streamed usage keeps `message_start`'s 5m/1h cache-write breakdown."""
+
+    async def events() -> Any:
+        for event in _cache_ttl_stream_events():
+            yield event
+
+    llm = ChatAnthropic(model=MODEL_NAME)  # type: ignore[call-arg]
+    with patch.object(ChatAnthropic, "_acreate") as mock_acreate:
+        mock_acreate.return_value = MagicMock()
+        mock_acreate.return_value.parse.return_value = events()
+        chunks = [chunk async for chunk in llm.astream("hi")]
+    _assert_cache_ttl_usage(chunks)
+
+
 def _aggregate_anthropic_events(
     llm: ChatAnthropic,
     events: list[Any],
