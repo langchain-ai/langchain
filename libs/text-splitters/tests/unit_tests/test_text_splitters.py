@@ -4447,3 +4447,34 @@ def test_character_text_splitter_chunk_size_effect(
         keep_separator=False,
     )
     assert splitter.split_text(text) == expected
+
+
+@pytest.mark.parametrize("keep_separator", [True, "start", "end", False])
+def test_regex_separator_with_capturing_groups(
+    keep_separator: bool | str,
+) -> None:
+    splitter = CharacterTextSplitter(
+        separator=r"(alpha)|(beta)",
+        is_separator_regex=True,
+        keep_separator=keep_separator,  # type: ignore[arg-type]
+        chunk_size=1000,
+        chunk_overlap=0,
+    )
+    assert splitter.split_text("one alpha two beta three") == [
+        "one alpha two beta three" if keep_separator else "one  two  three"
+    ]
+
+    recursive = RecursiveCharacterTextSplitter(
+        separators=[r"(alpha)|(beta)"],
+        is_separator_regex=True,
+        keep_separator=keep_separator,  # type: ignore[arg-type]
+        chunk_size=12,
+        chunk_overlap=0,
+    )
+    chunks = recursive.split_text("one alpha two beta three")
+    if keep_separator == "end":
+        assert chunks == ["one alpha", "two beta", "three"]
+    elif keep_separator:
+        assert chunks == ["one", "alpha two", "beta three"]
+    else:
+        assert chunks == ["one", "two", "three"]

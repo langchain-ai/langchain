@@ -66,23 +66,31 @@ def _split_text_with_regex(
 ) -> list[str]:
     # Now that we have the separator, split the text
     if separator:
+        # Use re.finditer instead of re.split so capturing groups inside
+        # `separator` cannot emit `None` or extra group entries into `splits_`.
+        splits_: list[str] = []
+        last_end = 0
+        for match in re.finditer(separator, text):
+            start, end = match.span()
+            splits_.append(text[last_end:start])
+            if keep_separator:
+                splits_.append(text[start:end])
+            last_end = end
+        splits_.append(text[last_end:])
+
         if keep_separator:
-            # The parentheses in the pattern keep the delimiters in the result.
-            splits_ = re.split(f"({separator})", text)
             splits = (
-                ([splits_[i] + splits_[i + 1] for i in range(0, len(splits_) - 1, 2)])
+                [splits_[i] + splits_[i + 1] for i in range(0, len(splits_) - 1, 2)]
                 if keep_separator == "end"
-                else ([splits_[i] + splits_[i + 1] for i in range(1, len(splits_), 2)])
+                else [splits_[i] + splits_[i + 1] for i in range(1, len(splits_), 2)]
             )
-            if len(splits_) % 2 == 0:
-                splits += splits_[-1:]
             splits = (
-                ([*splits, splits_[-1]])
+                [*splits, splits_[-1]]
                 if keep_separator == "end"
-                else ([splits_[0], *splits])
+                else [splits_[0], *splits]
             )
         else:
-            splits = re.split(separator, text)
+            splits = splits_
     else:
         splits = list(text)
     return [s for s in splits if s]
