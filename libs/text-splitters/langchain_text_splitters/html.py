@@ -297,27 +297,31 @@ class HTMLHeaderTextSplitter:
         stack = [body]
         while stack:
             node = stack.pop()
-            children = list(node.children)
-
-            stack.extend(
-                child for child in reversed(children) if isinstance(child, tag_cls)
-            )
-
             tag = getattr(node, "name", None)
             if not tag:
                 continue
 
-            text_elements = [
-                str(child).strip() for child in _find_all_strings(node, recursive=False)
-            ]
-            node_text = " ".join(elem for elem in text_elements if elem)
+            is_header = tag in self.header_tags
+            if is_header:
+                node_text = node.get_text().strip()
+            else:
+                stack.extend(
+                    child
+                    for child in reversed(node.contents)
+                    if isinstance(child, tag_cls)
+                )
+                text_elements = (
+                    str(child).strip()
+                    for child in _find_all_strings(node, recursive=False)
+                )
+                node_text = " ".join(elem for elem in text_elements if elem)
             if not node_text:
                 continue
 
             dom_depth = len(list(node.parents))
 
             # If this node is one of our headers
-            if tag in self.header_tags:
+            if is_header:
                 # If we're aggregating, finalize whatever chunk we had
                 if not self.return_each_element:
                     doc = finalize_chunk()

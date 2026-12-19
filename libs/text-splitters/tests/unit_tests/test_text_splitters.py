@@ -2640,6 +2640,34 @@ def html_header_splitter_splitter_factory() -> Callable[
     return _create_splitter
 
 
+@pytest.mark.requires("bs4")
+@pytest.mark.parametrize("return_each_element", [False, True])
+def test_html_header_text_splitter_preserves_inline_heading_text(
+    *, return_each_element: bool
+) -> None:
+    splitter = HTMLHeaderTextSplitter(
+        headers_to_split_on=[("h1", "title"), ("h2", "section")],
+        return_each_element=return_each_element,
+    )
+    docs = splitter.split_text(
+        "<h1><code>pkg</code>: a guide</h1>"
+        '<h2><a href="#usage">Usage <em>notes</em></a></h2>'
+        "<p>Use heading levels in order.</p>"
+    )
+
+    assert docs == [
+        Document(page_content="pkg: a guide", metadata={"title": "pkg: a guide"}),
+        Document(
+            page_content="Usage notes",
+            metadata={"title": "pkg: a guide", "section": "Usage notes"},
+        ),
+        Document(
+            page_content="Use heading levels in order.",
+            metadata={"title": "pkg: a guide", "section": "Usage notes"},
+        ),
+    ]
+
+
 @pytest.mark.parametrize(
     ("headers_to_split_on", "html_input", "expected_documents", "test_case"),
     [
