@@ -39,6 +39,8 @@ if TYPE_CHECKING:
 
     from bs4 import Tag
 
+    from langchain_text_splitters.markdown import LineType
+
 
 FAKE_PYTHON_TEXT = """
 class Foo:
@@ -1632,6 +1634,86 @@ def test_md_header_text_splitter_preserve_headers_2() -> None:
         Document(page_content="# Bop", metadata={"Header 1": "Bop"}),
     ]
     assert output == expected_output
+
+
+@pytest.mark.parametrize(
+    "header_content",
+    ["# Title\n", "# Title\n\n", "# Title  \n  \n"],
+)
+def test_md_header_aggregate_lines_header_with_trailing_newline(
+    header_content: str,
+) -> None:
+    """Test that a header chunk ending in a newline is still merged (#42436)."""
+    markdown_splitter = MarkdownHeaderTextSplitter(
+        headers_to_split_on=[("#", "Header 1"), ("##", "Header 2")],
+        strip_headers=False,
+    )
+    lines: list[LineType] = [
+        {"content": header_content, "metadata": {"Header 1": "Title"}},
+        {
+            "content": "## Section\nBody",
+            "metadata": {"Header 1": "Title", "Header 2": "Section"},
+        },
+    ]
+    output = markdown_splitter.aggregate_lines_to_chunks(lines)
+    assert output == [
+        Document(
+            page_content=header_content + "  \n## Section\nBody",
+            metadata={"Header 1": "Title", "Header 2": "Section"},
+        ),
+    ]
+
+
+@pytest.mark.parametrize("previous_content", ["# Title\nIntro\n", "", "\n"])
+@pytest.mark.parametrize("strip_headers", [True, False])
+def test_md_header_aggregate_lines_no_merge_without_trailing_header(
+    previous_content: str,
+    *,
+    strip_headers: bool,
+) -> None:
+    """Test chunks not ending in a header are kept apart without errors (#42436)."""
+    markdown_splitter = MarkdownHeaderTextSplitter(
+        headers_to_split_on=[("#", "Header 1"), ("##", "Header 2")],
+        strip_headers=strip_headers,
+    )
+    lines: list[LineType] = [
+        {"content": previous_content, "metadata": {"Header 1": "Title"}},
+        {
+            "content": "## Section\nBody",
+            "metadata": {"Header 1": "Title", "Header 2": "Section"},
+        },
+    ]
+    output = markdown_splitter.aggregate_lines_to_chunks(lines)
+    assert output == [
+        Document(page_content=previous_content, metadata={"Header 1": "Title"}),
+        Document(
+            page_content="## Section\nBody",
+            metadata={"Header 1": "Title", "Header 2": "Section"},
+        ),
+    ]
+
+
+def test_md_header_aggregate_lines_trailing_newline_strip_headers() -> None:
+    """Test a header-only chunk ending in a newline with `strip_headers=True`."""
+    markdown_splitter = MarkdownHeaderTextSplitter(
+        headers_to_split_on=[("#", "Header 1"), ("##", "Header 2")],
+        strip_headers=True,
+    )
+    lines: list[LineType] = [
+        {"content": "# Title\n", "metadata": {"Header 1": "Title"}},
+        {
+            "content": "Body",
+            "metadata": {"Header 1": "Title", "Header 2": "Section"},
+        },
+    ]
+    output = markdown_splitter.aggregate_lines_to_chunks(lines)
+    assert output == [
+        Document(page_content="# Title\n", metadata={"Header 1": "Title"}),
+        Document(
+            page_content="Body",
+            metadata={"Header 1": "Title", "Header 2": "Section"},
+        ),
+    ]
 
 
 @pytest.mark.parametrize("fence", [("```"), ("~~~")])
