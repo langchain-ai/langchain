@@ -273,7 +273,7 @@ class LogStreamCallbackHandler(BaseTracer, _StreamingCallbackHandler[Any]):
             ValueError: If an invalid schema format is provided (internal use only).
         """
         if _schema_format not in {"original", "streaming_events"}:
-            msg = (
+            msg = (  # type: ignore[unreachable]
                 f"Invalid schema format: {_schema_format}. "
                 f"Expected one of 'original', 'streaming_events'."
             )
