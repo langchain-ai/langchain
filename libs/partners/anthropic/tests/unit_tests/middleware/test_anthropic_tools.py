@@ -393,6 +393,33 @@ class TestFilesystemRenameViaToolDispatch:
             assert (Path(root) / "new.txt").read_text() == "hello"
 
 
+class TestFilesystemWritePreservesFileOnEncodingError:
+    """Filesystem writes must validate content before truncating files."""
+
+    @pytest.mark.parametrize(
+        ("command", "args"),
+        [
+            ("create", {"file_text": "\ud83d"}),
+            ("str_replace", {"old_str": "one", "new_str": "\ud83d"}),
+            ("insert", {"insert_line": 0, "new_str": "\ud83d"}),
+        ],
+    )
+    def test_failed_write_leaves_file_unchanged(
+        self, command: str, args: dict[str, str | int]
+    ) -> None:
+        """A failed edit must not truncate the existing file."""
+        with tempfile.TemporaryDirectory() as root:
+            file_path = Path(root) / "notes.txt"
+            file_path.write_bytes(b"one\ntwo\n")
+            middleware = FilesystemClaudeTextEditorMiddleware(root_path=root)
+            handler = getattr(middleware, f"_handle_{command}")
+
+            with pytest.raises(UnicodeEncodeError):
+                handler({"path": "/notes.txt", **args}, "tc-1")
+
+            assert file_path.read_bytes() == b"one\ntwo\n"
+
+
 class TestSystemMessageHandling:
     """Test system message handling in wrap_model_call."""
 
