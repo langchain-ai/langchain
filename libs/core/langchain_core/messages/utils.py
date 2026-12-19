@@ -421,7 +421,7 @@ def get_buffer_string(
         ```
     """
     if format not in {"prefix", "xml"}:
-        msg = (
+        msg = (  # type: ignore[unreachable]
             f"Unrecognized format={format!r}. Supported formats are 'prefix' and 'xml'."
         )
         raise ValueError(msg)
@@ -1696,7 +1696,7 @@ def convert_to_openai_messages(
 
     """  # noqa: E501
     if text_format not in {"string", "block"}:
-        err = f"Unrecognized {text_format=}, expected one of 'string' or 'block'."
+        err = f"Unrecognized {text_format=}, expected one of 'string' or 'block'."  # type: ignore[unreachable]
         raise ValueError(err)
 
     oai_messages: list[dict[str, Any]] = []
