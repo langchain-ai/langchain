@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Annotated, Any, Literal, NotRequired
 
 from langchain_core.messages import AIMessage, ToolCall, ToolMessage
-from langgraph.channels.untracked_value import UntrackedValue
 from langgraph.typing import ContextT
 from typing_extensions import override
 
@@ -47,7 +46,7 @@ class ToolCallLimitState(AgentState[ResponseT]):
     """
 
     thread_tool_call_count: NotRequired[Annotated[dict[str, int], PrivateStateAttr]]
-    run_tool_call_count: NotRequired[Annotated[dict[str, int], UntrackedValue, PrivateStateAttr]]
+    run_tool_call_count: NotRequired[Annotated[dict[str, int], PrivateStateAttr]]
 
 
 def _build_tool_message_content(tool_name: str | None) -> str:
@@ -265,6 +264,24 @@ class ToolCallLimitMiddleware(AgentMiddleware[ToolCallLimitState[ResponseT], Con
         if self.tool_name:
             return f"{base_name}[{self.tool_name}]"
         return base_name
+
+    @override
+    def before_agent(
+        self, state: ToolCallLimitState[ResponseT], runtime: Runtime[ContextT]
+    ) -> dict[str, Any] | None:
+        """Reset run-scoped tool call counts at the start of a new invocation.
+
+        The run counters are checkpointed so an interrupt/resume keeps counting the
+        same run, and are reset here only when a new agent invocation starts.
+        """
+        return {"run_tool_call_count": {}}
+
+    @override
+    async def abefore_agent(
+        self, state: ToolCallLimitState[ResponseT], runtime: Runtime[ContextT]
+    ) -> dict[str, Any] | None:
+        """Reset run-scoped tool call counts at the start of a new invocation."""
+        return {"run_tool_call_count": {}}
 
     def _would_exceed_limit(self, thread_count: int, run_count: int) -> bool:
         """Check if incrementing the counts would exceed any configured limit.

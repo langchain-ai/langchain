@@ -1,11 +1,15 @@
 """Unit tests for ToolCallLimitMiddleware."""
 
+from typing import TYPE_CHECKING, Any
+
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolCall, ToolMessage
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
 
 from langchain.agents.factory import create_agent
+from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.agents.middleware.tool_call_limit import (
     ExitBehavior,
     ToolCallLimitExceededError,
@@ -13,6 +17,11 @@ from langchain.agents.middleware.tool_call_limit import (
     ToolCallLimitState,
 )
 from tests.unit_tests.agents.model import FakeToolCallingModel
+
+if TYPE_CHECKING:
+    from langchain_core.runnables import RunnableConfig
+
+    from langchain.agents.middleware.types import AgentMiddleware
 
 
 def test_middleware_initialization_validation() -> None:
@@ -380,6 +389,48 @@ def test_run_limit_with_multiple_human_messages() -> None:
     assert len(result2["messages"]) > len(result1["messages"]), (
         "Second invocation should add new messages, proving run limit reset"
     )
+
+
+def test_run_limit_persists_across_interrupt_resume() -> None:
+    """Test that run limits are not reset when an interrupted turn is resumed."""
+    calls: list[str] = []
+
+    @tool
+    def send_email(to: str) -> str:
+        """Send an email."""
+        calls.append(to)
+        return f"Sent to {to}"
+
+    model = FakeToolCallingModel(
+        tool_calls=[
+            [ToolCall(name="send_email", args={"to": "a@example.com"}, id="call_1")],
+            [ToolCall(name="send_email", args={"to": "b@example.com"}, id="call_2")],
+            [ToolCall(name="send_email", args={"to": "c@example.com"}, id="call_3")],
+            [],
+        ]
+    )
+    middleware: list[AgentMiddleware[Any, Any, Any]] = [
+        HumanInTheLoopMiddleware(
+            interrupt_on={"send_email": {"allowed_decisions": ["approve", "reject"]}}
+        ),
+        ToolCallLimitMiddleware(tool_name="send_email", run_limit=1),
+    ]
+    agent = create_agent(
+        model=model,
+        tools=[send_email],
+        middleware=middleware,
+        checkpointer=InMemorySaver(),
+    )
+    config: RunnableConfig = {"configurable": {"thread_id": "tool-limit-interrupt-resume"}}
+
+    result = agent.invoke({"messages": [HumanMessage("Send three emails")]}, config)
+    while "__interrupt__" in result:
+        result = agent.invoke(
+            Command(resume={"decisions": [{"type": "approve"}]}),
+            config,
+        )
+
+    assert calls == ["a@example.com"], "run_limit should not reset when resuming an interrupt"
 
 
 def test_exception_error_messages() -> None:
