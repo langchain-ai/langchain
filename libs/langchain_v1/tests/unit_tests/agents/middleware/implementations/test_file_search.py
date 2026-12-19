@@ -1,6 +1,8 @@
 """Unit tests for file search middleware."""
 
+import json
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +61,33 @@ class TestFilesystemGrepSearch:
         assert "--" in cmd
         separator_index = cmd.index("--")
         assert cmd[separator_index + 1] == "--pattern"
+
+    def test_ripgrep_decodes_utf8_output(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Decode ripgrep JSON independently of the system code page."""
+        middleware = FilesystemFileSearchMiddleware(root_path=str(tmp_path))
+        match = {
+            "type": "match",
+            "data": {
+                "path": {"text": str(tmp_path / "example.py")},
+                "line_number": 1,
+                "lines": {"text": "안녕하세요\n"},
+            },
+        }
+        output = json.dumps(match, ensure_ascii=False).encode("utf-8")
+
+        def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            assert kwargs.get("encoding") == "utf-8"
+            assert kwargs.get("errors") == "replace"
+            stdout = output.decode(kwargs["encoding"], errors=kwargs["errors"])
+            return subprocess.CompletedProcess(cmd, 0, stdout=stdout)
+
+        monkeypatch.setattr(subprocess, "run", fake_run)
+
+        assert middleware._ripgrep_search("안녕", "/", None) == {
+            "/example.py": [(1, "안녕하세요")]
+        }
 
     def test_grep_basic_search_python_fallback(self, tmp_path: Path) -> None:
         """Test basic grep search using Python fallback."""
