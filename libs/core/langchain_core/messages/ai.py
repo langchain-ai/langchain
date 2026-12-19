@@ -5,6 +5,7 @@ import json
 import logging
 import operator
 from collections.abc import Sequence
+from functools import partial
 from typing import Any, Literal, NotRequired, Self, cast, overload
 
 from pydantic import Field, model_validator
@@ -432,6 +433,7 @@ class AIMessageChunk(AIMessage, BaseMessageChunk):
 
     If a chunk with `chunk_position="last"` is aggregated into a stream,
     `tool_call_chunks` in message content will be parsed into `tool_calls`.
+    Arguments that are not complete JSON by then go to `invalid_tool_calls`.
     """
 
     @property
@@ -552,9 +554,16 @@ class AIMessageChunk(AIMessage, BaseMessageChunk):
                 )
             )
 
+        # Complete partial arguments only mid-stream. Once the stream has ended,
+        # arguments that are not whole JSON were cut off and must not run.
+        parse = (
+            partial(json.loads, strict=False)
+            if self.chunk_position == "last"
+            else parse_partial_json
+        )
         for chunk in self.tool_call_chunks:
             try:
-                args_ = parse_partial_json(chunk["args"]) if chunk["args"] else {}
+                args_ = parse(chunk["args"]) if chunk["args"] else {}
                 if isinstance(args_, dict):
                     tool_calls.append(
                         create_tool_call(

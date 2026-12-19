@@ -34,6 +34,7 @@ from langchain_core.language_models.base import _get_langchain_version
 from langchain_core.language_models.chat_models import (
     SimpleChatModel,
     _generate_response_from_error,
+    generate_from_stream,
 )
 from langchain_core.language_models.fake_chat_models import (
     FakeListChatModelError,
@@ -47,6 +48,8 @@ from langchain_core.messages import (
     HumanMessage,
     SystemMessage,
 )
+from langchain_core.messages.tool import invalid_tool_call as create_invalid_tool_call
+from langchain_core.messages.tool import tool_call_chunk as create_tool_call_chunk
 from langchain_core.outputs import (
     ChatGeneration,
     ChatGenerationChunk,
@@ -1294,6 +1297,67 @@ async def test_late_provider_id(method: str, output_version: str | None) -> None
         result = await llm.ainvoke("hi", config=config)
     assert result.id == "resp_1"
     assert recorder.chunk_ids == expected_ids
+
+
+_CUT_ARGS = '{"path": "a.py", "text": "print('
+
+
+def _cut_off_tool_call_chunks() -> list[AIMessageChunk]:
+    """A tool call the provider stopped at its output limit mid-arguments."""
+    return [
+        AIMessageChunk(
+            content="",
+            tool_call_chunks=[
+                create_tool_call_chunk(
+                    name="write", args=_CUT_ARGS[:15], id="call_1", index=0
+                )
+            ],
+        ),
+        AIMessageChunk(
+            content="",
+            tool_call_chunks=[
+                create_tool_call_chunk(name=None, args=_CUT_ARGS[15:], id=None, index=0)
+            ],
+            response_metadata={"finish_reason": "length"},
+        ),
+    ]
+
+
+@pytest.mark.parametrize("method", ["stream", "invoke", "ainvoke"])
+async def test_tool_call_cut_off_by_output_limit_is_invalid(method: str) -> None:
+    llm = _AnotherFakeChatModel(
+        responses=iter([]), chunks=iter(_cut_off_tool_call_chunks())
+    )
+    result: BaseMessage
+    if method == "stream":
+        streamed = list(llm.stream("hi"))
+        final = streamed[0]
+        for chunk in streamed[1:]:
+            final += chunk
+        result = final
+    elif method == "invoke":
+        result = llm.invoke("hi", stream=True)
+    else:
+        result = await llm.ainvoke("hi", stream=True)
+
+    assert isinstance(result, AIMessage)
+    assert result.tool_calls == []
+    assert result.invalid_tool_calls == [
+        create_invalid_tool_call(name="write", args=_CUT_ARGS, id="call_1", error=None)
+    ]
+
+
+def test_generate_from_stream_without_last_chunk_finalizes_tool_calls() -> None:
+    # Integrations that stream inside `_generate` may not mark the last chunk.
+    chunks = [ChatGenerationChunk(message=m) for m in _cut_off_tool_call_chunks()]
+
+    message = generate_from_stream(iter(chunks)).generations[0].message
+
+    assert isinstance(message, AIMessage)
+    assert message.tool_calls == []
+    assert message.invalid_tool_calls == [
+        create_invalid_tool_call(name="write", args=_CUT_ARGS, id="call_1", error=None)
+    ]
 
 
 def _auto_id() -> str:

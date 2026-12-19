@@ -215,6 +215,49 @@ def test_init_tool_calls() -> None:
     msg.tool_calls = [{"name": "bar", "args": {"c": "d"}, "id": "def"}]
 
 
+def test_tool_call_cut_off_at_stream_end_is_invalid() -> None:
+    cut_args = '{"path": "b.py", "text": "print('
+    streamed = AIMessageChunk(
+        content="",
+        tool_call_chunks=[
+            create_tool_call_chunk(name="ls", args="", id="call_0", index=0),
+            create_tool_call_chunk(
+                name="write", args='{"path": "a.py"}', id="call_1", index=1
+            ),
+            create_tool_call_chunk(name="write", args=cut_args, id="call_2", index=2),
+        ],
+    )
+    # While streaming, partial arguments are filled in so callers can preview them.
+    assert streamed.tool_calls[2]["args"] == {"path": "b.py", "text": "print("}
+
+    final = streamed + AIMessageChunk(content="", chunk_position="last")
+
+    assert final.tool_calls == [
+        create_tool_call(name="ls", args={}, id="call_0"),
+        create_tool_call(name="write", args={"path": "a.py"}, id="call_1"),
+    ]
+    assert final.invalid_tool_calls == [
+        create_invalid_tool_call(name="write", args=cut_args, id="call_2", error=None)
+    ]
+
+
+def test_tool_call_with_raw_newline_is_valid_at_stream_end() -> None:
+    final = AIMessageChunk(
+        content="",
+        tool_call_chunks=[
+            create_tool_call_chunk(
+                name="write", args='{"text": "a\nb"}', id="call_1", index=0
+            )
+        ],
+        chunk_position="last",
+    )
+
+    assert final.tool_calls == [
+        create_tool_call(name="write", args={"text": "a\nb"}, id="call_1")
+    ]
+    assert final.invalid_tool_calls == []
+
+
 def test_content_blocks() -> None:
     message = AIMessage(
         "",
