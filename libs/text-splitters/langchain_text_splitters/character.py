@@ -61,14 +61,35 @@ class CharacterTextSplitter(TextSplitter):
         return self._merge_splits(splits, merge_sep)
 
 
+def _split_keeping_separators(text: str, separator: str) -> list[str]:
+    """Split text into alternating non-match/match pieces.
+
+    Equivalent to `re.split(f"({separator})", text)` when the separator has no
+    capturing groups, but always keeps only the whole match as the delimiter.
+    Capturing groups inside the separator then cannot leak into the result or
+    produce `None` entries that break the caller's separator bookkeeping.
+    """
+    splits: list[str] = []
+    last_end = 0
+    for match in re.finditer(separator, text):
+        splits.extend((text[last_end : match.start()], match.group(0)))
+        last_end = match.end()
+    splits.append(text[last_end:])
+    return splits
+
+
 def _split_text_with_regex(
     text: str, separator: str, *, keep_separator: bool | Literal["start", "end"]
 ) -> list[str]:
     # Now that we have the separator, split the text
     if separator:
         if keep_separator:
-            # The parentheses in the pattern keep the delimiters in the result.
-            splits_ = re.split(f"({separator})", text)
+            # re.split keeps C speed when the separator has no capturing
+            # groups; the finditer path is only needed when groups would leak.
+            if re.compile(separator).groups:
+                splits_ = _split_keeping_separators(text, separator)
+            else:
+                splits_ = re.split(f"({separator})", text)
             splits = (
                 ([splits_[i] + splits_[i + 1] for i in range(0, len(splits_) - 1, 2)])
                 if keep_separator == "end"

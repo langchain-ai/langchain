@@ -344,6 +344,40 @@ def test_character_text_splitter_keep_separator_regex_end(
     assert output == expected_output
 
 
+@pytest.mark.parametrize("keep_separator", [True, "start", "end"])
+def test_character_text_splitter_keep_separator_capturing_group(
+    *, keep_separator: bool | str
+) -> None:
+    """Capturing groups in a regex separator must not break keep_separator.
+
+    Regression test for https://github.com/langchain-ai/langchain/issues/42520
+    """
+    splitter = CharacterTextSplitter(
+        separator=r"(alpha)|(beta)",
+        is_separator_regex=True,
+        keep_separator=keep_separator,
+        chunk_size=1000,
+        chunk_overlap=0,
+    )
+    assert splitter.split_text("one alpha two beta three") == [
+        "one alpha two beta three"
+    ]
+
+
+def test_recursive_character_text_splitter_keep_separator_capturing_group() -> None:
+    """Capturing groups in a regex separator must not break keep_separator."""
+    splitter = RecursiveCharacterTextSplitter(
+        separators=[r"(alpha)|(beta)"],
+        is_separator_regex=True,
+        keep_separator=True,
+        chunk_size=1000,
+        chunk_overlap=0,
+    )
+    assert splitter.split_text("one alpha two beta three") == [
+        "one alpha two beta three"
+    ]
+
+
 @pytest.mark.parametrize(
     ("separator", "is_separator_regex"), [(re.escape("."), True), (".", False)]
 )
