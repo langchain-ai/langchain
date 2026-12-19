@@ -1634,6 +1634,28 @@ def test_md_header_text_splitter_preserve_headers_2() -> None:
     assert output == expected_output
 
 
+@pytest.mark.parametrize("trailing_newlines", ["\n", "\n\n"])
+def test_md_header_text_splitter_trailing_newline(trailing_newlines: str) -> None:
+    """Test that a chunk ending with a newline does not raise `IndexError`."""
+    splitter = MarkdownHeaderTextSplitter(
+        headers_to_split_on=[("#", "H1"), ("##", "H2")],
+        strip_headers=False,
+    )
+    lines = [
+        {"content": f"# Header 1{trailing_newlines}", "metadata": {"H1": "Header 1"}},
+        {"content": "## Header 2", "metadata": {"H1": "Header 1", "H2": "Header 2"}},
+    ]
+
+    output = splitter.aggregate_lines_to_chunks(lines)
+
+    assert output == [
+        Document(
+            page_content=f"# Header 1{trailing_newlines}  \n## Header 2",
+            metadata={"H1": "Header 1", "H2": "Header 2"},
+        )
+    ]
+
+
 @pytest.mark.parametrize("fence", [("```"), ("~~~")])
 def test_md_header_text_splitter_fenced_code_block(fence: str) -> None:
     """Test markdown splitter by header: Fenced code block."""

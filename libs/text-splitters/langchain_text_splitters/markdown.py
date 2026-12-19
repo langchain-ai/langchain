@@ -85,6 +85,11 @@ class MarkdownHeaderTextSplitter:
                 return True
         return False
 
+    @staticmethod
+    def _last_line_is_header(content: str) -> bool:
+        """Check whether the last non-empty line of `content` is a header."""
+        return content.rstrip("\n").split("\n")[-1].startswith("#")
+
     def aggregate_lines_to_chunks(self, lines: list[LineType]) -> list[Document]:
         """Combine lines with common metadata into chunks.
 
@@ -110,7 +115,7 @@ class MarkdownHeaderTextSplitter:
                 and aggregated_chunks[-1]["metadata"] != line["metadata"]
                 # may be issues if other metadata is present
                 and len(aggregated_chunks[-1]["metadata"]) < len(line["metadata"])
-                and aggregated_chunks[-1]["content"].split("\n")[-1][0] == "#"
+                and self._last_line_is_header(aggregated_chunks[-1]["content"])
                 and not self.strip_headers
             ):
                 # If the last line in the aggregated list
