@@ -13,6 +13,7 @@ from langsmith.utils import get_env_var, get_tracer_project
 
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
+from langchain_core.runnables import RunnableLambda
 from langchain_core.tracers.langchain import (
     LangChainTracer,
     _get_usage_metadata_from_generations,
@@ -698,6 +699,110 @@ def test_on_chain_error_updates_when_not_defers_inputs() -> None:
     # Should call update (PATCH), not persist (POST) for normal inputs
     assert not persist_called
     assert update_called
+
+
+def _recording_client() -> unittest.mock.MagicMock:
+    client = unittest.mock.MagicMock(spec=Client)
+    client.tracing_queue = None
+    return client
+
+
+def _only_call_kwargs(mock: unittest.mock.MagicMock) -> dict[str, Any]:
+    mock.assert_called_once()
+    return dict(mock.call_args.kwargs)
+
+
+def _add_one(x: int) -> int:
+    return x + 1
+
+
+def test_chain_end_does_not_resend_inputs_sent_at_start() -> None:
+    """Inputs posted when a run starts are left out of the update that ends it."""
+    client = _recording_client()
+    tracer = LangChainTracer(client=client)
+
+    RunnableLambda(_add_one).invoke(1, {"callbacks": [tracer]})
+
+    assert _only_call_kwargs(client.create_run)["inputs"] == {"input": 1}
+    update = _only_call_kwargs(client.update_run)
+    assert update["inputs"] is None
+    assert update["outputs"] == {"output": 2}
+
+
+def test_chain_error_does_not_resend_inputs_sent_at_start() -> None:
+    client = _recording_client()
+    tracer = LangChainTracer(client=client)
+
+    def fail(_: int) -> int:
+        raise ValueError
+
+    with pytest.raises(ValueError):  # noqa: PT011
+        RunnableLambda(fail).invoke(1, {"callbacks": [tracer]})
+
+    assert _only_call_kwargs(client.create_run)["inputs"] == {"input": 1}
+    update = _only_call_kwargs(client.update_run)
+    assert update["inputs"] is None
+    assert update["error"]
+
+
+def test_llm_and_tool_end_do_not_resend_inputs_sent_at_start() -> None:
+    client = _recording_client()
+    tracer = LangChainTracer(client=client)
+    llm_run_id, tool_run_id = uuid.uuid4(), uuid.uuid4()
+
+    tracer.on_llm_start({"name": "llm"}, ["prompt"], run_id=llm_run_id)
+    tracer.on_llm_end(LLMResult(generations=[[]]), run_id=llm_run_id)
+    tracer.on_tool_start({"name": "tool"}, "query", run_id=tool_run_id)
+    tracer.on_tool_end("result", run_id=tool_run_id)
+
+    posted = [call.kwargs["inputs"] for call in client.create_run.call_args_list]
+    assert posted == [{"prompts": ["prompt"]}, {"input": "query"}]
+    updated = [call.kwargs["inputs"] for call in client.update_run.call_args_list]
+    assert updated == [None, None]
+
+
+def test_streamed_chain_end_sends_inputs_known_only_at_end() -> None:
+    """A streamed chain starts with placeholder inputs, so the end must send them."""
+    client = _recording_client()
+    tracer = LangChainTracer(client=client)
+
+    chunks = list(RunnableLambda(_add_one).stream(1, {"callbacks": [tracer]}))
+
+    assert chunks == [2]
+    assert _only_call_kwargs(client.create_run)["inputs"] == {"input": ""}
+    assert _only_call_kwargs(client.update_run)["inputs"] == {"input": 1}
+
+
+def test_streamed_chain_error_sends_inputs_known_only_at_end() -> None:
+    client = _recording_client()
+    tracer = LangChainTracer(client=client)
+
+    def fail(_: int) -> int:
+        raise ValueError
+
+    with pytest.raises(ValueError):  # noqa: PT011
+        list(RunnableLambda(fail).stream(1, {"callbacks": [tracer]}))
+
+    assert _only_call_kwargs(client.create_run)["inputs"] == {"input": ""}
+    assert _only_call_kwargs(client.update_run)["inputs"] == {"input": 1}
+
+
+@pytest.mark.parametrize("method", ["set", "add_inputs"])
+def test_chain_end_sends_inputs_changed_on_the_run_tree(method: str) -> None:
+    """Inputs changed through the LangSmith run tree after start are sent at end."""
+    client = _recording_client()
+    tracer = LangChainTracer(client=client)
+    run_id = uuid.uuid4()
+    tracer.on_chain_start({"name": "chain"}, {"input": "original"}, run_id=run_id)
+    run = tracer.run_map[str(run_id)]
+
+    if method == "set":
+        run.set(inputs={"input": "changed"})
+    else:
+        run.add_inputs({"input": "changed"})
+    tracer.on_chain_end({"output": "result"}, run_id=run_id)
+
+    assert _only_call_kwargs(client.update_run)["inputs"] == {"input": "changed"}
 
 
 class TestPatchMissingMetadata:
