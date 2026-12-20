@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, assert_type, cast
 
 import pytest
 
+from langchain_core.language_models._compat_bridge import finalize_tool_call_chunk
 from langchain_core.language_models.chat_model_stream import (
     AsyncChatModelStream,
     AsyncProjection,
@@ -620,6 +621,48 @@ class TestChatModelStream:
         assert msg.invalid_tool_calls[0]["error"] == (
             "Failed to parse tool call arguments as JSON"
         )
+
+    @pytest.mark.parametrize("finalized_type", ["tool_call", "server_tool_call"])
+    @pytest.mark.parametrize("raw", ["null", "123", "[1, 2]", "true", '"text"'])
+    def test_non_object_tool_args_become_invalid(
+        self, raw: str, finalized_type: str
+    ) -> None:
+        """Valid JSON that is not an object cannot become a tool call."""
+        block = finalize_tool_call_chunk(
+            raw_args=raw,
+            id_="call_1",
+            name="search",
+            extras={},
+            finalized_type=finalized_type,
+        )
+
+        assert block["type"] == "invalid_tool_call"
+        assert block["args"] == raw
+        assert block["error"] == "Tool call arguments must be a JSON object"
+
+    def test_non_object_tool_args_survive_stream(self) -> None:
+        """A streamed non-object JSON payload ends up in `invalid_tool_calls`."""
+        stream = ChatModelStream()
+        stream.dispatch({"event": "message-start", "role": "ai"})
+        stream.dispatch(
+            {
+                "event": "content-block-delta",
+                "index": 0,
+                "content_block": {
+                    "type": "tool_call_chunk",
+                    "id": "call_1",
+                    "name": "search",
+                    "args": "null",
+                    "index": 0,
+                },
+            }
+        )
+        stream.dispatch({"event": "message-finish"})
+
+        msg = stream.output
+        assert msg.tool_calls == []
+        assert len(msg.invalid_tool_calls) == 1
+        assert msg.invalid_tool_calls[0]["args"] == "null"
 
     def test_invalid_tool_call_survives_sweep(self) -> None:
         """Regression: finish deletes stale chunk, sweep cannot revive it."""

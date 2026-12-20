@@ -384,21 +384,28 @@ def finalize_tool_call_chunk(
 
     Returns:
         A `ToolCall`, `ServerToolCall`, or `InvalidToolCall` — the
-        latter when `raw_args` is non-empty but not valid JSON.
+        latter when `raw_args` is non-empty but not valid JSON, or when
+        the parsed JSON value is not an object.
     """
     raw = raw_args or "{}"
-    try:
-        parsed = json.loads(raw) if raw else {}
-    except (json.JSONDecodeError, TypeError):
-        invalid = InvalidToolCall(
+
+    def _invalid(reason: str) -> InvalidToolCall:
+        block = InvalidToolCall(
             type="invalid_tool_call",
             id=id_,
             name=name,
             args=raw,
-            error="Failed to parse tool call arguments as JSON",
+            error=reason,
         )
-        invalid.update(extras)  # type: ignore[typeddict-item]
-        return invalid
+        block.update(extras)  # type: ignore[typeddict-item]
+        return block
+
+    try:
+        parsed = json.loads(raw) if raw else {}
+    except (json.JSONDecodeError, TypeError):
+        return _invalid("Failed to parse tool call arguments as JSON")
+    if not isinstance(parsed, dict):
+        return _invalid("Tool call arguments must be a JSON object")
     if finalized_type == "tool_call":
         finalized_tc = ToolCall(
             type="tool_call",
