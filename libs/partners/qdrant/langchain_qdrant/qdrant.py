@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
-from enum import StrEnum
+from enum import Enum
 from itertools import islice
 from operator import itemgetter
 from typing import (
@@ -25,7 +25,7 @@ class QdrantVectorStoreError(Exception):
     """`QdrantVectorStore` related exceptions."""
 
 
-class RetrievalMode(StrEnum):
+class RetrievalMode(str, Enum):  # noqa: UP042
     """Modes for retrieving vectors from Qdrant."""
 
     DENSE = "dense"

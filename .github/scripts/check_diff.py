@@ -151,7 +151,7 @@ def _get_configs_for_single_dir(job: str, dir_: str) -> List[Dict[str, str]]:
         py_versions = ["3.11", "3.12", "3.13", "3.14", "3.15"]
     # langchain-chroma doesn't support Python 3.15 atm
     elif dir_ == "libs/partners/chroma":
-        py_versions = ["3.12", "3.14"]
+        py_versions = ["3.11", "3.14"]
     else:
         py_versions = ["3.11", "3.15"]
 

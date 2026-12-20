@@ -70,6 +70,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "grok-4.20-multi-agent-0309": {
         "name": "Grok 4.20 Multi-Agent",
+        "status": "beta",
         "release_date": "2026-03-09",
         "last_updated": "2026-03-09",
         "open_weights": False,
