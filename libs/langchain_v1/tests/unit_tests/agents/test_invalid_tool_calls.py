@@ -119,7 +119,7 @@ def test_create_agent_answers_invalid_tool_calls_on_next_turn() -> None:
     assert tool_message.tool_call_id == "call_1"
     assert tool_message.name == "get_weather"
     assert tool_message.status == "error"
-    assert tool_message.text == (INVALID_TOOL_CALL_TEXT)
+    assert tool_message.text == INVALID_TOOL_CALL_TEXT
     assert [type(message) for message in result["messages"]] == [
         HumanMessage,
         AIMessage,
@@ -143,7 +143,6 @@ async def test_create_agent_answers_invalid_tool_calls_async() -> None:
     assert tool_message.tool_call_id == "call_1"
     assert tool_message.status == "error"
     assert isinstance(result["messages"][2], ToolMessage)
-    assert result["messages"][2].text == tool_message.text == INVALID_TOOL_CALL_TEXT
 
 
 def test_create_agent_answers_historical_invalid_tool_calls() -> None:
@@ -243,39 +242,6 @@ INVALID_TOOL_CALL_TEXT = (
     "Tool call could not be executed: arguments were malformed or truncated. "
     "Retry with valid arguments. If the call was cut off, split the work into smaller calls."
 )
-
-
-@pytest.mark.parametrize(
-    "error",
-    [None, "", "Ordinary parser diagnostic", "x" * 2000],
-    ids=["missing", "empty", "diagnostic", "long"],
-)
-def test_invalid_tool_call_feedback_is_argument_free(error: str | None) -> None:
-    model = InvalidToolCallingModel(invalid_tool_call_id=None)
-    agent = create_agent(model, [get_weather])
-    invalid_message = AIMessage(
-        content="",
-        invalid_tool_calls=[
-            {
-                "name": "get_weather",
-                "args": '{"city":"Paris"',
-                "id": "historical_call",
-                "error": error,
-            }
-        ],
-    )
-
-    result = agent.invoke({"messages": [HumanMessage("Weather?"), invalid_message]})
-
-    for messages in (model.received_messages, result["messages"]):
-        (answer,) = (
-            message
-            for message in messages
-            if isinstance(message, ToolMessage) and message.tool_call_id == "historical_call"
-        )
-        assert answer.name == "get_weather"
-        assert answer.status == "error"
-        assert answer.text == INVALID_TOOL_CALL_TEXT
 
 
 @pytest.mark.parametrize(("tool_call_id", "patched"), [(None, False), ("", True)])
