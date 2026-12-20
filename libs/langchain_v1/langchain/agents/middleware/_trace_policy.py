@@ -1,10 +1,11 @@
-"""Process-global default `TracePolicy` for agent middleware.
+"""Process-global default `TracePolicy` for agent spans.
 
-`TracePolicy` (from langgraph) shapes what a middleware hook span records. This module
-adds a process-wide default that individual middleware override via their own
-`trace_policy` attribute. Set it once at startup with `configure_trace_policy`; the
-default is read at span-creation time, so it applies to agents built before or after
-the call.
+`TracePolicy` (from langgraph) shapes what a span records. This module adds a
+process-wide default for the spans `create_agent` produces: middleware hook spans,
+where individual middleware override it via their own `trace_policy` attribute, and
+the agent's `model` node span. Set it once at startup with `configure_trace_policy`;
+the default is read at span-creation time, so it applies to agents built before or
+after the call.
 """
 
 from __future__ import annotations
@@ -20,10 +21,15 @@ _DEFAULT_TRACE_POLICY: TracePolicy | None = None
 
 
 def configure_trace_policy(policy: TracePolicy | None) -> None:
-    """Set the process-wide default `TracePolicy` for agent middleware hook spans.
+    """Set the process-wide default `TracePolicy` for agent spans.
+
+    Applies to middleware hook spans and to the agent's `model` node span, which
+    would otherwise record the full agent state on every model call. The chat model
+    call inside that node keeps its own span and payload.
 
     Call once at startup. A middleware's own `trace_policy` overrides this wholesale
-    (no field-level merge). Pass `None` to clear the default.
+    for that middleware's hook spans (no field-level merge). Pass `None` to clear the
+    default.
     """
     global _DEFAULT_TRACE_POLICY  # noqa: PLW0603 - process-wide default, set once at startup
     _DEFAULT_TRACE_POLICY = policy
@@ -54,7 +60,11 @@ def _resolved_transform(
 
 
 def _node_trace_policy(mw_policy: TracePolicy | None) -> TracePolicy:
-    """Build the resolver-backed `TracePolicy` for a middleware's node hook."""
+    """Build the resolver-backed `TracePolicy` for an agent graph node.
+
+    Pass a middleware's `trace_policy` for its node hooks, or `None` for a node that
+    follows the process-wide default alone.
+    """
     return TracePolicy(
         process_inputs=_resolved_transform(mw_policy, "process_inputs"),
         process_outputs=_resolved_transform(mw_policy, "process_outputs"),
