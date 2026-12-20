@@ -116,6 +116,7 @@ Factory functions offer benefits such as:
 - No need to manually specify the `type` field
 """
 
+from functools import cache
 from typing import Any, Literal, NotRequired, get_args, get_type_hints
 
 from typing_extensions import TypedDict
@@ -910,10 +911,14 @@ If a block has a type not in this set, it is considered to be provider-specific.
 """
 
 
+@cache
 def _get_data_content_block_types() -> tuple[str, ...]:
     """Get type literals from DataContentBlock union members dynamically.
 
     Example: ("image", "video", "audio", "text-plain", "file")
+
+    The result is cached: the union is fixed once this module is imported, and
+    `is_data_content_block` runs once per content block when requests are formatted.
 
     Note that old style multimodal blocks type literals with new style blocks.
     Specifically, "image", "audio", and "file".
