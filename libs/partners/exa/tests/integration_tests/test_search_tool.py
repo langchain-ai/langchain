@@ -1,7 +1,7 @@
 """Integration tests for Exa search tool."""
 
 from langchain_exa import (
-    ExaSearchResults,  # type: ignore[import-not-found, import-not-found]
+    ExaSearchResults,  # type: ignore[import-not-found]
 )
 
 

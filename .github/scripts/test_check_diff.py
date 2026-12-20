@@ -11,6 +11,15 @@ class TestPythonVersions(unittest.TestCase):
             ["3.11", "3.12", "3.13", "3.14", "3.15"],
         )
 
+    def test_chroma_runs_minimum_without_python_315(self) -> None:
+        for job in ("test", "lint", "compile-integration-tests"):
+            with self.subTest(job=job):
+                configs = _get_configs_for_single_dir(job, "libs/partners/chroma")
+                self.assertEqual(
+                    [config["python-version"] for config in configs],
+                    ["3.11", "3.14"],
+                )
+
     def test_other_packages_run_min_and_max(self) -> None:
         for package in ("openai", "perplexity", "anthropic"):
             for job in ("test", "lint", "compile-integration-tests"):
@@ -20,5 +29,5 @@ class TestPythonVersions(unittest.TestCase):
                     )
                     self.assertEqual(
                         [config["python-version"] for config in configs],
-                        ["3.11", "3.14"],
+                        ["3.11", "3.15"],
                     )

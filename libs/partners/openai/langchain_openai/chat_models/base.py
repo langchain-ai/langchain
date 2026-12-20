@@ -5102,8 +5102,8 @@ def _convert_chat_completions_blocks_to_responses(
             new_block["prompt_cache_breakpoint"] = block["prompt_cache_breakpoint"]
         return new_block
     if block["type"] == "image_url":
-        # chat api: {"type": "image_url", "image_url": {"url": "...", "detail": "..."}}  # noqa: E501
-        # responses api: {"type": "input_image", "image_url": "...", "detail": "..."}  # noqa: E501
+        # chat api: {"type": "image_url", "image_url": {"url": "...", "detail": "..."}}
+        # responses api: {"type": "input_image", "image_url": "...", "detail": "..."}
         new_block = {
             "type": "input_image",
             "image_url": block["image_url"]["url"],

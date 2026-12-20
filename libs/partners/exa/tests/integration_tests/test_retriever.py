@@ -1,7 +1,7 @@
 """Integration tests for `ExaSearchRetriever`."""
 
 from langchain_core.documents import (
-    Document,  # type: ignore[import-not-found, import-not-found]
+    Document,  # type: ignore[import-not-found]
 )
 
 from langchain_exa import ExaSearchRetriever
