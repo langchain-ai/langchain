@@ -297,19 +297,25 @@ def generate_from_stream(stream: Iterator[ChatGenerationChunk]) -> ChatResult:
 
     """
     generation = next(stream, None)
-    if generation:
-        generation += list(stream)
     if generation is None:
         msg = "No generations found in stream."
         raise ValueError(msg)
-    message = generation.message
-    if isinstance(message, AIMessageChunk) and message.chunk_position != "last":
-        # The stream has ended, so its tool call arguments are final.
-        message += AIMessageChunk(content="", chunk_position="last")
+    chunks = list(stream)
+    last_message = chunks[-1].message if chunks else generation.message
+    if (
+        isinstance(last_message, AIMessageChunk)
+        and last_message.chunk_position != "last"
+    ):
+        chunks.append(
+            ChatGenerationChunk(
+                message=AIMessageChunk(content="", chunk_position="last")
+            )
+        )
+    generation += chunks
     return ChatResult(
         generations=[
             ChatGeneration(
-                message=message_chunk_to_message(message),
+                message=message_chunk_to_message(generation.message),
                 generation_info=generation.generation_info,
             )
         ]
