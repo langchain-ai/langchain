@@ -51,7 +51,7 @@ test_integration = []
 lint = ["ruff>=0.17.8,<0.18.0"]
 dev = []
 typing = [
-    "ty>=1.5.0,<1.6.0",
+    "ty>=1.5.0",
 ]
 
 [tool.uv]
