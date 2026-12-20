@@ -56,6 +56,12 @@ Only keys that are strictly for LangSmith tracing bookkeeping should be added.
 """
 
 
+# Key in `Run.extra` that is `False` when a run's inputs changed after the run was
+# posted, so they must be sent again when it ends. Shared with LangSmith, whose
+# `RunTree.set` and `RunTree.add_inputs` write the same key.
+_INPUTS_SENT_KEY = "inputs_is_truthy"
+
+
 def log_error_once(method: str, exception: Exception) -> None:
     """Log an error once.
 
@@ -375,7 +381,11 @@ class LangChainTracer(BaseTracer):
         if run.extra.get("__disabled"):
             return
         try:
-            run.patch(exclude_inputs=run.extra.get("inputs_is_truthy", False))
+            # Inputs were sent when the run was posted. Send them again only when
+            # they were replaced afterwards; otherwise follow LangSmith's default,
+            # which leaves them out of the update.
+            resend_inputs = run.extra.get(_INPUTS_SENT_KEY) is False
+            run.patch(exclude_inputs=False if resend_inputs else None)
         except Exception as e:
             # Errors are swallowed by the thread executor so we need to log them here
             log_error_once("patch", e)
@@ -436,6 +446,30 @@ class LangChainTracer(BaseTracer):
     def _on_llm_error(self, run: Run) -> None:
         """Process the LLM Run upon error."""
         self._update_run_single(run)
+
+    @override
+    def _complete_chain_run(
+        self,
+        outputs: dict[str, Any],
+        run_id: UUID,
+        inputs: dict[str, Any] | None = None,
+    ) -> Run:
+        chain_run = super()._complete_chain_run(outputs, run_id, inputs)
+        if inputs is not None:
+            chain_run.extra[_INPUTS_SENT_KEY] = False
+        return chain_run
+
+    @override
+    def _errored_chain_run(
+        self,
+        error: BaseException,
+        inputs: dict[str, Any] | None,
+        run_id: UUID,
+    ) -> Run:
+        chain_run = super()._errored_chain_run(error, inputs, run_id)
+        if inputs is not None:
+            chain_run.extra[_INPUTS_SENT_KEY] = False
+        return chain_run
 
     def _on_chain_start(self, run: Run) -> None:
         """Process the Chain Run upon start."""
