@@ -184,12 +184,12 @@ def test_batch() -> None:
     runnable_with_single = runnable.with_fallbacks(
         [runnable], exception_key="exception"
     )
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ValueError, match="missing exception"):
         runnable_with_single.batch([{"text": "foo"}, {"text": "bar"}, {"text": "baz"}])
     actual = runnable_with_single.batch(
         [{"text": "foo"}, {"text": "bar"}, {"text": "baz"}], return_exceptions=True
     )
-    expected = ["first", "second", RuntimeError()]
+    expected = ["first", "second", ValueError()]
     _assert_potential_error(actual, expected)
 
     runnable_with_double = runnable.with_fallbacks(
@@ -228,7 +228,7 @@ async def test_abatch() -> None:
     runnable_with_single = runnable.with_fallbacks(
         [runnable], exception_key="exception"
     )
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ValueError, match="missing exception"):
         await runnable_with_single.abatch(
             [
                 {"text": "foo"},
@@ -239,7 +239,7 @@ async def test_abatch() -> None:
     actual = await runnable_with_single.abatch(
         [{"text": "foo"}, {"text": "bar"}, {"text": "baz"}], return_exceptions=True
     )
-    expected = ["first", "second", RuntimeError()]
+    expected = ["first", "second", ValueError()]
     _assert_potential_error(actual, expected)
 
     runnable_with_double = runnable.with_fallbacks(
@@ -263,6 +263,50 @@ async def test_abatch() -> None:
 
     expected = ["first", "second", RuntimeError()]
     _assert_potential_error(actual, expected)
+
+
+class _PrimaryError(ValueError):
+    pass
+
+
+class _FallbackError(RuntimeError):
+    pass
+
+
+def _raise_primary(_: Any) -> None:
+    msg = "primary failed"
+    raise _PrimaryError(msg)
+
+
+def _raise_fallback(_: Any) -> None:
+    msg = "fallback failed"
+    raise _FallbackError(msg)
+
+
+def test_batch_reports_primary_error_when_all_fallbacks_fail() -> None:
+    runnable = RunnableLambda(_raise_primary).with_fallbacks(
+        [RunnableLambda(_raise_fallback)]
+    )
+
+    with pytest.raises(_PrimaryError, match="primary failed"):
+        runnable.batch([1])
+
+    result = runnable.batch([1], return_exceptions=True)
+    assert len(result) == 1
+    assert isinstance(result[0], _PrimaryError)
+
+
+async def test_abatch_reports_primary_error_when_all_fallbacks_fail() -> None:
+    runnable = RunnableLambda(_raise_primary).with_fallbacks(
+        [RunnableLambda(_raise_fallback)]
+    )
+
+    with pytest.raises(_PrimaryError, match="primary failed"):
+        await runnable.abatch([1])
+
+    result = await runnable.abatch([1], return_exceptions=True)
+    assert len(result) == 1
+    assert isinstance(result[0], _PrimaryError)
 
 
 def _generate(_: Iterator[Any]) -> Iterator[str]:

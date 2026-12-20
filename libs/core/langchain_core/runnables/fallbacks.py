@@ -337,7 +337,7 @@ class RunnableWithFallbacks(RunnableSerializable[Input, Output]):
                 elif isinstance(output, self.exceptions_to_handle):
                     if self.exception_key:
                         input_[self.exception_key] = output  # type: ignore[index]
-                    handled_exceptions[i] = output
+                    handled_exceptions.setdefault(i, output)
                 else:
                     run_managers[i].on_chain_end(output)
                     to_return[i] = output
@@ -436,7 +436,7 @@ class RunnableWithFallbacks(RunnableSerializable[Input, Output]):
                 elif isinstance(output, self.exceptions_to_handle):
                     if self.exception_key:
                         input_[self.exception_key] = output  # type: ignore[index]
-                    handled_exceptions[i] = output
+                    handled_exceptions.setdefault(i, output)
                 else:
                     to_return[i] = output
                     await run_managers[i].on_chain_end(output)
