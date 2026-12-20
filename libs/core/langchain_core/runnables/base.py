@@ -5754,6 +5754,77 @@ class RunnableEach(RunnableEachBase[Input, Output]):
     """
 
     @override
+    def batch(
+        self,
+        inputs: list[Sequence[Input]],
+        config: RunnableConfig | list[RunnableConfig] | None = None,
+        *,
+        return_exceptions: bool = False,
+        **kwargs: Any | None,
+    ) -> list[list[Output]]:
+        configs = get_config_list(config, len(inputs))
+        limit = configs[0].get("max_concurrency") if configs else None
+        if not inputs or limit is None or len(inputs) == 1:
+            return super().batch(
+                inputs, config, return_exceptions=return_exceptions, **kwargs
+            )
+
+        # The outer inputs run in parallel, at most max_concurrency at a time.
+        # Each inner batch runs its items one at a time, so nested batches share
+        # one concurrency budget instead of multiplying it.
+        inner_configs = [patch_config(c, max_concurrency=1) for c in configs]
+
+        def invoke(
+            input_: Sequence[Input], config: RunnableConfig
+        ) -> list[Output] | Exception:
+            if return_exceptions:
+                try:
+                    return self.invoke(input_, config, **kwargs)
+                except Exception as e:
+                    return e
+            else:
+                return self.invoke(input_, config, **kwargs)
+
+        with get_executor_for_config(configs[0]) as executor:
+            return cast(
+                "list[list[Output]]", list(executor.map(invoke, inputs, inner_configs))
+            )
+
+    @override
+    async def abatch(
+        self,
+        inputs: list[Sequence[Input]],
+        config: RunnableConfig | list[RunnableConfig] | None = None,
+        *,
+        return_exceptions: bool = False,
+        **kwargs: Any | None,
+    ) -> list[list[Output]]:
+        configs = get_config_list(config, len(inputs))
+        limit = configs[0].get("max_concurrency") if configs else None
+        if not inputs or limit is None:
+            return await super().abatch(
+                inputs, config, return_exceptions=return_exceptions, **kwargs
+            )
+
+        # See batch(): the outer inputs are limited by max_concurrency and each
+        # inner batch runs its items one at a time.
+        inner_configs = [patch_config(c, max_concurrency=1) for c in configs]
+
+        async def ainvoke(
+            value: Sequence[Input], config: RunnableConfig
+        ) -> list[Output] | Exception:
+            if return_exceptions:
+                try:
+                    return await self.ainvoke(value, config, **kwargs)
+                except Exception as e:
+                    return e
+            else:
+                return await self.ainvoke(value, config, **kwargs)
+
+        coros = map(ainvoke, inputs, inner_configs)
+        return await gather_with_concurrency(limit, *coros)
+
+    @override
     def get_name(self, suffix: str | None = None, *, name: str | None = None) -> str:
         name = name or self.name or f"RunnableEach<{self.bound.get_name()}>"
         return super().get_name(suffix, name=name)
