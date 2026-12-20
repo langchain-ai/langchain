@@ -5636,6 +5636,65 @@ async def test_atransform_of_runnable_lambda_with_dicts() -> None:
     assert chunks == [{"foo": "n"}]
 
 
+def test_transform_of_runnable_lambda_with_empty_input() -> None:
+    """An empty input stream should complete without invoking the lambda."""
+    calls: list[Any] = []
+
+    def func(x: Any) -> Any:
+        calls.append(x)
+        return x
+
+    runnable = RunnableLambda(func)
+    assert list(runnable.transform(iter([]))) == []
+    assert calls == []
+
+    # An empty stream should also stay empty inside a sequence.
+    assert list((runnable | runnable).transform(iter([]))) == []
+    assert calls == []
+
+
+async def test_atransform_of_runnable_lambda_with_empty_input() -> None:
+    """An empty async input stream should complete without invoking the lambda."""
+    calls: list[Any] = []
+
+    async def func(x: Any) -> Any:
+        calls.append(x)
+        return x
+
+    runnable = RunnableLambda(func)
+
+    async def empty_input() -> AsyncIterator[Any]:
+        if False:
+            yield None
+
+    assert [chunk async for chunk in runnable.atransform(empty_input())] == []
+    assert calls == []
+
+    assert [
+        chunk async for chunk in (runnable | runnable).atransform(empty_input())
+    ] == []
+    assert calls == []
+
+
+async def test_atransform_of_sync_generator_runnable_lambda_with_empty_input() -> None:
+    """A sync-only generator should still fail its async mode check on empty input."""
+
+    def func(x: Any) -> Iterator[Any]:
+        yield x
+
+    runnable = RunnableLambda(func)
+
+    async def empty_input() -> AsyncIterator[Any]:
+        if False:
+            yield None
+
+    with pytest.raises(
+        TypeError,
+        match="Cannot stream from a generator function asynchronously",
+    ):
+        [chunk async for chunk in runnable.atransform(empty_input())]
+
+
 def test_default_transform_with_dicts() -> None:
     """Test that default transform works with dicts."""
 
