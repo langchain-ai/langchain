@@ -1629,7 +1629,13 @@ def create_agent(
         )
 
     # Use sync or async based on model capabilities
-    graph.add_node("model", RunnableCallable(model_node, amodel_node, trace=False))
+    # The `model` node belongs to no middleware, so its span follows the process-wide
+    # default set with `configure_trace_policy`.
+    graph.add_node(
+        "model",
+        RunnableCallable(model_node, amodel_node, trace=False),
+        trace_policy=_node_trace_policy(None),
+    )
 
     # Only add tools node if we have tools
     if tool_node is not None:
