@@ -106,7 +106,7 @@ def _cosine_similarity(x: Matrix, y: Matrix) -> npt.NDArray[np.floating]:
 
     x = np.array(x, dtype=np.float32)
     y = np.array(y, dtype=np.float32)
-    return 1 - np.array(simd.cdist(x, y, metric="cosine"), dtype=np.float32)
+    return 1 - np.array(simd.cdist(x, y, metric="cosine"), dtype=np.float64)
 
 
 def maximal_marginal_relevance(
