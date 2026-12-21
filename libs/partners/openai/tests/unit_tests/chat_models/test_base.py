@@ -231,6 +231,7 @@ def test_profile_mid_conversation_tools_follow_responses_api(
     assert model.profile
     assert model.profile["mid_conversation_tools"] is expected
     assert model.profile["mid_conversation_system_messages"] is True
+    assert "mid_conversation_reasoning_effort" not in model.profile
 
 
 def test_function_message_dict_to_function_message() -> None:
@@ -6002,13 +6003,14 @@ def test_unrecognized_block_forwarded_on_chat_completions(role: str) -> None:
     ]
 
 
-def test_configuration_update_block_becomes_input_item() -> None:
-    """A `configuration_update` block is hoisted out of the message content.
-
-    The Responses API expects it as a top-level input item preceding the message
-    it applies to, not as a content block nested inside one.
-    """
-    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+@pytest.mark.parametrize("use_responses_api", [True, None])
+def test_configuration_update_block_becomes_input_item(
+    use_responses_api: bool | None,
+) -> None:
+    """Call-time reasoning can select Responses without tools."""
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=use_responses_api)
+    assert llm.profile
+    assert llm.profile["mid_conversation_reasoning_effort"] is True
     payload = llm._get_request_payload(
         [
             HumanMessage(
@@ -6017,9 +6019,11 @@ def test_configuration_update_block_becomes_input_item() -> None:
                     {"type": "text", "text": "Hello"},
                 ]
             )
-        ]
+        ],
+        reasoning={"effort": "low"},
     )
 
+    assert payload["reasoning"] == {"effort": "low"}
     assert payload["input"] == [
         {"type": "configuration_update", "reasoning": {"effort": "high"}},
         {

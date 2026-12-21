@@ -747,12 +747,12 @@ def test_ls_params_uses_codex_provider_tag() -> None:
 
 
 def test_profile_declares_no_mid_conversation_capabilities() -> None:
-    """System text is flattened into one leading developer message."""
-    model = _build_model(model="gpt-5.6")
+    model = _build_model(model="gpt-6.2-sol")
 
     assert model.profile
     assert model.profile["mid_conversation_system_messages"] is False
     assert model.profile["mid_conversation_tools"] is False
+    assert "mid_conversation_reasoning_effort" not in model.profile
 
 
 def test_is_not_serializable_due_to_live_token_provider() -> None:
