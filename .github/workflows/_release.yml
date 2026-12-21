@@ -212,7 +212,9 @@ jobs:
           import sys
           import tomllib
           import urllib.error
-          import urllib.request
+
+          sys.path.insert(0, os.path.join(os.environ["GITHUB_WORKSPACE"], ".github", "scripts"))
+          from pypi_fetch import fetch_pypi_bytes
 
           with open("pyproject.toml", "rb") as f:
               data = tomllib.load(f)
@@ -242,10 +244,11 @@ jobs:
           # means the version is already published, 404 means it's available
           # (including the first-ever release of a new package). Only the status
           # code is used, so a malicious or malformed response body can't mislead us.
+          # Timeouts and 429/5xx are retried; a 404 is never retried.
           url = f"https://pypi.org/pypi/{pkg_name}/{version}/json"
           try:
-              with urllib.request.urlopen(url, timeout=10):
-                  already_published = True
+              fetch_pypi_bytes(url)
+              already_published = True
           except urllib.error.HTTPError as err:
               if err.code == 404:
                   already_published = False
@@ -256,12 +259,13 @@ jobs:
                       f"{pkg_name}=={version} exists; cannot verify, aborting."
                   )
                   sys.exit(1)
-          except urllib.error.URLError as err:
+          except OSError as err:
               # Fail closed: if PyPI is unreachable we must not assume the version
-              # is free, or we risk re-publishing an existing release.
+              # is free, or we risk re-publishing an existing release. `OSError`
+              # covers both `URLError` and read timeouts.
               print(
                   f"::error::Could not reach PyPI to verify {pkg_name}=={version} "
-                  f"({err.reason}); cannot verify, aborting."
+                  f"({err}); cannot verify, aborting."
               )
               sys.exit(1)
 
@@ -750,13 +754,14 @@ jobs:
           import re
           import sys
           import urllib.error
-          import urllib.request
+
+          sys.path.insert(0, os.path.join(os.environ["GITHUB_WORKSPACE"], ".github", "scripts"))
+          from pypi_fetch import fetch_pypi_bytes
 
           package_name = os.environ["PACKAGE_NAME"]
           url = f"https://pypi.org/pypi/{package_name}/json"
           try:
-              with urllib.request.urlopen(url, timeout=10) as response:
-                  data = json.load(response)
+              data = json.loads(fetch_pypi_bytes(url))
           except urllib.error.HTTPError as err:
               print(
                   f"::error::PyPI returned HTTP {err.code} listing {package_name} "
@@ -764,10 +769,10 @@ jobs:
                   file=sys.stderr,
               )
               sys.exit(1)
-          except urllib.error.URLError as err:
+          except OSError as err:
               print(
                   f"::error::Could not reach PyPI to list {package_name} releases "
-                  f"({err.reason}); cannot determine latest version, aborting.",
+                  f"({err}); cannot determine latest version, aborting.",
                   file=sys.stderr,
               )
               sys.exit(1)
