@@ -713,7 +713,6 @@ class ChatMistralAI(BaseChatModel):
         """Get the default parameters for calling the API."""
         defaults = {
             "model": self.model,
-            "temperature": self.temperature,
             "max_tokens": self.max_tokens,
             "top_p": self.top_p,
             "random_seed": self.random_seed,
@@ -721,6 +720,12 @@ class ChatMistralAI(BaseChatModel):
             "reasoning_effort": self.reasoning_effort,
             **self.model_kwargs,
         }
+        # Mistral 5 Flash and Nano reject the legacy 0.7 default. Only send
+        # temperature for these models when the caller explicitly sets it.
+        if self.model not in {"mistral-5-flash", "mistral-5-nano"} or (
+            "temperature" in self.model_fields_set
+        ):
+            defaults["temperature"] = self.temperature
         return {k: v for k, v in defaults.items() if v is not None}
 
     def _get_ls_params(
@@ -732,8 +737,9 @@ class ChatMistralAI(BaseChatModel):
             ls_provider="mistral",
             ls_model_name=params.get("model", self.model),
             ls_model_type="chat",
-            ls_temperature=params.get("temperature", self.temperature),
         )
+        if (ls_temperature := params.get("temperature")) is not None:
+            ls_params["ls_temperature"] = ls_temperature
         if ls_max_tokens := params.get("max_tokens", self.max_tokens):
             ls_params["ls_max_tokens"] = ls_max_tokens
         if ls_stop := stop or self.stop or params.get("stop", None):
