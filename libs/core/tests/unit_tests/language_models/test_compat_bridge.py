@@ -13,6 +13,7 @@ from langchain_core.language_models._compat_bridge import (
     achunks_to_events,
     amessage_to_events,
     chunks_to_events,
+    finalize_tool_call_chunk,
     message_to_events,
 )
 from langchain_core.language_models.chat_model_stream import (
@@ -1793,3 +1794,26 @@ def test_lifecycle_validator_message_to_events_roundtrip() -> None:
     )
     events = list(message_to_events(msg))
     assert_valid_event_stream(events)
+
+
+@pytest.mark.parametrize(
+    "raw_args",
+    ['[1, 2]', '"hello"', "42", "true", "null"],
+)
+def test_finalize_tool_call_chunk_non_dict_args(raw_args: str) -> None:
+    """Valid JSON that is not an object becomes `invalid_tool_call`.
+
+    `ToolCall.args` must be a dict; accepting e.g. a JSON array here
+    surfaces later as an `AIMessage` ValidationError.
+    """
+    result = finalize_tool_call_chunk(
+        raw_args=raw_args,
+        id_="call-1",
+        name="search",
+        extras={},
+        finalized_type="tool_call",
+    )
+    invalid = cast("InvalidToolCall", result)
+    assert invalid["type"] == "invalid_tool_call"
+    assert invalid["args"] == raw_args
+    assert invalid["error"] == "Tool call arguments must be a JSON object"
