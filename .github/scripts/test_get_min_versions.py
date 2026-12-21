@@ -95,6 +95,7 @@ def test_pypi_session_retries_transient_failures() -> None:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     retry = get_min_versions._PYPI_RETRY.new(backoff_factor=0)
     session = get_min_versions._PYPI_SESSION
+    original_http_adapter = session.get_adapter("http://")
     session.mount("http://", HTTPAdapter(max_retries=retry))
     try:
         url = f"http://127.0.0.1:{server.server_port}/pypi/pkg/json"
@@ -103,5 +104,5 @@ def test_pypi_session_retries_transient_failures() -> None:
         assert list(response.json()["releases"]) == ["1.0.0", "1.1.0"]
         assert len(calls) == 3
     finally:
-        session.adapters.pop("http://", None)
+        session.mount("http://", original_http_adapter)
         server.shutdown()
