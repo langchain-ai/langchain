@@ -7093,6 +7093,36 @@ def test_with_structured_output_raises_on_schema_enforcement_failure(
         structured.invoke("What is 6 x 7?")
 
 
+@pytest.mark.parametrize("include_raw", [False, True])
+def test_with_structured_output_schema_failure_without_tool_call(
+    include_raw: bool,  # noqa: FBT001
+) -> None:
+    """A failed response with no tool call reports the schema failure.
+
+    Without this, the missing tool call fails first with the thinking warning,
+    and `include_raw` raises instead of returning the raw message.
+    """
+    llm = ChatAnthropic(model="claude-sonnet-5-6")
+    raw_response = MagicMock()
+    raw_response.parse.return_value = _schema_failure_message()
+    with pytest.warns(UserWarning, match="method='json_schema'"):
+        structured = llm.with_structured_output(
+            _RefusalSchema, method="function_calling", include_raw=include_raw
+        )
+
+    with patch.object(ChatAnthropic, "_create", return_value=raw_response):
+        if include_raw:
+            result = structured.invoke("What is 6 x 7?")
+            assert isinstance(result, dict)
+            assert result["parsed"] is None
+            assert "schema_enforcement_failed" in str(result["parsing_error"])
+        else:
+            with pytest.raises(
+                OutputParserException, match="schema_enforcement_failed"
+            ):
+                structured.invoke("What is 6 x 7?")
+
+
 def test_with_structured_output_include_raw_reports_schema_enforcement_failure() -> (
     None
 ):

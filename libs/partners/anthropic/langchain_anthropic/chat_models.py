@@ -3044,8 +3044,13 @@ class ChatAnthropic(BaseChatModel):
         )
 
         def _raise_if_no_tool_calls(message: AIMessage) -> AIMessage:
-            refused = message.response_metadata.get("stop_reason") == "refusal"
-            if not message.tool_calls and not refused:
+            # Refusals and schema enforcement failures are reported by the
+            # parser step, which also keeps `include_raw` from raising.
+            stop_reason = message.response_metadata.get("stop_reason")
+            if not message.tool_calls and stop_reason not in (
+                "refusal",
+                "schema_enforcement_failed",
+            ):
                 raise OutputParserException(thinking_admonition)
             return message
 
