@@ -53,20 +53,9 @@ from langchain_core.messages.ai import (
     UsageMetadata,
 )
 from langchain_core.messages.tool import tool_call_chunk as create_tool_call_chunk
-from langchain_core.output_parsers import (
-    JsonOutputKeyToolsParser,
-    JsonOutputParser,
-    PydanticOutputParser,
-    PydanticToolsParser,
-)
 from langchain_core.output_parsers.base import OutputParserLike
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
-from langchain_core.runnables import (
-    Runnable,
-    RunnableGenerator,
-    RunnableMap,
-    RunnablePassthrough,
-)
+from langchain_core.runnables import Runnable, RunnableMap, RunnablePassthrough
 from langchain_core.tools import BaseTool
 from langchain_core.utils import from_env, get_pydantic_field_names
 from langchain_core.utils._gateway import (
@@ -116,7 +105,13 @@ from langchain_anthropic._stream_timeout import (
     _validate_stream_chunk_timeout,
 )
 from langchain_anthropic.data._profiles import _PROFILES
-from langchain_anthropic.output_parsers import extract_tool_calls
+from langchain_anthropic.output_parsers import (
+    _JsonOutputKeyToolsParser,
+    _JsonOutputParser,
+    _PydanticOutputParser,
+    _PydanticToolsParser,
+    extract_tool_calls,
+)
 
 _message_type_lookups = {
     "human": "user",
@@ -3401,12 +3396,12 @@ class ChatAnthropic(BaseChatModel):
                 )
 
             if isinstance(schema, type) and is_basemodel_subclass(schema):
-                output_parser: OutputParserLike = PydanticToolsParser(
+                output_parser: OutputParserLike = _PydanticToolsParser(
                     tools=[schema],
                     first_tool_only=True,
                 )
             else:
-                output_parser = JsonOutputKeyToolsParser(
+                output_parser = _JsonOutputKeyToolsParser(
                     key_name=tool_name,
                     first_tool_only=True,
                 )
@@ -3421,9 +3416,9 @@ class ChatAnthropic(BaseChatModel):
                 },
             )
             if isinstance(schema, type) and is_basemodel_subclass(schema):
-                output_parser = PydanticOutputParser(pydantic_object=schema)
+                output_parser = _PydanticOutputParser(pydantic_object=schema)
             else:
-                output_parser = JsonOutputParser()
+                output_parser = _JsonOutputParser()
         else:
             error_message = (
                 f"Unrecognized structured output method '{method}'. "
@@ -3431,18 +3426,9 @@ class ChatAnthropic(BaseChatModel):
             )
             raise ValueError(error_message)
 
-        # Check `stop_reason` before parsing: a response that failed schema
-        # enforcement can still hold JSON or tool calls that look valid.
-        checked_parser: Runnable = (
-            RunnableGenerator(
-                _raise_on_schema_enforcement_failure,
-                _araise_on_schema_enforcement_failure,
-            )
-            | output_parser
-        )
         if include_raw:
             parser_assign = RunnablePassthrough.assign(
-                parsed=itemgetter("raw") | checked_parser,
+                parsed=itemgetter("raw") | output_parser,
                 parsing_error=lambda _: None,
             )
             parser_none = RunnablePassthrough.assign(parsed=lambda _: None)
@@ -3451,7 +3437,7 @@ class ChatAnthropic(BaseChatModel):
                 exception_key="parsing_error",
             )
             return RunnableMap(raw=llm) | parser_with_fallback
-        return llm | checked_parser
+        return llm | output_parser
 
     def get_num_tokens_from_messages(
         self,
@@ -3732,40 +3718,6 @@ def _convert_to_anthropic_output_config_format(schema: dict | type) -> dict[str,
         # TypedDict
         json_schema = transform_schema(convert_to_json_schema(schema))
     return {"type": "json_schema", "schema": json_schema}
-
-
-def _check_schema_enforcement(message: BaseMessage) -> None:
-    """Raise if the API stopped because output didn't match the requested schema.
-
-    Claude Opus 5.6 and Claude Sonnet 5.6 can end a structured output or strict
-    tool response with `stop_reason="schema_enforcement_failed"`. The response
-    should be discarded; sending the same request again can succeed.
-    """
-    if message.response_metadata.get("stop_reason") == "schema_enforcement_failed":
-        msg = (
-            "The model's output did not match the requested schema "
-            "(`stop_reason='schema_enforcement_failed'`). Discard this response; "
-            "retrying the request can succeed."
-        )
-        raise OutputParserException(msg, llm_output=message.text)
-
-
-def _raise_on_schema_enforcement_failure(
-    messages: Iterator[BaseMessage],
-) -> Iterator[BaseMessage]:
-    """Pass messages through, raising on a schema enforcement failure."""
-    for message in messages:
-        _check_schema_enforcement(message)
-        yield message
-
-
-async def _araise_on_schema_enforcement_failure(
-    messages: AsyncIterator[BaseMessage],
-) -> AsyncIterator[BaseMessage]:
-    """Async version of `_raise_on_schema_enforcement_failure`."""
-    async for message in messages:
-        _check_schema_enforcement(message)
-        yield message
 
 
 _FINISH_REASONS: dict[str, str] = {
