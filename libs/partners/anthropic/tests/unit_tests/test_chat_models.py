@@ -7158,11 +7158,18 @@ def test_with_structured_output_stream_raises_on_schema_enforcement_failure() ->
         )
     )
 
+    yielded: list[Any] = []
     with (
         patch.object(ChatAnthropic, "_stream", return_value=iter(chunks)),
         pytest.raises(OutputParserException, match="schema_enforcement_failed"),
     ):
-        list(structured.stream("What is 6 x 7?"))
+        # `extend` keeps the items it consumed before the stream raised.
+        yielded.extend(structured.stream("What is 6 x 7?"))
+
+    # Partial output streams before the final chunk carries the stop reason,
+    # so streamed values are unverified until the stream ends.
+    assert yielded
+    assert yielded[-1] == {"answer": "42"}
 
 
 def test_langsmith_gateway_context_headers() -> None:

@@ -3302,12 +3302,24 @@ class ChatAnthropic(BaseChatModel):
 
                 If the model refuses, `ModelRefusalError` is raised, or returned as
                 `'parsing_error'` when `include_raw` is `True`.
+
+                If the API stops with `stop_reason='schema_enforcement_failed'`,
+                `OutputParserException` is raised, or returned as
+                `'parsing_error'` when `include_raw` is `True`. Retrying the
+                request can succeed.
+
+                !!! warning "Streamed values are unverified until the stream ends"
+
+                    The stop reason arrives on the last chunk, so `stream` and
+                    `astream` can yield partial or complete objects before
+                    raising. Wait for the stream to finish before acting on what
+                    it yielded, or use `invoke` / `ainvoke`.
             method: The structured output method to use. Options are:
 
                 - `'function_calling'` (default): Use forced tool calling to get
                     structured output. When `thinking` is enabled, or on models
-                    that don't support forced tool use (Claude Opus 5.5, Claude
-                    Fable 5.1, Claude Sonnet 5.5), the tool call isn't forced,
+                    that don't support forced tool use (such as Claude Opus 5.6,
+                    Claude Sonnet 5.6 and Claude Fable 5.2), the tool call isn't forced,
                     and a missing tool call raises `OutputParserException`
                     (`ModelRefusalError` if the model refused).
                 - `'json_schema'`: Use Claude's dedicated
