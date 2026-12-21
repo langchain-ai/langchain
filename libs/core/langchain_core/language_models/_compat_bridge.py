@@ -353,6 +353,9 @@ def _accumulate(state: CompatBlock | None, delta: CompatBlock) -> CompatBlock:
     return state
 
 
+_PARSE_FAILED = object()
+
+
 def finalize_tool_call_chunk(
     *,
     raw_args: str | None,
@@ -390,12 +393,18 @@ def finalize_tool_call_chunk(
     try:
         parsed = json.loads(raw) if raw else {}
     except (json.JSONDecodeError, TypeError):
+        parsed = _PARSE_FAILED
+    if not isinstance(parsed, dict):
         invalid = InvalidToolCall(
             type="invalid_tool_call",
             id=id_,
             name=name,
             args=raw,
-            error="Failed to parse tool call arguments as JSON",
+            error=(
+                "Failed to parse tool call arguments as JSON"
+                if parsed is _PARSE_FAILED
+                else "Tool call arguments must be a JSON object"
+            ),
         )
         invalid.update(extras)  # type: ignore[typeddict-item]
         return invalid
