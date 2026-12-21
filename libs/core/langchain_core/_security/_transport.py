@@ -1,9 +1,14 @@
-"""SSRF-safe httpx transport with DNS resolution and IP pinning."""
+"""SSRF-safe HTTP transports with DNS resolution and IP pinning."""
 
 import asyncio
+import os
 import socket
+import ssl
+from typing import TypeVar
 
+import certifi
 import httpx
+import httpx2
 
 from langchain_core._security._exceptions import SSRFBlockedError
 from langchain_core._security._policy import (
@@ -51,68 +56,9 @@ class SSRFSafeTransport(httpx.AsyncBaseTransport):
         self._policy = policy
         self._inner = httpx.AsyncHTTPTransport(**transport_kwargs)  # type: ignore[arg-type]
 
-    # ------------------------------------------------------------------ #
-    # Core request handler
-    # ------------------------------------------------------------------ #
-
-    async def handle_async_request(
-        self,
-        request: httpx.Request,
-    ) -> httpx.Response:
-        hostname = request.url.host or ""
-        scheme = request.url.scheme.lower()
-
-        # 1-3. Scheme, hostname, and pattern checks (reuse sync validator).
-        validate_url_sync(str(request.url), self._policy)
-
-        # Allowed-hosts bypass - skip DNS/IP validation entirely.
-        allowed = {h.lower() for h in _effective_allowed_hosts(self._policy)}
-        if hostname.lower() in allowed:
-            return await self._inner.handle_async_request(request)
-
-        # 4. DNS resolution
-        port = request.url.port or (443 if scheme == "https" else 80)
-        try:
-            addrinfo = await asyncio.to_thread(
-                socket.getaddrinfo,
-                hostname,
-                port,
-                type=socket.SOCK_STREAM,
-            )
-        except socket.gaierror as exc:
-            msg = "DNS resolution failed"
-            raise SSRFBlockedError(msg) from exc
-
-        if not addrinfo:
-            msg = "DNS resolution returned no results"
-            raise SSRFBlockedError(msg)
-
-        # 5. Validate ALL resolved IPs - any blocked means reject.
-        for _family, _type, _proto, _canonname, sockaddr in addrinfo:
-            ip_str: str = sockaddr[0]  # type: ignore[assignment]
-            validate_resolved_ip(ip_str, self._policy)
-
-        # 6. Pin to first resolved IP.
-        pinned_ip = addrinfo[0][4][0]
-
-        # 7. Rewrite URL to use pinned IP, preserving Host header and SNI.
-        pinned_url = request.url.copy_with(host=pinned_ip)
-
-        # Build extensions dict, adding sni_hostname for HTTPS so TLS
-        # certificate validation uses the original hostname.
-        extensions = dict(request.extensions)
-        if scheme == "https":
-            extensions["sni_hostname"] = hostname.encode("ascii")
-
-        pinned_request = httpx.Request(
-            method=request.method,
-            url=pinned_url,
-            headers=request.headers,  # Host header already set to original
-            content=request.content,
-            extensions=extensions,
-        )
-
-        return await self._inner.handle_async_request(pinned_request)
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        request = await _pin_async_request(request, self._policy)
+        return await self._inner.handle_async_request(request)
 
     # ------------------------------------------------------------------ #
     # Lifecycle
@@ -120,11 +66,6 @@ class SSRFSafeTransport(httpx.AsyncBaseTransport):
 
     async def aclose(self) -> None:
         await self._inner.aclose()
-
-
-# ---------------------------------------------------------------------- #
-# Factory
-# ---------------------------------------------------------------------- #
 
 
 class SSRFSafeSyncTransport(httpx.BaseTransport):
@@ -141,62 +82,134 @@ class SSRFSafeSyncTransport(httpx.BaseTransport):
         self._policy = policy
         self._inner = httpx.HTTPTransport(**transport_kwargs)  # type: ignore[arg-type]
 
-    def handle_request(
-        self,
-        request: httpx.Request,
-    ) -> httpx.Response:
-        hostname = request.url.host or ""
-        scheme = request.url.scheme.lower()
-
-        validate_url_sync(str(request.url), self._policy)
-
-        allowed = {h.lower() for h in _effective_allowed_hosts(self._policy)}
-        if hostname.lower() in allowed:
-            return self._inner.handle_request(request)
-
-        port = request.url.port or (443 if scheme == "https" else 80)
-        try:
-            addrinfo = socket.getaddrinfo(
-                hostname,
-                port,
-                type=socket.SOCK_STREAM,
-            )
-        except socket.gaierror as exc:
-            msg = "DNS resolution failed"
-            raise SSRFBlockedError(msg) from exc
-
-        if not addrinfo:
-            msg = "DNS resolution returned no results"
-            raise SSRFBlockedError(msg)
-
-        for _family, _type, _proto, _canonname, sockaddr in addrinfo:
-            ip_str: str = sockaddr[0]  # type: ignore[assignment]
-            validate_resolved_ip(ip_str, self._policy)
-
-        pinned_ip = addrinfo[0][4][0]
-        pinned_url = request.url.copy_with(host=pinned_ip)
-
-        extensions = dict(request.extensions)
-        if scheme == "https":
-            extensions["sni_hostname"] = hostname.encode("ascii")
-
-        pinned_request = httpx.Request(
-            method=request.method,
-            url=pinned_url,
-            headers=request.headers,
-            content=request.content,
-            extensions=extensions,
-        )
-
-        return self._inner.handle_request(pinned_request)
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        return self._inner.handle_request(_pin_request(request, self._policy))
 
     def close(self) -> None:
         self._inner.close()
 
 
-# ---------------------------------------------------------------------- #
-# Factories
-# ---------------------------------------------------------------------- #
+_Request = TypeVar("_Request", httpx.Request, httpx2.Request)
+
+
+def _requires_pinning(
+    request: httpx.Request | httpx2.Request, policy: SSRFPolicy
+) -> bool:
+    validate_url_sync(str(request.url), policy)
+    allowed = {host.lower() for host in _effective_allowed_hosts(policy)}
+    return (request.url.host or "").lower() not in allowed
+
+
+def _resolve_pinned_ip(hostname: str, port: int, policy: SSRFPolicy) -> str:
+    try:
+        addrinfo = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        msg = "DNS resolution failed"
+        raise SSRFBlockedError(msg) from exc
+
+    if not addrinfo:
+        msg = "DNS resolution returned no results"
+        raise SSRFBlockedError(msg)
+    for _, _, _, _, sockaddr in addrinfo:
+        validate_resolved_ip(str(sockaddr[0]), policy)
+    return str(addrinfo[0][4][0])
+
+
+def _rewrite_request(request: _Request, host: str, pinned_ip: str) -> _Request:
+    url = request.url.copy_with(host=pinned_ip)
+    extensions = dict(request.extensions)
+    if request.url.scheme == "https":
+        extensions["sni_hostname"] = (
+            host.encode("ascii") if isinstance(request, httpx.Request) else host
+        )
+    if isinstance(request, httpx.Request):
+        return httpx.Request(
+            request.method,
+            url,
+            headers=request.headers,
+            content=request.content,
+            extensions=extensions,
+        )
+    return httpx2.Request(
+        request.method,
+        url,
+        headers=request.headers,
+        content=request.content,
+        extensions=extensions,
+    )
+
+
+def _pin_request(request: _Request, policy: SSRFPolicy) -> _Request:
+    if not _requires_pinning(request, policy):
+        return request
+    host = request.url.host or ""
+    port = request.url.port or (443 if request.url.scheme == "https" else 80)
+    return _rewrite_request(request, host, _resolve_pinned_ip(host, port, policy))
+
+
+async def _pin_async_request(request: _Request, policy: SSRFPolicy) -> _Request:
+    if not _requires_pinning(request, policy):
+        return request
+    host = request.url.host or ""
+    port = request.url.port or (443 if request.url.scheme == "https" else 80)
+    pinned_ip = await asyncio.to_thread(_resolve_pinned_ip, host, port, policy)
+    return _rewrite_request(request, host, pinned_ip)
+
+
+class _HTTPX2SafeTransport(httpx2.HTTPTransport):
+    def __init__(self, policy: SSRFPolicy, **kwargs: object) -> None:
+        super().__init__(**kwargs)  # type: ignore[arg-type]
+        self._policy = policy
+
+    def handle_request(self, request: httpx2.Request) -> httpx2.Response:
+        return super().handle_request(_pin_request(request, self._policy))
+
+
+class _HTTPX2SafeAsyncTransport(httpx2.AsyncHTTPTransport):
+    def __init__(self, policy: SSRFPolicy, **kwargs: object) -> None:
+        super().__init__(**kwargs)  # type: ignore[arg-type]
+        self._policy = policy
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        return await super().handle_async_request(
+            await _pin_async_request(request, self._policy)
+        )
+
+
+def _client_options(
+    kwargs: dict[str, object],
+) -> tuple[dict[str, object], dict[str, object]]:
+    transport_kwargs = {
+        key: value for key, value in kwargs.items() if key in _TRANSPORT_KWARGS
+    }
+    client_kwargs = {
+        key: value for key, value in kwargs.items() if key not in _TRANSPORT_KWARGS
+    }
+    client_kwargs.setdefault("follow_redirects", True)
+    client_kwargs.setdefault("max_redirects", 10)
+    return transport_kwargs, client_kwargs
+
+
+def _httpx2_options(
+    kwargs: dict[str, object],
+) -> tuple[dict[str, object], dict[str, object]]:
+    if kwargs.get("proxy") is not None or kwargs.get("mounts"):
+        msg = "SSRF-safe httpx2 clients do not support proxies or custom mounts"
+        raise ValueError(msg)
+    transport_kwargs, client_kwargs = _client_options(kwargs)
+    _preserve_default_trust(transport_kwargs)
+    return transport_kwargs, client_kwargs
+
+
+def _preserve_default_trust(kwargs: dict[str, object]) -> None:
+    if kwargs.get("verify", True) is not True:
+        return
+    trust_env = kwargs.get("trust_env", True)
+    cafile = os.environ.get("SSL_CERT_FILE") if trust_env else None
+    capath = os.environ.get("SSL_CERT_DIR") if trust_env and not cafile else None
+    kwargs["verify"] = ssl.create_default_context(
+        cafile=cafile or (None if capath else certifi.where()), capath=capath or None
+    )
 
 
 def ssrf_safe_client(
@@ -204,23 +217,9 @@ def ssrf_safe_client(
     **kwargs: object,
 ) -> httpx.Client:
     """Create an `httpx.Client` with SSRF protection."""
-    transport_kwargs: dict[str, object] = {}
-    client_kwargs: dict[str, object] = {}
-    for key, value in kwargs.items():
-        if key in _TRANSPORT_KWARGS:
-            transport_kwargs[key] = value
-        else:
-            client_kwargs[key] = value
-
+    transport_kwargs, client_kwargs = _client_options(kwargs)
     transport = SSRFSafeSyncTransport(policy=policy, **transport_kwargs)
-
-    client_kwargs.setdefault("follow_redirects", True)
-    client_kwargs.setdefault("max_redirects", 10)
-
-    return httpx.Client(
-        transport=transport,
-        **client_kwargs,  # type: ignore[arg-type]
-    )
+    return httpx.Client(transport=transport, **client_kwargs)  # type: ignore[arg-type]
 
 
 def ssrf_safe_async_client(
@@ -234,21 +233,26 @@ def ssrf_safe_async_client(
     `retries`, etc.) are forwarded to the inner `AsyncHTTPTransport`;
     everything else goes to the `AsyncClient`.
     """
-    transport_kwargs: dict[str, object] = {}
-    client_kwargs: dict[str, object] = {}
-    for key, value in kwargs.items():
-        if key in _TRANSPORT_KWARGS:
-            transport_kwargs[key] = value
-        else:
-            client_kwargs[key] = value
-
+    transport_kwargs, client_kwargs = _client_options(kwargs)
     transport = SSRFSafeTransport(policy=policy, **transport_kwargs)
+    return httpx.AsyncClient(transport=transport, **client_kwargs)  # type: ignore[arg-type]
 
-    # Apply defaults only if not overridden by caller.
-    client_kwargs.setdefault("follow_redirects", True)
-    client_kwargs.setdefault("max_redirects", 10)
 
-    return httpx.AsyncClient(
-        transport=transport,
-        **client_kwargs,  # type: ignore[arg-type]
-    )
+def ssrf_safe_httpx2_client(
+    policy: SSRFPolicy = DEFAULT_SSRF_POLICY,
+    **kwargs: object,
+) -> httpx2.Client:
+    """Create an `httpx2.Client` with SSRF protection and legacy trust defaults."""
+    transport_kwargs, client_kwargs = _httpx2_options(kwargs)
+    transport = _HTTPX2SafeTransport(policy, **transport_kwargs)
+    return httpx2.Client(transport=transport, **client_kwargs)  # type: ignore[arg-type]
+
+
+def ssrf_safe_httpx2_async_client(
+    policy: SSRFPolicy = DEFAULT_SSRF_POLICY,
+    **kwargs: object,
+) -> httpx2.AsyncClient:
+    """Create an `httpx2.AsyncClient` with SSRF protection and legacy trust defaults."""
+    transport_kwargs, client_kwargs = _httpx2_options(kwargs)
+    transport = _HTTPX2SafeAsyncTransport(policy, **transport_kwargs)
+    return httpx2.AsyncClient(transport=transport, **client_kwargs)  # type: ignore[arg-type]

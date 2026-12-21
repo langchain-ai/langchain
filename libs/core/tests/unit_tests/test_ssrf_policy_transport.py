@@ -1,8 +1,11 @@
 import socket
+import ssl
 from typing import Any
 from unittest.mock import patch
 
+import certifi
 import httpx
+import httpx2
 import pytest
 
 from langchain_core._security import (
@@ -15,6 +18,10 @@ from langchain_core._security import (
     validate_hostname,
     validate_resolved_ip,
     validate_url_sync,
+)
+from langchain_core._security._transport import (
+    ssrf_safe_httpx2_async_client,
+    ssrf_safe_httpx2_client,
 )
 
 
@@ -168,6 +175,7 @@ async def test_ssrf_safe_transport_blocks_private_resolution() -> None:
 async def test_ssrf_safe_async_client_sets_redirect_defaults() -> None:
     client = ssrf_safe_async_client()
     try:
+        assert isinstance(client, httpx.AsyncClient)
         assert client.follow_redirects is True
         assert client.max_redirects == 10
     finally:
@@ -455,7 +463,79 @@ def test_sync_transport_redirect_to_private_blocked(monkeypatch: Any) -> None:
 def test_ssrf_safe_client_sets_redirect_defaults() -> None:
     client = ssrf_safe_client()
     try:
+        assert isinstance(client, httpx.Client)
         assert client.follow_redirects is True
         assert client.max_redirects == 10
     finally:
         client.close()
+
+
+@pytest.mark.parametrize("mixed_dns", [False, True])
+def test_httpx2_client_pins_and_revalidates_redirects(*, mixed_dns: bool) -> None:
+    seen: list[httpx2.Request] = []
+
+    def redirect(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(302, headers={"Location": "https://other.example/path"})
+
+    dns = [_fake_addrinfo("93.184.216.34", 443), _fake_addrinfo("127.0.0.1", 443)]
+    if mixed_dns:
+        dns = [dns[0] + dns[1]]
+    with (
+        patch(
+            "langchain_core._security._transport.socket.getaddrinfo", side_effect=dns
+        ),
+        patch.object(httpx2.HTTPTransport, "handle_request", side_effect=redirect),
+        ssrf_safe_httpx2_client() as client,
+        pytest.raises(SSRFBlockedError, match="private IP range"),
+    ):
+        client.get("https://example.com/resource")
+
+    if mixed_dns:
+        assert not seen
+    else:
+        (request,) = seen
+        assert request.url.host == "93.184.216.34"
+        assert request.headers["host"] == "example.com"
+        assert request.extensions["sni_hostname"] == "example.com"
+
+
+async def test_httpx2_async_client_pins_and_revalidates_redirects() -> None:
+    seen: list[httpx2.Request] = []
+
+    async def redirect(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(302, headers={"Location": "https://other.example/path"})
+
+    with (
+        patch(
+            "langchain_core._security._transport.socket.getaddrinfo",
+            side_effect=[
+                _fake_addrinfo("93.184.216.34", 443),
+                _fake_addrinfo("127.0.0.1", 443),
+            ],
+        ),
+        patch.object(
+            httpx2.AsyncHTTPTransport, "handle_async_request", side_effect=redirect
+        ),
+    ):
+        async with ssrf_safe_httpx2_async_client() as client:
+            with pytest.raises(SSRFBlockedError, match="private IP range"):
+                await client.get("https://example.com/resource")
+
+    (request,) = seen
+    assert request.url.host == "93.184.216.34"
+    assert request.headers["host"] == "example.com"
+    assert request.extensions["sni_hostname"] == "example.com"
+
+
+def test_httpx2_client_keeps_certifi_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SSL_CERT_FILE", "/not-used-when-trust-env-is-false")
+    with (
+        patch(
+            "langchain_core._security._transport.ssl.create_default_context",
+            wraps=ssl.create_default_context,
+        ) as create_context,
+        ssrf_safe_httpx2_client(trust_env=False),
+    ):
+        create_context.assert_called_once_with(cafile=certifi.where(), capath=None)

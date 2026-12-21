@@ -1127,6 +1127,7 @@ source = { editable = "." }
 dependencies = [
     { name = "certifi" },
     { name = "httpx" },
+    { name = "httpx2" },
     { name = "jsonpatch" },
     { name = "jsonpointer" },
     { name = "langchain-protocol" },
@@ -1177,6 +1178,7 @@ typing = [
 requires-dist = [
     { name = "certifi", specifier = ">=2026.10.19" },
     { name = "httpx", specifier = ">=0.23.0" },
+    { name = "httpx2", specifier = ">=2.18.1,<3" },
     { name = "jsonpatch", specifier = ">=1.33.0" },
     { name = "jsonpointer", specifier = ">=1.9" },
     { name = "langchain-protocol", specifier = ">=0.0.22" },
