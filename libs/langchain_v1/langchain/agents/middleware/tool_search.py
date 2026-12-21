@@ -76,7 +76,8 @@ _SEARCH_AGAIN = (
     "instead of using a near match."
 )
 
-_WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
+_WORD = re.compile(r"[^\W\d_]+|\d+", re.UNICODE)
+_ASCII_WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 
 _INDEXES_KEPT = 64
 """Tool sets `BM25ToolRetriever` keeps indexed, such as one per user."""
@@ -135,7 +136,13 @@ class ToolSearchState(AgentState[ResponseT]):
 
 
 def _tokens(text: str) -> list[str]:
-    return [word.casefold() for word in _WORD.findall(text)]
+    tokens: list[str] = []
+    for part in _WORD.findall(text):
+        # Keep camelCase and acronym splitting for ASCII tool names, but do not
+        # drop non-ASCII letters such as e-acute from queries and descriptions.
+        pieces = _ASCII_WORD.findall(part) if part.isascii() else [part]
+        tokens.extend(piece.casefold() for piece in pieces)
+    return tokens
 
 
 def _index_fields(tool: BaseTool) -> tuple[str, ...]:

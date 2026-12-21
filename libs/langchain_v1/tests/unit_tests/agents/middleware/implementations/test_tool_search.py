@@ -32,6 +32,7 @@ from langchain.agents.middleware.tool_search import (
     SearchHit,
     ToolSearchMiddleware,
     _format_tool_search_results,
+    _tokens,
 )
 from langchain.agents.middleware.types import (
     AgentMiddleware,
@@ -275,6 +276,26 @@ def test_a_searchable_tool_removed_from_one_request_is_not_an_error() -> None:
 
     result = agent.invoke({"messages": [HumanMessage("hi")]})
     assert isinstance(result["messages"][-1], AIMessage)
+
+
+def test_tokens_keep_non_ascii_letters_and_ascii_camel_case() -> None:
+    assert _tokens("café") == ["café"]
+    assert _tokens("naïve") == ["naïve"]
+    assert _tokens("Find a café nearby.") == ["find", "a", "café", "nearby"]
+    assert _tokens("getWeather") == ["get", "weather"]
+    assert _tokens("get weather") == ["get", "weather"]
+
+
+def test_bm25_finds_a_tool_from_a_non_ascii_query() -> None:
+    cafe = StructuredTool.from_function(
+        lambda: "ok", name="find_cafe", description="Find a café nearby."
+    )
+    weather = StructuredTool.from_function(
+        lambda: "ok", name="get_weather", description="Return the weather for a city."
+    )
+
+    hits = BM25ToolRetriever().retrieve("café", [cafe, weather], None)  # type: ignore[arg-type]
+    assert hits[0].tool is cafe
 
 
 def test_bm25_reindexes_when_a_description_changes() -> None:
