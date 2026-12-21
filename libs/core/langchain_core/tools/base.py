@@ -1802,7 +1802,7 @@ def _is_directly_injected_arg_type(type_: Any) -> bool:
 
 
 def _is_injected_arg_type(
-    type_: type | TypeVar, injected_type: type[InjectedToolArg] | None = None
+    type_: Any, injected_type: type[InjectedToolArg] | None = None
 ) -> bool:
     """Check if a type annotation indicates an injected argument.
 

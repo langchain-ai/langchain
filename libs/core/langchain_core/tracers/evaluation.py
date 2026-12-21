@@ -14,7 +14,6 @@ from langsmith.evaluation.evaluator import EvaluationResult, EvaluationResults
 from typing_extensions import override
 
 from langchain_core.tracers import langchain as langchain_tracer
-from langchain_core.tracers._compat import run_copy
 from langchain_core.tracers.base import BaseTracer
 from langchain_core.tracers.context import tracing_v2_enabled
 from langchain_core.tracers.langchain import _get_executor
@@ -213,7 +212,7 @@ class EvaluatorCallbackHandler(BaseTracer):
         if self.skip_unfinished and not run.outputs:
             logger.debug("Skipping unfinished run %s", run.id)
             return
-        run_ = run_copy(run)
+        run_ = run.model_copy()
         run_.reference_example_id = self.example_id
         for evaluator in self.evaluators:
             if self.executor is None:

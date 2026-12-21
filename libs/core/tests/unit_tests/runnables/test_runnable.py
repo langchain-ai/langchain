@@ -100,7 +100,6 @@ from langchain_core.tracers import (
     RunLog,
     RunLogPatch,
 )
-from langchain_core.tracers._compat import pydantic_copy
 from langchain_core.tracers.context import collect_runs
 from langchain_core.utils.json import parse_partial_json
 from langchain_core.utils.pydantic import (
@@ -198,7 +197,7 @@ class FakeTracer(BaseTracer):
             "inputs": self._replace_message_id(run.inputs),
             "outputs": self._replace_message_id(run.outputs),
         }
-        return pydantic_copy(run, update=update_dict)
+        return run.model_copy(update=update_dict)
 
     @override
     def _persist_run(self, run: Run) -> None:

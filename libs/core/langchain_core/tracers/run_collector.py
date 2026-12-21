@@ -5,7 +5,6 @@ from uuid import UUID
 
 from typing_extensions import override
 
-from langchain_core.tracers._compat import run_copy
 from langchain_core.tracers.base import BaseTracer
 from langchain_core.tracers.schemas import Run
 
@@ -38,6 +37,6 @@ class RunCollectorCallbackHandler(BaseTracer):
         Args:
             run: The run to be persisted.
         """
-        run_ = run_copy(run)
+        run_ = run.model_copy()
         run_.reference_example_id = self.example_id
         self.traced_runs.append(run_)

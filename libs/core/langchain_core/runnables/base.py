@@ -4366,7 +4366,7 @@ class RunnableParallel(RunnableSerializable[Input, dict[str, Any]]):
         ]
 
         # Wrap in a coroutine to satisfy linter
-        async def get_next_chunk(generator: AsyncIterator[Any]) -> Output | None:
+        async def get_next_chunk(generator: AsyncIterator[Output]) -> Output | None:
             return await anext(generator)
 
         # Start the first iteration of each generator
