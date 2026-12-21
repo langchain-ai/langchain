@@ -406,7 +406,7 @@ wheels = [
 
 [[package]]
 name = "langchain-core"
-version = "1.9.5"
+version = "1.9.6"
 source = { editable = "../../core" }
 dependencies = [
     { name = "certifi" },
@@ -474,7 +474,7 @@ typing = [
 
 [[package]]
 name = "langchain-openrouter"
-version = "0.3.0"
+version = "0.3.1"
 source = { editable = "." }
 dependencies = [
     { name = "langchain-core" },
