@@ -266,6 +266,36 @@ class TestProviderStrategyBinding:
         assert result.age == 30
         assert result.email == "default@example.com"  # default value
 
+    def test_parse_uses_last_text_block_when_joined_text_is_not_json(self) -> None:
+        """Text written around a server tool call precedes the final JSON block."""
+        tool_binding = ProviderStrategyBinding.from_schema_spec(_SchemaSpec(schema=_TestModel))
+
+        message = AIMessage(
+            content=[
+                {"type": "text", "text": '{"name": "Stale", "age": 1}'},
+                {"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search"},
+                {"type": "text", "text": '{"name": "John", "age": 30}'},
+            ]
+        )
+        result = tool_binding.parse(message)
+
+        assert isinstance(result, _TestModel)
+        assert result.name == "John"
+        assert result.age == 30
+
+    def test_parse_raises_when_last_text_block_is_not_json(self) -> None:
+        """The fallback doesn't hide a response with no valid JSON."""
+        tool_binding = ProviderStrategyBinding.from_schema_spec(_SchemaSpec(schema=_TestModel))
+
+        message = AIMessage(
+            content=[
+                {"type": "text", "text": '{"name": "John", "age": 30}'},
+                {"type": "text", "text": "Done."},
+            ]
+        )
+        with pytest.raises(ValueError, match="Native structured output expected valid JSON"):
+            tool_binding.parse(message)
+
 
 class TestEdgeCases:
     """Test edge cases and error conditions."""

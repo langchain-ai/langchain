@@ -131,12 +131,53 @@ class _SchemaEnforcementCheck:
         return super().parse_result(result, partial=partial)  # type: ignore[misc]
 
 
-class _JsonOutputParser(_SchemaEnforcementCheck, JsonOutputParser):
-    """`JsonOutputParser` that raises on a schema enforcement failure."""
+def _last_text_block_only(result: list[Generation]) -> list[Generation]:
+    """Keep only the last text block of a response with several.
+
+    With server tools, Claude can write text or stale JSON in text blocks before
+    the tool call; the structured output is the last text block. Joining the
+    blocks, as `message.text` does, would parse the wrong object or fail.
+    """
+    generation = result[0] if result else None
+    if not isinstance(generation, ChatGeneration) or not isinstance(
+        generation.message.content, list
+    ):
+        return result
+    texts = [
+        block["text"]
+        for block in generation.message.content
+        if isinstance(block, dict)
+        and block.get("type") == "text"
+        and isinstance(block.get("text"), str)
+    ]
+    if len(texts) < 2:
+        return result
+    return [Generation(text=texts[-1])]
 
 
-class _PydanticOutputParser(_SchemaEnforcementCheck, PydanticOutputParser[TBaseModel]):
-    """`PydanticOutputParser` that raises on a schema enforcement failure."""
+class _LastTextBlock:
+    """Mixin that parses only the last text block of the response."""
+
+    def parse_result(self, result: list[Generation], *, partial: bool = False) -> Any:
+        return super().parse_result(  # type: ignore[misc]
+            _last_text_block_only(result), partial=partial
+        )
+
+
+class _JsonOutputParser(_SchemaEnforcementCheck, _LastTextBlock, JsonOutputParser):
+    """`JsonOutputParser` for Claude's JSON structured output.
+
+    Raises on a schema enforcement failure and parses the last text block.
+    """
+
+
+class _PydanticOutputParser(
+    _SchemaEnforcementCheck, _LastTextBlock, PydanticOutputParser[TBaseModel]
+):
+    """`PydanticOutputParser` for Claude's JSON structured output.
+
+    Raises on a schema enforcement failure and parses the last text block.
+    """
 
 
 class _JsonOutputKeyToolsParser(_SchemaEnforcementCheck, JsonOutputKeyToolsParser):

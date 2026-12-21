@@ -421,15 +421,37 @@ class ProviderStrategyBinding(Generic[SchemaT]):
         try:
             data = json.loads(raw_text)
         except Exception as e:
-            schema_name = getattr(self.schema, "__name__", "response_format")
-            msg = (
-                f"Native structured output expected valid JSON for {schema_name}, "
-                f"but parsing failed: {e}."
-            )
-            raise ValueError(msg) from e
+            # Some models (e.g. Claude Opus 5.6 and Sonnet 5.6 with server tools)
+            # write text or stale JSON in earlier text blocks, so the structured
+            # output is the last text block on its own.
+            last_text = self._extract_last_text_block(response)
+            if last_text is None or last_text == raw_text:
+                raise self._json_error(e) from e
+            try:
+                data = json.loads(last_text)
+            except Exception:
+                raise self._json_error(e) from e
 
         # Parse according to schema
         return _parse_with_schema(self.schema, self.schema_kind, data)
+
+    def _json_error(self, error: Exception) -> ValueError:
+        schema_name = getattr(self.schema, "__name__", "response_format")
+        msg = (
+            f"Native structured output expected valid JSON for {schema_name}, "
+            f"but parsing failed: {error}."
+        )
+        return ValueError(msg)
+
+    @staticmethod
+    def _extract_last_text_block(message: AIMessage) -> str | None:
+        """Return the text of the last `text` content block, if there is one."""
+        if isinstance(message.content, str):
+            return None
+        for block in reversed(message.content):
+            if isinstance(block, dict) and block.get("type") == "text" and "text" in block:
+                return str(block["text"])
+        return None
 
     @staticmethod
     def _extract_text_content_from_message(message: AIMessage) -> str:

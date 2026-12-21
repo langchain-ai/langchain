@@ -7062,6 +7062,91 @@ def _schema_failure_tool_call_message() -> Message:
     ).model_copy(update={"stop_reason": "schema_enforcement_failed"})
 
 
+def _server_tool_json_message() -> Message:
+    """Stale JSON before a server tool call, then the final JSON."""
+    return Message.model_validate(
+        {
+            "id": "msg_server_tool_json",
+            "content": [
+                {"type": "text", "text": '{"answer": "stale"}'},
+                {
+                    "type": "server_tool_use",
+                    "id": "srvtoolu_1",
+                    "name": "web_search",
+                    "input": {"query": "6 x 7"},
+                },
+                {
+                    "type": "web_search_tool_result",
+                    "tool_use_id": "srvtoolu_1",
+                    "content": [],
+                },
+                {"type": "text", "text": '{"answer": "42"}'},
+            ],
+            "model": "claude-sonnet-5-6",
+            "role": "assistant",
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 10, "output_tokens": 5},
+            "type": "message",
+        }
+    )
+
+
+@pytest.mark.parametrize("schema", [_RefusalSchema, _RefusalSchema.model_json_schema()])
+def test_with_structured_output_json_schema_parses_last_text_block(
+    schema: type[_RefusalSchema] | dict,
+) -> None:
+    """Text written before a server tool call isn't the structured output."""
+    llm = ChatAnthropic(model="claude-sonnet-5-6")
+    structured = llm.with_structured_output(schema, method="json_schema")
+    raw_response = MagicMock()
+    raw_response.parse.return_value = _server_tool_json_message()
+
+    with patch.object(ChatAnthropic, "_create", return_value=raw_response):
+        result = structured.invoke("What is 6 x 7?")
+
+    if isinstance(result, _RefusalSchema):
+        result = result.model_dump()
+    assert result == {"answer": "42"}
+
+
+def test_with_structured_output_json_schema_streams_last_text_block() -> None:
+    llm = ChatAnthropic(model="claude-sonnet-5-6")
+    structured = llm.with_structured_output(
+        _RefusalSchema.model_json_schema(), method="json_schema"
+    )
+    provider = {"model_provider": "anthropic"}
+    blocks = [
+        {"type": "text", "text": '{"answer": "stale"}', "index": 0},
+        {"type": "text", "text": '{"answer": "4', "index": 1},
+        {"type": "text", "text": '2"}', "index": 1},
+    ]
+    chunks = [
+        ChatGenerationChunk(
+            message=AIMessageChunk(content=[block], response_metadata=dict(provider))
+        )
+        for block in blocks
+    ]
+    chunks.append(
+        ChatGenerationChunk(
+            message=AIMessageChunk(
+                content="",
+                response_metadata={
+                    **provider,
+                    "stop_reason": "end_turn",
+                    **_finish_reason_fields("end_turn"),
+                },
+                chunk_position="last",
+            )
+        )
+    )
+
+    with patch.object(ChatAnthropic, "_stream", return_value=iter(chunks)):
+        outputs = list(structured.stream("What is 6 x 7?"))
+
+    assert outputs[-1] == {"answer": "42"}
+
+
 @pytest.mark.parametrize(
     ("method", "message"),
     [
