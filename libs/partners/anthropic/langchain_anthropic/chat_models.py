@@ -61,7 +61,12 @@ from langchain_core.output_parsers import (
 )
 from langchain_core.output_parsers.base import OutputParserLike
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
-from langchain_core.runnables import Runnable, RunnableMap, RunnablePassthrough
+from langchain_core.runnables import (
+    Runnable,
+    RunnableGenerator,
+    RunnableMap,
+    RunnablePassthrough,
+)
 from langchain_core.tools import BaseTool
 from langchain_core.utils import from_env, get_pydantic_field_names
 from langchain_core.utils._gateway import (
@@ -1196,7 +1201,25 @@ def _supports_forced_tool_choice(model: str) -> bool:
             "claude-fable-5-2",
             "claude-mythos-5-2",
             "claude-opus-5-5",
+            "claude-opus-5-6",
             "claude-sonnet-5-5",
+            "claude-sonnet-5-6",
+        )
+    )
+
+
+def _has_always_on_thinking(model: str) -> bool:
+    """Return whether the model always thinks and rejects sampling parameters.
+
+    These models reject `thinking={"type": "disabled"}` at every effort level and
+    return thinking blocks on every response, even when `thinking` is omitted.
+    """
+    return model.startswith(
+        (
+            "claude-fable-5",
+            "claude-mythos-5-2",
+            "claude-opus-5-6",
+            "claude-sonnet-5-6",
         )
     )
 
@@ -2131,9 +2154,9 @@ class ChatAnthropic(BaseChatModel):
         if effort:
             output_config["effort"] = effort
 
-        is_fable_model = self.model.startswith(("claude-fable-5", "claude-mythos-5-2"))
+        is_always_thinking = _has_always_on_thinking(self.model)
         is_sonnet_55 = self.model.startswith("claude-sonnet-5-5")
-        if is_fable_model or is_sonnet_55:
+        if is_always_thinking or is_sonnet_55:
             top_k = request_config.get("top_k", self.top_k)
             top_p = request_config.get("top_p", self.top_p)
             temperature = request_config.get("temperature", self.temperature)
@@ -2159,7 +2182,11 @@ class ChatAnthropic(BaseChatModel):
                 raise ValueError(msg)
 
         if (
-            (self.model.startswith("claude-opus-5") or is_fable_model or is_sonnet_55)
+            (
+                self.model.startswith("claude-opus-5")
+                or is_always_thinking
+                or is_sonnet_55
+            )
             and isinstance(thinking, Mapping)
             and thinking.get("type") == "enabled"
         ):
@@ -2284,7 +2311,7 @@ class ChatAnthropic(BaseChatModel):
             payload["thinking"] = self.thinking
         if self.inference_geo is not None:
             payload["inference_geo"] = self.inference_geo
-        if self.model.startswith(("claude-fable-5", "claude-mythos-5-2")):
+        if _has_always_on_thinking(self.model):
             payload.pop("temperature", None)
             payload.pop("top_k", None)
             payload.pop("top_p", None)
@@ -2551,7 +2578,7 @@ class ChatAnthropic(BaseChatModel):
                 not _tools_in_params(payload)
                 and not _documents_in_params(payload)
                 and not _thinking_in_params(payload)
-                and not self.model.startswith(("claude-fable-5", "claude-mythos-5-2"))
+                and not _has_always_on_thinking(self.model)
                 and not _compact_in_params(payload)
             )
             block_start_event = None
@@ -2613,7 +2640,7 @@ class ChatAnthropic(BaseChatModel):
                 not _tools_in_params(payload)
                 and not _documents_in_params(payload)
                 and not _thinking_in_params(payload)
-                and not self.model.startswith(("claude-fable-5", "claude-mythos-5-2"))
+                and not _has_always_on_thinking(self.model)
                 and not _compact_in_params(payload)
             )
             block_start_event = None
@@ -3387,9 +3414,18 @@ class ChatAnthropic(BaseChatModel):
             )
             raise ValueError(error_message)
 
+        # Check `stop_reason` before parsing: a response that failed schema
+        # enforcement can still hold JSON or tool calls that look valid.
+        checked_parser: Runnable = (
+            RunnableGenerator(
+                _raise_on_schema_enforcement_failure,
+                _araise_on_schema_enforcement_failure,
+            )
+            | output_parser
+        )
         if include_raw:
             parser_assign = RunnablePassthrough.assign(
-                parsed=itemgetter("raw") | output_parser,
+                parsed=itemgetter("raw") | checked_parser,
                 parsing_error=lambda _: None,
             )
             parser_none = RunnablePassthrough.assign(parsed=lambda _: None)
@@ -3398,7 +3434,7 @@ class ChatAnthropic(BaseChatModel):
                 exception_key="parsing_error",
             )
             return RunnableMap(raw=llm) | parser_with_fallback
-        return llm | output_parser
+        return llm | checked_parser
 
     def get_num_tokens_from_messages(
         self,
@@ -3679,6 +3715,40 @@ def _convert_to_anthropic_output_config_format(schema: dict | type) -> dict[str,
         # TypedDict
         json_schema = transform_schema(convert_to_json_schema(schema))
     return {"type": "json_schema", "schema": json_schema}
+
+
+def _check_schema_enforcement(message: BaseMessage) -> None:
+    """Raise if the API stopped because output didn't match the requested schema.
+
+    Claude Opus 5.6 and Claude Sonnet 5.6 can end a structured output or strict
+    tool response with `stop_reason="schema_enforcement_failed"`. The response
+    should be discarded; sending the same request again can succeed.
+    """
+    if message.response_metadata.get("stop_reason") == "schema_enforcement_failed":
+        msg = (
+            "The model's output did not match the requested schema "
+            "(`stop_reason='schema_enforcement_failed'`). Discard this response; "
+            "retrying the request can succeed."
+        )
+        raise OutputParserException(msg, llm_output=message.text)
+
+
+def _raise_on_schema_enforcement_failure(
+    messages: Iterator[BaseMessage],
+) -> Iterator[BaseMessage]:
+    """Pass messages through, raising on a schema enforcement failure."""
+    for message in messages:
+        _check_schema_enforcement(message)
+        yield message
+
+
+async def _araise_on_schema_enforcement_failure(
+    messages: AsyncIterator[BaseMessage],
+) -> AsyncIterator[BaseMessage]:
+    """Async version of `_raise_on_schema_enforcement_failure`."""
+    async for message in messages:
+        _check_schema_enforcement(message)
+        yield message
 
 
 _FINISH_REASONS: dict[str, str] = {
