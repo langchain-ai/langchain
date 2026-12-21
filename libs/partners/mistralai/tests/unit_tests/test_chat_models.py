@@ -1456,3 +1456,94 @@ def test_reasoning_effort_passed_to_client() -> None:
     ) as mock_completion:
         llm.invoke("Hello")
     assert mock_completion.call_args.kwargs["reasoning_effort"] == "high"
+
+
+def _sse_chat_response() -> httpx.Response:
+    payload = (
+        'data: {"id":"abc","model":"mistral-small","choices":[{"index":0,'
+        '"delta":{"role":"assistant","content":"Hello"},"finish_reason":"stop"}]}\n\n'
+        "data: [DONE]\n\n"
+    )
+    return httpx.Response(
+        200,
+        headers={"content-type": "text/event-stream"},
+        content=payload.encode(),
+    )
+
+
+def _json_chat_response() -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "choices": [
+                {
+                    "message": {"role": "assistant", "content": "Hello"},
+                    "finish_reason": "stop",
+                }
+            ]
+        },
+    )
+
+
+async def test_stream_retries_connection_error_before_first_event() -> None:
+    llm = ChatMistralAI(
+        model_name="mistral-small", api_key=SecretStr("foo"), max_retries=2
+    )
+    requests = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            msg = "connection dropped"
+            raise httpx.ConnectError(msg, request=request)
+        return _sse_chat_response()
+
+    llm.async_client = httpx.AsyncClient(
+        transport=httpx.MockTransport(handler),
+        base_url="https://api.mistral.ai/v1",
+    )
+    chunks = [chunk async for chunk in llm.astream("Hello")]
+    assert len(requests) == 2
+    assert "".join(str(chunk.content) for chunk in chunks) == "Hello"
+
+
+async def test_stream_retries_rate_limit_before_first_event() -> None:
+    llm = ChatMistralAI(
+        model_name="mistral-small", api_key=SecretStr("foo"), max_retries=2
+    )
+    requests = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            return httpx.Response(429, request=request, content=b'{"message":"slow"}')
+        return _sse_chat_response()
+
+    llm.async_client = httpx.AsyncClient(
+        transport=httpx.MockTransport(handler),
+        base_url="https://api.mistral.ai/v1",
+    )
+    chunks = [chunk async for chunk in llm.astream("Hello")]
+    assert len(requests) == 2
+    assert "".join(str(chunk.content) for chunk in chunks) == "Hello"
+
+
+async def test_invoke_retries_server_error() -> None:
+    llm = ChatMistralAI(
+        model_name="mistral-small", api_key=SecretStr("foo"), max_retries=2
+    )
+    requests = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            return httpx.Response(503, request=request, content=b'{"message":"down"}')
+        return _json_chat_response()
+
+    llm.async_client = httpx.AsyncClient(
+        transport=httpx.MockTransport(handler),
+        base_url="https://api.mistral.ai/v1",
+    )
+    result = await llm.ainvoke("Hello")
+    assert len(requests) == 2
+    assert result.content == "Hello"

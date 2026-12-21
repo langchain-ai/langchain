@@ -118,7 +118,12 @@ def _create_retry_decorator(
     run_manager: AsyncCallbackManagerForLLMRun | CallbackManagerForLLMRun | None = None,
 ) -> Callable[[Any], Any]:
     """Return a tenacity retry decorator, preconfigured to handle exceptions."""
-    errors = [httpx.RequestError, httpx.StreamError]
+    errors = [
+        httpx.RequestError,
+        httpx.StreamError,
+        MistralAIRateLimitError,
+        MistralAIAPIError,
+    ]
     return create_base_retry_decorator(
         error_types=errors, max_retries=llm.max_retries, run_manager=run_manager
     )
@@ -339,7 +344,20 @@ async def acompletion_with_retry(
             event_source = aconnect_sse(
                 llm.async_client, "POST", "/chat/completions", json=kwargs
             )
-            return _aiter_sse(event_source)
+            events = _aiter_sse(event_source)
+            # Open the stream inside the retry wrapper so connection and initial
+            # HTTP errors are retried before any event has been yielded.
+            try:
+                first = await anext(events)
+            except StopAsyncIteration:
+                return events
+
+            async def resumed() -> AsyncIterator[dict]:
+                yield first
+                async for event in events:
+                    yield event
+
+            return resumed()
         response = await llm.async_client.post(url="/chat/completions", json=kwargs)
         await _araise_on_error(response)
         return response.json()
@@ -768,7 +786,19 @@ class ChatMistralAI(BaseChatModel):
                                 return
                             yield event.json()
 
-                return iter_sse()
+                events = iter_sse()
+                # Open the stream inside the retry wrapper so connection and
+                # initial HTTP errors are retried before any event is yielded.
+                try:
+                    first = next(events)
+                except StopIteration:
+                    return events
+
+                def resumed() -> Iterator[dict]:
+                    yield first
+                    yield from events
+
+                return resumed()
             response = self.client.post(url="/chat/completions", json=kwargs)
             _raise_on_error(response)
             return response.json()
