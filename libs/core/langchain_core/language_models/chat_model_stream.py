@@ -20,6 +20,8 @@ import asyncio
 import contextlib
 from typing import TYPE_CHECKING, Any, cast
 
+from typing_extensions import override
+
 from langchain_core.language_models._compat_bridge import finalize_tool_call_chunk
 from langchain_core.messages import AIMessage
 
@@ -292,6 +294,7 @@ class SyncTextProjection(SyncProjection):
 
     __slots__ = ()
 
+    @override
     def push(self, delta: str) -> None:
         """Append a text delta."""
         if not isinstance(cast("Any", delta), str):
@@ -299,6 +302,7 @@ class SyncTextProjection(SyncProjection):
             raise TypeError(msg)
         super().push(delta)
 
+    @override
     def complete(self, final_value: str) -> None:
         """Set the final accumulated text and mark the projection as done."""
         if not isinstance(cast("Any", final_value), str):
@@ -306,6 +310,7 @@ class SyncTextProjection(SyncProjection):
             raise TypeError(msg)
         super().complete(final_value)
 
+    @override
     def __iter__(self) -> Iterator[str]:
         """Yield text deltas, raising if a producer supplied a non-string value."""
         for delta in super().__iter__():
@@ -314,6 +319,7 @@ class SyncTextProjection(SyncProjection):
                 raise TypeError(msg)
             yield delta
 
+    @override
     def get(self) -> str:
         """Drain and return the full accumulated string, or empty if unfinished."""
         value = super().get()
@@ -324,6 +330,7 @@ class SyncTextProjection(SyncProjection):
             raise TypeError(msg)
         return value
 
+    @override
     def __str__(self) -> str:
         """Drain and return the full accumulated string."""
         return self.get()
@@ -332,6 +339,7 @@ class SyncTextProjection(SyncProjection):
         """Return whether any deltas have been pushed."""
         return len(self._deltas) > 0
 
+    @override
     def __repr__(self) -> str:
         """Return repr of the accumulated text so far."""
         if self._final_set:
@@ -385,16 +393,19 @@ class AsyncProjection(_ProjectionBase):
         """
         self._arequest_more = cb
 
+    @override
     def push(self, delta: Any) -> None:
         """Append a delta and notify waiters."""
         super().push(delta)
         self._event.set()
 
+    @override
     def complete(self, final_value: Any) -> None:
         """Set the final value, mark done, and notify waiters."""
         super().complete(final_value)
         self._event.set()
 
+    @override
     def fail(self, error: BaseException) -> None:
         """Mark errored and notify waiters."""
         super().fail(error)
@@ -504,6 +515,7 @@ class _AsyncTextProjectionIterator(_AsyncProjectionIterator):
 
     __slots__ = ()
 
+    @override
     async def __anext__(self) -> str:
         """Return the next text delta."""
         item = await super().__anext__()
@@ -518,6 +530,7 @@ class AsyncTextProjection(AsyncProjection):
 
     __slots__ = ()
 
+    @override
     def push(self, delta: str) -> None:
         """Append a text delta and notify waiters."""
         if not isinstance(cast("Any", delta), str):
@@ -525,6 +538,7 @@ class AsyncTextProjection(AsyncProjection):
             raise TypeError(msg)
         super().push(delta)
 
+    @override
     def complete(self, final_value: str) -> None:
         """Set the final accumulated text and notify waiters."""
         if not isinstance(cast("Any", final_value), str):
@@ -532,10 +546,12 @@ class AsyncTextProjection(AsyncProjection):
             raise TypeError(msg)
         super().complete(final_value)
 
+    @override
     def __aiter__(self) -> _AsyncTextProjectionIterator:
         """Return an async iterator over text deltas."""
         return _AsyncTextProjectionIterator(self)
 
+    @override
     def __await__(self) -> Generator[Any, None, str]:
         """Await the full accumulated text."""
         return self._await_text_impl().__await__()
@@ -1572,17 +1588,20 @@ class AsyncChatModelStream(_ChatModelStreamBase):
 
     # -- Internal API (extend base to drive async projections) -------------
 
+    @override
     def _record_event(self, event: Mapping[str, Any]) -> None:
         """Record event and push to async event replay projection."""
         super()._record_event(event)
         self._events_proj.push(cast("MessagesData", event))
 
+    @override
     def _finish(self, data: MessageFinishData) -> None:
         """Finish base projections and async-only projections."""
         super()._finish(data)
         self._output_proj.complete(self._output_message)
         self._events_proj.complete(self._events)
 
+    @override
     def fail(self, error: BaseException) -> None:
         """Fail base projections and async-only projections."""
         super().fail(error)

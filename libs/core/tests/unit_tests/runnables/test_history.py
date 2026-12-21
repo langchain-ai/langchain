@@ -303,6 +303,7 @@ class LengthChatModel(BaseChatModel):
         )
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "length-fake-chat-model"
 
@@ -807,6 +808,7 @@ def test_ignore_session_id() -> None:
 
 
 class _RunnableLambdaWithRaiseError(RunnableLambda[Input, Output]):
+    @override
     def with_listeners(
         self,
         *,
@@ -837,6 +839,7 @@ class _RunnableLambdaWithRaiseError(RunnableLambda[Input, Output]):
             config_factories=[create_tracer],
         )
 
+    @override
     def with_alisteners(
         self,
         *,

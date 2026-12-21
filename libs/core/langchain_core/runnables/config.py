@@ -28,7 +28,7 @@ from typing import (
     cast,
 )
 
-from typing_extensions import TypedDict
+from typing_extensions import TypedDict, override
 
 from langchain_core.callbacks.manager import AsyncCallbackManager, CallbackManager
 from langchain_core.runnables.utils import (
@@ -607,6 +607,7 @@ T = TypeVar("T")
 class ContextThreadPoolExecutor(ThreadPoolExecutor):
     """ThreadPoolExecutor that copies the context to the child thread."""
 
+    @override
     def submit(  # type: ignore[override]
         self,
         func: Callable[P, T],
@@ -627,6 +628,7 @@ class ContextThreadPoolExecutor(ThreadPoolExecutor):
             cast("Callable[..., T]", partial(copy_context().run, func, *args, **kwargs))
         )
 
+    @override
     def map(
         self,
         fn: Callable[..., T],

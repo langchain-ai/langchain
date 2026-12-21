@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 from uuid import UUID, uuid4
 
 import pytest
+from typing_extensions import override
 
 from langchain_core.callbacks.base import BaseCallbackHandler
 from langchain_core.callbacks.manager import (
@@ -36,6 +37,7 @@ class _FallbackChatHandler(BaseCallbackHandler):
     This triggers the fallback to on_llm_start, as documented.
     """
 
+    @override
     def on_chat_model_start(
         self,
         serialized: dict[str, Any],
@@ -44,6 +46,7 @@ class _FallbackChatHandler(BaseCallbackHandler):
     ) -> None:
         raise NotImplementedError
 
+    @override
     def on_llm_start(self, *args: Any, **kwargs: Any) -> None:
         pass
 
@@ -53,6 +56,7 @@ class _FallbackChatHandlerAsync(BaseCallbackHandler):
 
     run_inline = True
 
+    @override
     def on_chat_model_start(
         self,
         serialized: dict[str, Any],
@@ -61,6 +65,7 @@ class _FallbackChatHandlerAsync(BaseCallbackHandler):
     ) -> None:
         raise NotImplementedError
 
+    @override
     def on_llm_start(self, *args: Any, **kwargs: Any) -> None:
         pass
 
@@ -73,9 +78,11 @@ class _NoOpAsyncTracer(AsyncBaseTracer):
         self.runs: list[Run] = []
         self.llm_start_calls: list[dict[str, Any]] = []
 
+    @override
     async def _persist_run(self, run: Run) -> None:
         self.runs.append(run)
 
+    @override
     async def on_llm_start(
         self,
         serialized: dict[str, Any],
@@ -101,9 +108,11 @@ class _WorkingAsyncTracer(AsyncBaseTracer):
         self.runs: list[Run] = []
         self.chat_model_start_calls: list[dict[str, Any]] = []
 
+    @override
     async def _persist_run(self, run: Run) -> None:
         self.runs.append(run)
 
+    @override
     async def on_chat_model_start(
         self,
         serialized: dict[str, Any],
@@ -143,6 +152,7 @@ def test_handle_event_other_event_not_implemented_logs_warning() -> None:
     """Non-chat_model_start events that raise NotImplementedError log a warning."""
 
     class _Handler(BaseCallbackHandler):
+        @override
         def on_llm_start(self, *args: Any, **kwargs: Any) -> None:
             raise NotImplementedError
 
@@ -183,6 +193,7 @@ async def test_ahandle_event_other_event_not_implemented_logs_warning() -> None:
     class _Handler(BaseCallbackHandler):
         run_inline = True
 
+        @override
         def on_llm_start(self, *args: Any, **kwargs: Any) -> None:
             raise NotImplementedError
 

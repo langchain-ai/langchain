@@ -82,6 +82,7 @@ class StructuredPrompt(ChatPromptTemplate):
         )
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 
@@ -177,6 +178,7 @@ class StructuredPrompt(ChatPromptTemplate):
     ) -> RunnableSerializable[dict[str, Any], Any]:
         return self.pipe(other)
 
+    @override
     def pipe(
         self,
         *others: Runnable[Any, Other]

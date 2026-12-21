@@ -329,6 +329,7 @@ class StringPromptTemplate(BasePromptTemplate[str], ABC):
     """String prompt that exposes the format method, returning a prompt."""
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 
@@ -337,6 +338,7 @@ class StringPromptTemplate(BasePromptTemplate[str], ABC):
         """
         return ["langchain", "prompts", "base"]
 
+    @override
     def format_prompt(self, **kwargs: Any) -> PromptValue:
         """Format the prompt with the inputs.
 
@@ -348,6 +350,7 @@ class StringPromptTemplate(BasePromptTemplate[str], ABC):
         """
         return StringPromptValue(text=self.format(**kwargs))
 
+    @override
     async def aformat_prompt(self, **kwargs: Any) -> PromptValue:
         """Async format the prompt with the inputs.
 

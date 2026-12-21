@@ -184,10 +184,12 @@ class PromptTemplate(StringPromptTemplate):
         raise NotImplementedError(msg)
 
     @property
+    @override
     def _prompt_type(self) -> str:
         """Return the prompt type key."""
         return "prompt"
 
+    @override
     def format(self, **kwargs: Any) -> str:
         """Format the prompt with the inputs.
 

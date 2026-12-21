@@ -126,6 +126,7 @@ class StructuredTool(BaseTool):
 
     # --- Tool ---
 
+    @override
     def _run(
         self,
         *args: Any,
@@ -153,6 +154,7 @@ class StructuredTool(BaseTool):
         msg = "StructuredTool does not support sync invocation."
         raise NotImplementedError(msg)
 
+    @override
     async def _arun(
         self,
         *args: Any,
@@ -307,6 +309,7 @@ class StructuredTool(BaseTool):
         )
 
     @functools.cached_property
+    @override
     def _injected_args_keys(self) -> frozenset[str]:
         fn = self.func or self.coroutine
         if fn is None:

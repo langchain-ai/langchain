@@ -5162,6 +5162,7 @@ class RunnableLambda(Runnable[Input, Output]):
 
     __hash__ = None  # type: ignore[assignment]
 
+    @override
     def __repr__(self) -> str:
         """Return a string representation of this `Runnable`."""
         if self._repr is None:
@@ -5806,6 +5807,7 @@ class RunnableEach(RunnableEachBase[Input, Output]):
             )
         )
 
+    @override
     def with_alisteners(
         self,
         *,
@@ -6220,6 +6222,7 @@ class RunnableBindingBase(RunnableSerializable[Input, Output]):  # type: ignore[
         **kwargs: Any,
     ) -> Any: ...
 
+    @override
     def stream_events(
         self,
         input: Input,

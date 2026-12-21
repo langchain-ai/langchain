@@ -228,6 +228,7 @@ class AIMessage(BaseMessage):
             super().__init__(content=content, **kwargs)
 
     @property
+    @override
     def lc_attributes(self) -> dict[str, Any]:
         """Attributes to be serialized.
 
@@ -240,6 +241,7 @@ class AIMessage(BaseMessage):
         }
 
     @property
+    @override
     def content_blocks(self) -> list[types.ContentBlock]:
         """Return standard, typed `ContentBlock` dicts from the message.
 
@@ -443,6 +445,7 @@ class AIMessageChunk(AIMessage, BaseMessageChunk):
         }
 
     @property
+    @override
     def content_blocks(self) -> list[types.ContentBlock]:
         """Return standard, typed `ContentBlock` dicts from the message."""
         if self.response_metadata.get("output_version") == "v1" and isinstance(

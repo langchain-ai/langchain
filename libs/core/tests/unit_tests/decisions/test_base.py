@@ -87,10 +87,12 @@ class _RunRecorder(BaseCallbackHandler):
         self.run_type: str | None = None
         self.ends = 0
 
+    @override
     def on_chain_start(self, *_: Any, **kwargs: Any) -> None:
         self.metadata = kwargs.get("metadata") or {}
         self.run_type = kwargs.get("run_type")
 
+    @override
     def on_chain_end(self, *_: Any, **__: Any) -> None:
         self.ends += 1
 

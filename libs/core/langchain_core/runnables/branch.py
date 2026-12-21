@@ -140,6 +140,7 @@ class RunnableBranch(RunnableSerializable[Input, Output]):
     )
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         """Return `True` as this class is serializable."""
         return True

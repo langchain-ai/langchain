@@ -49,6 +49,7 @@ class CustomAddTextsVectorstore(VectorStore):
             ids_.append(id_)
         return ids_
 
+    @override
     def get_by_ids(self, ids: Sequence[str], /) -> list[Document]:
         return [self.store[id_] for id_ in ids if id_ in self.store]
 
@@ -65,6 +66,7 @@ class CustomAddTextsVectorstore(VectorStore):
         vectorstore.add_texts(texts, metadatas=metadatas, **kwargs)
         return vectorstore
 
+    @override
     def similarity_search(
         self, query: str, k: int = 4, **kwargs: Any
     ) -> list[Document]:
@@ -95,6 +97,7 @@ class CustomAddDocumentsVectorstore(VectorStore):
             ids_.append(id_)
         return ids_
 
+    @override
     def get_by_ids(self, ids: Sequence[str], /) -> list[Document]:
         return [self.store[id_] for id_ in ids if id_ in self.store]
 
@@ -111,6 +114,7 @@ class CustomAddDocumentsVectorstore(VectorStore):
         vectorstore.add_texts(texts, metadatas=metadatas, **kwargs)
         return vectorstore
 
+    @override
     def similarity_search(
         self, query: str, k: int = 4, **kwargs: Any
     ) -> list[Document]:

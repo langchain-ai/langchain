@@ -278,6 +278,7 @@ class BaseOutputParser(
             Structured output.
         """
 
+    @override
     async def aparse_result(
         self, result: list[Generation], *, partial: bool = False
     ) -> T:

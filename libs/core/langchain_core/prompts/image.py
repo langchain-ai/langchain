@@ -3,6 +3,7 @@
 from typing import Any, Literal, cast
 
 from pydantic import Field
+from typing_extensions import override
 
 from langchain_core.prompt_values import ImagePromptValue, ImageURL, PromptValue
 from langchain_core.prompts.base import BasePromptTemplate
@@ -66,11 +67,13 @@ class ImagePromptTemplate(BasePromptTemplate[ImageURL]):
         super().__init__(**kwargs)
 
     @property
+    @override
     def _prompt_type(self) -> str:
         """Return the prompt type key."""
         return "image-prompt"
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 
@@ -79,6 +82,7 @@ class ImagePromptTemplate(BasePromptTemplate[ImageURL]):
         """
         return ["langchain", "prompts", "image"]
 
+    @override
     def format_prompt(self, **kwargs: Any) -> PromptValue:
         """Format the prompt with the inputs.
 
@@ -90,6 +94,7 @@ class ImagePromptTemplate(BasePromptTemplate[ImageURL]):
         """
         return ImagePromptValue(image_url=self.format(**kwargs))
 
+    @override
     async def aformat_prompt(self, **kwargs: Any) -> PromptValue:
         """Async format the prompt with the inputs.
 
@@ -101,6 +106,7 @@ class ImagePromptTemplate(BasePromptTemplate[ImageURL]):
         """
         return ImagePromptValue(image_url=await self.aformat(**kwargs))
 
+    @override
     def format(
         self,
         **kwargs: Any,
@@ -151,6 +157,7 @@ class ImagePromptTemplate(BasePromptTemplate[ImageURL]):
             output["detail"] = cast("Literal['auto', 'low', 'high']", detail)
         return output
 
+    @override
     async def aformat(self, **kwargs: Any) -> ImageURL:
         """Async format the prompt with the inputs.
 

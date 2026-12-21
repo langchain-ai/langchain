@@ -1,6 +1,8 @@
 import contextlib
 from typing import Any
 
+from typing_extensions import override
+
 from langchain_core.callbacks import (
     UsageMetadataCallbackHandler,
     get_usage_metadata_callback,
@@ -50,6 +52,7 @@ messages = [
 class FakeChatModelWithResponseMetadata(GenericFakeChatModel):
     model_name: str
 
+    @override
     def _generate(self, *args: Any, **kwargs: Any) -> ChatResult:
         result = super()._generate(*args, **kwargs)
         result.generations[0].message.response_metadata = {

@@ -198,6 +198,7 @@ class _AstreamEventsCallbackHandler(
         """
         return self.receive_stream.__aiter__()
 
+    @override
     async def tap_output_aiter(
         self, run_id: UUID, output: AsyncIterator[T]
     ) -> AsyncIterator[T]:
@@ -253,6 +254,7 @@ class _AstreamEventsCallbackHandler(
             async for chunk in output:
                 yield chunk
 
+    @override
     def tap_output_iter(self, run_id: UUID, output: Iterator[T]) -> Iterator[T]:
         """Tap the output iter.
 
@@ -578,6 +580,7 @@ class _AstreamEventsCallbackHandler(
         """
         self._send_error(error, run_id, None)
 
+    @override
     async def on_chain_start(
         self,
         serialized: dict[str, Any],

@@ -3,6 +3,8 @@
 from typing import Any
 from uuid import UUID
 
+from typing_extensions import override
+
 from langchain_core.tracers.base import BaseTracer
 from langchain_core.tracers.schemas import Run
 
@@ -28,6 +30,7 @@ class RunCollectorCallbackHandler(BaseTracer):
         )
         self.traced_runs: list[Run] = []
 
+    @override
     def _persist_run(self, run: Run) -> None:
         """Persist a run by adding it to the `traced_runs` list.
 

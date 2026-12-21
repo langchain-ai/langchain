@@ -106,6 +106,7 @@ class BasePromptTemplate(
         return self
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 
@@ -115,6 +116,7 @@ class BasePromptTemplate(
         return ["langchain", "schema", "prompt_template"]
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         """Return `True` as this class is serializable."""
         return True

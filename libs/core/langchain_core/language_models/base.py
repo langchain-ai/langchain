@@ -224,6 +224,7 @@ class BaseLanguageModel(
         arbitrary_types_allowed=True,
     )
 
+    @override
     def model_post_init(self, _context: Any, /) -> None:
         """Pydantic V2 lifecycle hook called automatically after `__init__`.
 

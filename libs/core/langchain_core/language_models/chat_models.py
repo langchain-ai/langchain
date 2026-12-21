@@ -1459,6 +1459,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         **kwargs: Any,
     ) -> ChatModelStream: ...
 
+    @override
     def stream_events(
         self,
         input: LanguageModelInput,
@@ -1533,6 +1534,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         **kwargs: Any,
     ) -> Awaitable[AsyncChatModelStream]: ...
 
+    @override
     def astream_events(
         self,
         input: LanguageModelInput,
@@ -1654,6 +1656,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         params["stop"] = stop
         return {**params, **kwargs}
 
+    @override
     def _get_ls_params(
         self,
         stop: list[str] | None = None,
@@ -1720,6 +1723,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
 
         return ls_params
 
+    @override
     def _get_ls_params_with_defaults(
         self,
         stop: list[str] | None = None,
@@ -2628,6 +2632,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         """
         raise NotImplementedError
 
+    @override
     def with_structured_output(
         self,
         schema: builtins.dict[str, Any] | type,
@@ -2860,6 +2865,7 @@ class _ChatModelBinding(RunnableBinding[LanguageModelInput, AIMessage]):  # type
         **kwargs: Any,
     ) -> ChatModelStream: ...
 
+    @override
     def stream_events(
         self,
         input: LanguageModelInput,
@@ -2891,6 +2897,7 @@ class _ChatModelBinding(RunnableBinding[LanguageModelInput, AIMessage]):  # type
         **kwargs: Any,
     ) -> Awaitable[AsyncChatModelStream]: ...
 
+    @override
     def astream_events(
         self,
         input: LanguageModelInput,
@@ -2912,6 +2919,7 @@ class SimpleChatModel(BaseChatModel):
 
     """
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -2934,6 +2942,7 @@ class SimpleChatModel(BaseChatModel):
     ) -> str:
         """Simpler interface."""
 
+    @override
     async def _agenerate(
         self,
         messages: list[BaseMessage],

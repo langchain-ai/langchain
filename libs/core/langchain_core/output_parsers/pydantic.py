@@ -54,6 +54,7 @@ class PydanticOutputParser(JsonOutputParser, Generic[TBaseModel]):
         self, result: list[Generation], *, partial: bool = False
     ) -> TBaseModel | None: ...
 
+    @override
     def parse_result(
         self, result: list[Generation], *, partial: bool = False
     ) -> TBaseModel | None:
@@ -82,6 +83,7 @@ class PydanticOutputParser(JsonOutputParser, Generic[TBaseModel]):
                 return None
             raise
 
+    @override
     def parse(self, text: str) -> TBaseModel:
         """Parse the output of an LLM call to a Pydantic object.
 
@@ -93,6 +95,7 @@ class PydanticOutputParser(JsonOutputParser, Generic[TBaseModel]):
         """
         return self.parse_result([Generation(text=text)])
 
+    @override
     def get_format_instructions(self) -> str:
         """Return the format instructions for the JSON output.
 
@@ -114,6 +117,7 @@ class PydanticOutputParser(JsonOutputParser, Generic[TBaseModel]):
         return _PYDANTIC_FORMAT_INSTRUCTIONS.format(schema=schema_str)
 
     @property
+    @override
     def _type(self) -> str:
         return "pydantic"
 

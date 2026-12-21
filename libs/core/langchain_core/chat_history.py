@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
+from typing_extensions import override
 
 from langchain_core._api import deprecated
 from langchain_core.messages import (
@@ -207,6 +208,7 @@ class BaseChatMessageHistory(ABC):
         """Async remove all messages from the store."""
         await run_in_executor(None, self.clear)
 
+    @override
     def __str__(self) -> str:
         """Return a string representation of the chat history."""
         return get_buffer_string(self.messages)
@@ -229,6 +231,7 @@ class InMemoryChatMessageHistory(BaseChatMessageHistory, BaseModel):
     messages: list[BaseMessage] = Field(default_factory=list)
     """A list of messages stored in memory."""
 
+    @override
     async def aget_messages(self) -> list[BaseMessage]:
         """Async version of getting messages.
 
@@ -242,6 +245,7 @@ class InMemoryChatMessageHistory(BaseChatMessageHistory, BaseModel):
         """
         return self.messages
 
+    @override
     def add_message(self, message: BaseMessage) -> None:
         """Add a self-created message to the store.
 
@@ -250,6 +254,7 @@ class InMemoryChatMessageHistory(BaseChatMessageHistory, BaseModel):
         """
         self.messages.append(message)
 
+    @override
     async def aadd_messages(self, messages: Sequence[BaseMessage]) -> None:
         """Async add messages to the store.
 
@@ -258,10 +263,12 @@ class InMemoryChatMessageHistory(BaseChatMessageHistory, BaseModel):
         """
         self.add_messages(messages)
 
+    @override
     def clear(self) -> None:
         """Clear all messages from the store."""
         self.messages = []
 
+    @override
     async def aclear(self) -> None:
         """Async clear all messages from the store."""
         self.clear()

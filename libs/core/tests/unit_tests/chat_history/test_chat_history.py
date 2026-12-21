@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 
 import pytest
+from typing_extensions import override
 
 from langchain_core.chat_history import (
     BaseChatMessageHistory,
@@ -38,10 +39,12 @@ def test_add_message_implementation_only() -> None:
         def __init__(self, *, store: list[BaseMessage]) -> None:
             self.store = store
 
+        @override
         def add_message(self, message: BaseMessage) -> None:
             """Add a message to the store."""
             self.store.append(message)
 
+        @override
         def clear(self) -> None:
             """Clear the store."""
             raise NotImplementedError
@@ -74,10 +77,12 @@ def test_bulk_message_implementation_only() -> None:
         def __init__(self, *, store: list[BaseMessage]) -> None:
             self.store = store
 
+        @override
         def add_messages(self, message: Sequence[BaseMessage]) -> None:
             """Add a message to the store."""
             self.store.extend(message)
 
+        @override
         def clear(self) -> None:
             """Clear the store."""
             raise NotImplementedError
@@ -108,10 +113,12 @@ async def test_async_interface() -> None:
         def __init__(self) -> None:
             self.messages = []
 
+        @override
         def add_messages(self, message: Sequence[BaseMessage]) -> None:
             """Add a message to the store."""
             self.messages.extend(message)
 
+        @override
         def clear(self) -> None:
             """Clear the store."""
             self.messages.clear()

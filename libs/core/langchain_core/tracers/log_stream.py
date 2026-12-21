@@ -182,6 +182,7 @@ class RunLog(RunLogPatch):
         super().__init__(*ops)
         self.state = state
 
+    @override
     def __add__(self, other: RunLogPatch | Any) -> RunLog:
         """Combine two `RunLog` objects.
 
@@ -320,6 +321,7 @@ class LogStreamCallbackHandler(BaseTracer, _StreamingCallbackHandler[Any]):
         self.send_stream.send_nowait(RunLogPatch(*ops))
         return True
 
+    @override
     async def tap_output_aiter(
         self, run_id: UUID, output: AsyncIterator[T]
     ) -> AsyncIterator[T]:
@@ -353,6 +355,7 @@ class LogStreamCallbackHandler(BaseTracer, _StreamingCallbackHandler[Any]):
 
             yield chunk
 
+    @override
     def tap_output_iter(self, run_id: UUID, output: Iterator[T]) -> Iterator[T]:
         """Tap an output iterator to stream its values to the log.
 
@@ -423,11 +426,13 @@ class LogStreamCallbackHandler(BaseTracer, _StreamingCallbackHandler[Any]):
 
         return include
 
+    @override
     def _persist_run(self, run: Run) -> None:
         # This is a legacy method only called once for an entire run tree
         # therefore not useful here
         pass
 
+    @override
     def _on_run_create(self, run: Run) -> None:
         """Start a run."""
         if self.root_id is None:
@@ -485,6 +490,7 @@ class LogStreamCallbackHandler(BaseTracer, _StreamingCallbackHandler[Any]):
             }
         )
 
+    @override
     def _on_run_update(self, run: Run) -> None:
         """Finish a `Run`."""
         try:
@@ -531,6 +537,7 @@ class LogStreamCallbackHandler(BaseTracer, _StreamingCallbackHandler[Any]):
             if run.id == self.root_id and self.auto_close:
                 self.send_stream.close()
 
+    @override
     def _on_llm_new_token(
         self,
         run: Run,
