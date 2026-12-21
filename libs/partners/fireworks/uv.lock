@@ -922,7 +922,7 @@ typing = [
 
 [[package]]
 name = "langchain-core"
-version = "1.9.5"
+version = "1.9.6"
 source = { editable = "../../core" }
 dependencies = [
     { name = "certifi" },
@@ -990,7 +990,7 @@ typing = [
 
 [[package]]
 name = "langchain-fireworks"
-version = "1.8.2"
+version = "1.8.3"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
