@@ -1429,6 +1429,32 @@ def test_stream_string_content_stays_string() -> None:
     assert full.content == "Hello how can I help?"
 
 
+@pytest.mark.parametrize("model", ["mistral-5-flash", "mistral-5-nano"])
+def test_mistral_5_models_omit_default_temperature(model: str) -> None:
+    """Mistral 5 reasoning models use the server-side temperature default."""
+    llm = ChatMistralAI(model=model)
+    assert "temperature" not in llm._default_params
+
+
+@pytest.mark.parametrize("temperature", [0.7, 1.0])
+def test_mistral_5_models_keep_explicit_temperature(temperature: float) -> None:
+    """An explicitly supplied temperature is preserved in the request params."""
+    llm = ChatMistralAI(model="mistral-5-flash", temperature=temperature)
+    assert llm._default_params["temperature"] == temperature
+
+
+def test_legacy_mistral_models_keep_default_temperature() -> None:
+    """Existing models retain the historical 0.7 default."""
+    llm = ChatMistralAI(model="mistral-large-latest")
+    assert llm._default_params["temperature"] == 0.7
+
+
+def test_mistral_5_models_omit_default_temperature_from_tracing() -> None:
+    """Tracing should not report a temperature that was not sent to the API."""
+    llm = ChatMistralAI(model="mistral-5-flash")
+    assert "ls_temperature" not in llm._get_ls_params()
+
+
 def test_reasoning_effort_omitted_by_default() -> None:
     llm = ChatMistralAI()
     assert "reasoning_effort" not in llm._default_params
