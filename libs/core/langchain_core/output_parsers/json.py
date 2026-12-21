@@ -94,6 +94,7 @@ class JsonOutputParser(BaseCumulativeTransformOutputParser[Any]):
                 msg = f"Invalid json output: {text}"
                 raise OutputParserException(msg, llm_output=text) from e
 
+    @override
     def parse(self, text: str) -> Any:
         """Parse the output of an LLM call to a JSON object.
 
@@ -105,6 +106,7 @@ class JsonOutputParser(BaseCumulativeTransformOutputParser[Any]):
         """
         return self.parse_result([Generation(text=text)])
 
+    @override
     def get_format_instructions(self) -> str:
         """Return the format instructions for the JSON output.
 
@@ -127,6 +129,7 @@ class JsonOutputParser(BaseCumulativeTransformOutputParser[Any]):
         return JSON_FORMAT_INSTRUCTIONS.format(schema=schema_str)
 
     @property
+    @override
     def _type(self) -> str:
         return "simple_json_output_parser"
 

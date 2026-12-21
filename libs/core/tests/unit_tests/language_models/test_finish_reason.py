@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, cast
 
 from pydantic import Field
+from typing_extensions import override
 
 from langchain_core.language_models._compat_bridge import (
     chunks_to_events,
@@ -149,9 +150,11 @@ class _StreamModel(BaseChatModel):
     last: dict[str, Any] = Field(default_factory=dict)
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "finish-reason-fake"
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -163,6 +166,7 @@ class _StreamModel(BaseChatModel):
         message = AIMessage(content="hi", response_metadata=dict(self.last))
         return ChatResult(generations=[ChatGeneration(message=message)])
 
+    @override
     def _stream(
         self,
         messages: list[BaseMessage],

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from pydantic import Field
+from typing_extensions import override
 
 from langchain_core.caches import InMemoryCache
 from langchain_core.exceptions import IncompleteStreamError, ModelError
@@ -33,9 +34,11 @@ class _StreamModel(BaseChatModel):
     streaming: bool = False
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "incomplete-stream-fake"
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -47,6 +50,7 @@ class _StreamModel(BaseChatModel):
         message = AIMessage(content="Hello", response_metadata=dict(self.finish))
         return ChatResult(generations=[ChatGeneration(message=message)])
 
+    @override
     def _stream(
         self,
         messages: list[BaseMessage],
@@ -66,6 +70,7 @@ class _StreamModel(BaseChatModel):
 class _FinishByDefaultModel(_StreamModel):
     """An integration that turns the check on unless the user turns it off."""
 
+    @override
     def _requires_finish_signal(self) -> bool:
         return self.require_finish_signal is not False
 

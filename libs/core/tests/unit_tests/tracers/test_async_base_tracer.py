@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import pytest
 from freezegun import freeze_time
+from typing_extensions import override
 
 from langchain_core.callbacks import AsyncCallbackManager
 from langchain_core.exceptions import TracerException
@@ -29,6 +30,7 @@ class FakeAsyncTracer(AsyncBaseTracer):
         super().__init__()
         self.runs: list[Run] = []
 
+    @override
     async def _persist_run(self, run: Run) -> None:
         self.runs.append(run)
 
@@ -427,6 +429,7 @@ async def test_tracer_llm_run_on_error_callback() -> None:
     class FakeTracerWithLlmErrorCallback(FakeAsyncTracer):
         error_run = None
 
+        @override
         async def _on_llm_error(self, run: Run) -> None:
             self.error_run = run
 

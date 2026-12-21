@@ -200,10 +200,12 @@ class XMLOutputParser(BaseTransformOutputParser[dict[str, Any]]):
     for parsing XML.
     """
 
+    @override
     def get_format_instructions(self) -> str:
         """Return the format instructions for the XML output."""
         return XML_FORMAT_INSTRUCTIONS.format(tags=self.tags)
 
+    @override
     def parse(self, text: str) -> dict[str, str | list[Any]]:
         """Parse the output of an LLM call.
 
@@ -282,6 +284,7 @@ class XMLOutputParser(BaseTransformOutputParser[dict[str, Any]]):
         return {root.tag: root_tag}
 
     @property
+    @override
     def _type(self) -> str:
         return "xml"
 

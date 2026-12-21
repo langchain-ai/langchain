@@ -200,6 +200,7 @@ class FakeTracer(BaseTracer):
         }
         return pydantic_copy(run, update=update_dict)
 
+    @override
     def _persist_run(self, run: Run) -> None:
         """Persist a run."""
         self.runs.append(self._copy_run(run))
@@ -3893,6 +3894,7 @@ class FakeSplitIntoListParser(BaseOutputParser[list[str]]):
     """Parse the output of an LLM call to a comma-separated list."""
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         """Return whether or not the class is serializable."""
         return True
@@ -4351,6 +4353,7 @@ def test_seq_batch_return_exceptions(mocker: MockerFixture) -> None:
                     outputs.append(value + "a")
             return outputs
 
+        @override
         def batch(
             self,
             inputs: list[str],
@@ -4492,6 +4495,7 @@ async def test_seq_abatch_return_exceptions(mocker: MockerFixture) -> None:
                     outputs.append(value + "a")
             return outputs
 
+        @override
         async def abatch(
             self,
             inputs: list[str],
@@ -6424,6 +6428,7 @@ async def test_tracing_and_a_lambda_handle_a_none_between_messages_as_before(
 
 class _ReasonsThenAnswers(BaseChatModel):
     @property
+    @override
     def _llm_type(self) -> str:
         return "reasons-then-answers"
 

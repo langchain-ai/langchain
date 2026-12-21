@@ -24,6 +24,7 @@ from importlib.metadata import version
 from packaging.version import parse
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.errors import PydanticInvalidForJsonSchema
+from typing_extensions import override
 
 import langchain_core
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -111,6 +112,7 @@ def dummy_tool() -> BaseTool:
         name: str = "dummy_function"
         description: str = "Dummy function."
 
+        @override
         def _run(self, *args: Any, **kwargs: Any) -> Any:
             pass
 

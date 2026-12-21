@@ -378,6 +378,7 @@ class RunnableConfigurableFields(DynamicRunnable[Input, Output]):
     """The configurable fields to use."""
 
     @property
+    @override
     def config_specs(self) -> list[ConfigurableFieldSpec]:
         """Get the configuration specs for the `RunnableConfigurableFields`.
 
@@ -416,6 +417,7 @@ class RunnableConfigurableFields(DynamicRunnable[Input, Output]):
     ) -> RunnableSerializable[Input, Output]:
         return self.default.configurable_fields(**{**self.fields, **kwargs})
 
+    @override
     def _prepare(
         self, config: RunnableConfig | None = None
     ) -> tuple[Runnable[Input, Output], RunnableConfig]:
@@ -608,6 +610,7 @@ class RunnableConfigurableAlternatives(DynamicRunnable[Input, Output]):
             prefix_keys=self.prefix_keys,
         )
 
+    @override
     def _prepare(
         self, config: RunnableConfig | None = None
     ) -> tuple[Runnable[Input, Output], RunnableConfig]:

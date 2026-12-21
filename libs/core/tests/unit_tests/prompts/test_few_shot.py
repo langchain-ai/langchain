@@ -380,6 +380,7 @@ class AsIsSelector(BaseExampleSelector):
         """Initializes the selector."""
         self.examples = examples
 
+    @override
     def add_example(self, example: dict[str, str]) -> Any:
         raise NotImplementedError
 
@@ -476,9 +477,11 @@ class AsyncAsIsSelector(BaseExampleSelector):
         """Initializes the selector."""
         self.examples = examples
 
+    @override
     def add_example(self, example: dict[str, str]) -> Any:
         raise NotImplementedError
 
+    @override
     def select_examples(self, input_variables: dict[str, str]) -> list[dict[str, str]]:
         raise NotImplementedError
 

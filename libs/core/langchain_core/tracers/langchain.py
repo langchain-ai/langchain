@@ -235,6 +235,7 @@ class LangChainTracer(BaseTracer):
             _external_run_ids=self._external_run_ids,
         )
 
+    @override
     def _get_run_kwargs(
         self, parent_run_id: UUID | None, extra: dict[str, Any]
     ) -> dict[str, Any]:
@@ -253,6 +254,7 @@ class LangChainTracer(BaseTracer):
             "extra": extra,
         }
 
+    @override
     def _start_trace(self, run: Run) -> None:
         if self.tags is not None:
             if run.tags:
@@ -266,6 +268,7 @@ class LangChainTracer(BaseTracer):
         if get_tracing_context().get("enabled") is False:
             run.extra["__disabled"] = True
 
+    @override
     def on_chat_model_start(
         self,
         serialized: dict[str, Any],
@@ -312,6 +315,7 @@ class LangChainTracer(BaseTracer):
         self._on_chat_model_start(chat_model_run)
         return chat_model_run
 
+    @override
     def _persist_run(self, run: Run) -> None:
         # We want to free up more memory by avoiding keeping a reference to the
         # whole nested run tree.
@@ -391,6 +395,7 @@ class LangChainTracer(BaseTracer):
             log_error_once("patch", e)
             raise
 
+    @override
     def _on_llm_start(self, run: Run) -> None:
         """Persist an LLM run."""
         if run.parent_run_id is None:
@@ -418,6 +423,7 @@ class LangChainTracer(BaseTracer):
             parent_run_id=parent_run_id,
         )
 
+    @override
     def _on_chat_model_start(self, run: Run) -> None:
         """Persist a chat model run.
 
@@ -430,6 +436,7 @@ class LangChainTracer(BaseTracer):
             run.reference_example_id = self.example_id
         self._persist_run_single(run)
 
+    @override
     def _on_llm_end(self, run: Run) -> None:
         """Process LLM/chat model run completion."""
         # Extract usage_metadata from outputs and store in extra.metadata
@@ -443,6 +450,7 @@ class LangChainTracer(BaseTracer):
                 run.extra["metadata"]["usage_metadata"] = usage_metadata
         self._update_run_single(run)
 
+    @override
     def _on_llm_error(self, run: Run) -> None:
         """Process the LLM Run upon error."""
         self._update_run_single(run)
@@ -471,6 +479,7 @@ class LangChainTracer(BaseTracer):
             chain_run.extra[_INPUTS_SENT_KEY] = False
         return chain_run
 
+    @override
     def _on_chain_start(self, run: Run) -> None:
         """Process the Chain Run upon start."""
         if run.parent_run_id is None:
@@ -480,6 +489,7 @@ class LangChainTracer(BaseTracer):
         if not run.extra.get("defers_inputs"):
             self._persist_run_single(run)
 
+    @override
     def _on_chain_end(self, run: Run) -> None:
         """Process the Chain Run."""
         # If inputs were deferred, persist (POST) the run now that inputs are realized.
@@ -489,6 +499,7 @@ class LangChainTracer(BaseTracer):
         else:
             self._update_run_single(run)
 
+    @override
     def _on_chain_error(self, run: Run) -> None:
         """Process the Chain Run upon error."""
         # If inputs were deferred, persist (POST) the run now that inputs are realized.
@@ -498,30 +509,36 @@ class LangChainTracer(BaseTracer):
         else:
             self._update_run_single(run)
 
+    @override
     def _on_tool_start(self, run: Run) -> None:
         """Process the Tool Run upon start."""
         if run.parent_run_id is None:
             run.reference_example_id = self.example_id
         self._persist_run_single(run)
 
+    @override
     def _on_tool_end(self, run: Run) -> None:
         """Process the Tool Run."""
         self._update_run_single(run)
 
+    @override
     def _on_tool_error(self, run: Run) -> None:
         """Process the Tool Run upon error."""
         self._update_run_single(run)
 
+    @override
     def _on_retriever_start(self, run: Run) -> None:
         """Process the Retriever Run upon start."""
         if run.parent_run_id is None:
             run.reference_example_id = self.example_id
         self._persist_run_single(run)
 
+    @override
     def _on_retriever_end(self, run: Run) -> None:
         """Process the Retriever Run."""
         self._update_run_single(run)
 
+    @override
     def _on_retriever_error(self, run: Run) -> None:
         """Process the Retriever Run upon error."""
         self._update_run_single(run)

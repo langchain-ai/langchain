@@ -34,6 +34,7 @@ class FakeStructuredChatModel(FakeListChatModel):
         return RunnableLambda(partial(_fake_runnable, schema=schema, **kwargs))
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "fake-messages-list-chat-model"
 

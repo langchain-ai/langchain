@@ -11,6 +11,7 @@ import langsmith
 import pytest
 from freezegun import freeze_time
 from langsmith import Client, traceable
+from typing_extensions import override
 
 from langchain_core.callbacks import CallbackManager
 from langchain_core.exceptions import TracerException
@@ -33,6 +34,7 @@ class FakeTracer(BaseTracer):
         super().__init__()
         self.runs: list[Run] = []
 
+    @override
     def _persist_run(self, run: Run) -> None:
         """Persist a run."""
         self.runs.append(run)
@@ -430,6 +432,7 @@ def test_tracer_llm_run_on_error_callback() -> None:
     class FakeTracerWithLlmErrorCallback(FakeTracer):
         error_run = None
 
+        @override
         def _on_llm_error(self, run: Run) -> None:
             self.error_run = run
 

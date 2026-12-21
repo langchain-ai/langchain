@@ -252,9 +252,11 @@ class InMemoryRecordManager(RecordManager):
         self.records: dict[str, _Record] = {}
         self.namespace = namespace
 
+    @override
     def create_schema(self) -> None:
         """In-memory schema creation is simply ensuring the structure is initialized."""
 
+    @override
     async def acreate_schema(self) -> None:
         """In-memory schema creation is simply ensuring the structure is initialized."""
 
@@ -266,6 +268,7 @@ class InMemoryRecordManager(RecordManager):
     async def aget_time(self) -> float:
         return self.get_time()
 
+    @override
     def update(
         self,
         keys: Sequence[str],
@@ -303,6 +306,7 @@ class InMemoryRecordManager(RecordManager):
                 raise ValueError(msg)
             self.records[key] = {"group_id": group_id, "updated_at": self.get_time()}
 
+    @override
     async def aupdate(
         self,
         keys: Sequence[str],
@@ -327,6 +331,7 @@ class InMemoryRecordManager(RecordManager):
         """
         self.update(keys, group_ids=group_ids, time_at_least=time_at_least)
 
+    @override
     def exists(self, keys: Sequence[str]) -> list[bool]:
         """Check if the provided keys exist in the database.
 
@@ -338,6 +343,7 @@ class InMemoryRecordManager(RecordManager):
         """
         return [key in self.records for key in keys]
 
+    @override
     async def aexists(self, keys: Sequence[str]) -> list[bool]:
         """Async check if the provided keys exist in the database.
 
@@ -349,6 +355,7 @@ class InMemoryRecordManager(RecordManager):
         """
         return self.exists(keys)
 
+    @override
     def list_keys(
         self,
         *,
@@ -385,6 +392,7 @@ class InMemoryRecordManager(RecordManager):
             return result[:limit]
         return result
 
+    @override
     async def alist_keys(
         self,
         *,
@@ -412,6 +420,7 @@ class InMemoryRecordManager(RecordManager):
             before=before, after=after, group_ids=group_ids, limit=limit
         )
 
+    @override
     def delete_keys(self, keys: Sequence[str]) -> None:
         """Delete specified records from the database.
 
@@ -422,6 +431,7 @@ class InMemoryRecordManager(RecordManager):
             if key in self.records:
                 del self.records[key]
 
+    @override
     async def adelete_keys(self, keys: Sequence[str]) -> None:
         """Async delete specified records from the database.
 

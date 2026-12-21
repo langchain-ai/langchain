@@ -1,5 +1,7 @@
 from typing import Any
 
+from typing_extensions import override
+
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
 
@@ -7,6 +9,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
 class AnyStr(str):
     __slots__ = ()
 
+    @override
     def __eq__(self, other: object) -> bool:
         return isinstance(other, str)
 

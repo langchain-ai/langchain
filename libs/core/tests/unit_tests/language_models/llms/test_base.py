@@ -142,6 +142,7 @@ async def test_error_callback() -> None:
 
     class FailingLLM(LLM):
         @property
+        @override
         def _llm_type(self) -> str:
             """Return type of llm."""
             return "failing-llm"
@@ -189,6 +190,7 @@ async def test_astream_fallback_to_ainvoke() -> None:
             return LLMResult(generations=[generations])
 
         @property
+        @override
         def _llm_type(self) -> str:
             return "fake-chat-model"
 
@@ -204,6 +206,7 @@ async def test_astream_implementation_fallback_to_stream() -> None:
     """Test astream uses appropriate implementation."""
 
     class ModelWithSyncStream(BaseLLM):
+        @override
         def _generate(
             self,
             prompts: list[str],
@@ -227,6 +230,7 @@ async def test_astream_implementation_fallback_to_stream() -> None:
             yield GenerationChunk(text="b")
 
         @property
+        @override
         def _llm_type(self) -> str:
             return "fake-chat-model"
 
@@ -242,6 +246,7 @@ async def test_astream_implementation_uses_astream() -> None:
     """Test astream uses appropriate implementation."""
 
     class ModelWithAsyncStream(BaseLLM):
+        @override
         def _generate(
             self,
             prompts: list[str],
@@ -265,6 +270,7 @@ async def test_astream_implementation_uses_astream() -> None:
             yield GenerationChunk(text="b")
 
         @property
+        @override
         def _llm_type(self) -> str:
             return "fake-chat-model"
 
@@ -290,6 +296,7 @@ def test_get_ls_params() -> None:
             raise NotImplementedError
 
         @property
+        @override
         def _llm_type(self) -> str:
             return "fake-model"
 

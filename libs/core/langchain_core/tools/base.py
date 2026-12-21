@@ -658,6 +658,7 @@ class ChildTool(BaseTool):
             copied._tool_call_schema_memo = None  # noqa: SLF001
         return copied
 
+    @override
     def __getstate__(self) -> dict[Any, Any]:
         """Drop the tool-call schema memo when pickling.
 

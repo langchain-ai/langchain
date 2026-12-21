@@ -162,6 +162,7 @@ class MessagesPlaceholder(BaseMessagePromptTemplate):
         # b/c these are BaseModel classes.
         super().__init__(variable_name=variable_name, optional=optional, **kwargs)  # type: ignore[call-arg,unused-ignore]
 
+    @override
     def format_messages(self, **kwargs: Any) -> list[BaseMessage]:
         """Format messages from kwargs.
 
@@ -191,6 +192,7 @@ class MessagesPlaceholder(BaseMessagePromptTemplate):
         return value
 
     @property
+    @override
     def input_variables(self) -> list[str]:
         """Input variables for this prompt template.
 
@@ -305,6 +307,7 @@ class BaseStringMessagePromptTemplate(BaseMessagePromptTemplate, ABC):
         """
         return self.format(**kwargs)
 
+    @override
     def format_messages(self, **kwargs: Any) -> list[BaseMessage]:
         """Format messages from kwargs.
 
@@ -316,6 +319,7 @@ class BaseStringMessagePromptTemplate(BaseMessagePromptTemplate, ABC):
         """
         return [self.format(**kwargs)]
 
+    @override
     async def aformat_messages(self, **kwargs: Any) -> list[BaseMessage]:
         """Async format messages from kwargs.
 
@@ -328,6 +332,7 @@ class BaseStringMessagePromptTemplate(BaseMessagePromptTemplate, ABC):
         return [await self.aformat(**kwargs)]
 
     @property
+    @override
     def input_variables(self) -> list[str]:
         """Input variables for this prompt template.
 
@@ -358,6 +363,7 @@ class ChatMessagePromptTemplate(BaseStringMessagePromptTemplate):
     role: str
     """Role of the message."""
 
+    @override
     def format(self, **kwargs: Any) -> BaseMessage:
         """Format the prompt template.
 
@@ -372,6 +378,7 @@ class ChatMessagePromptTemplate(BaseStringMessagePromptTemplate):
             content=text, role=self.role, additional_kwargs=self.additional_kwargs
         )
 
+    @override
     async def aformat(self, **kwargs: Any) -> BaseMessage:
         """Async format the prompt template.
 
@@ -554,6 +561,7 @@ class _StringImageMessagePromptTemplate(BaseMessagePromptTemplate):
         template = Path(template_file).read_text(encoding="utf-8")
         return cls.from_template(template, input_variables=input_variables, **kwargs)
 
+    @override
     def format_messages(self, **kwargs: Any) -> list[BaseMessage]:
         """Format messages from kwargs.
 
@@ -565,6 +573,7 @@ class _StringImageMessagePromptTemplate(BaseMessagePromptTemplate):
         """
         return [self.format(**kwargs)]
 
+    @override
     async def aformat_messages(self, **kwargs: Any) -> list[BaseMessage]:
         """Async format messages from kwargs.
 
@@ -577,6 +586,7 @@ class _StringImageMessagePromptTemplate(BaseMessagePromptTemplate):
         return [await self.aformat(**kwargs)]
 
     @property
+    @override
     def input_variables(self) -> list[str]:
         """Input variables for this prompt template.
 
@@ -701,6 +711,7 @@ class BaseChatPromptTemplate(BasePromptTemplate[str], ABC):
     def lc_attributes(self) -> dict[str, Any]:
         return {"input_variables": self.input_variables}
 
+    @override
     def format(self, **kwargs: Any) -> str:
         """Format the chat template into a string.
 
@@ -713,6 +724,7 @@ class BaseChatPromptTemplate(BasePromptTemplate[str], ABC):
         """
         return self.format_prompt(**kwargs).to_string()
 
+    @override
     async def aformat(self, **kwargs: Any) -> str:
         """Async format the chat template into a string.
 
@@ -725,6 +737,7 @@ class BaseChatPromptTemplate(BasePromptTemplate[str], ABC):
         """
         return (await self.aformat_prompt(**kwargs)).to_string()
 
+    @override
     def format_prompt(self, **kwargs: Any) -> ChatPromptValue:
         """Format prompt.
 
@@ -736,6 +749,7 @@ class BaseChatPromptTemplate(BasePromptTemplate[str], ABC):
         messages = self.format_messages(**kwargs)
         return ChatPromptValue(messages=messages)
 
+    @override
     async def aformat_prompt(self, **kwargs: Any) -> ChatPromptValue:
         """Async format prompt.
 
@@ -1001,6 +1015,7 @@ class ChatPromptTemplate(BaseChatPromptTemplate):
         cast("type[ChatPromptTemplate]", super()).__init__(messages=messages_, **kwargs)
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 
@@ -1172,6 +1187,7 @@ class ChatPromptTemplate(BaseChatPromptTemplate):
         """
         return cls(messages, template_format=template_format)
 
+    @override
     def format_messages(self, **kwargs: Any) -> list[BaseMessage]:
         """Format the chat template into a list of finalized messages.
 
@@ -1200,6 +1216,7 @@ class ChatPromptTemplate(BaseChatPromptTemplate):
                 raise ValueError(msg)  # noqa: TRY004
         return result
 
+    @override
     async def aformat_messages(self, **kwargs: Any) -> list[BaseMessage]:
         """Async format the chat template into a list of finalized messages.
 
@@ -1228,6 +1245,7 @@ class ChatPromptTemplate(BaseChatPromptTemplate):
                 raise ValueError(msg)  # noqa:TRY004
         return result
 
+    @override
     def partial(self, **kwargs: Any) -> ChatPromptTemplate:
         """Get a new `ChatPromptTemplate` with some input variables already filled in.
 
@@ -1307,6 +1325,7 @@ class ChatPromptTemplate(BaseChatPromptTemplate):
         return len(self.messages)
 
     @property
+    @override
     def _prompt_type(self) -> str:
         """Name of prompt type. Used for serialization."""
         return "chat"
@@ -1317,6 +1336,7 @@ class ChatPromptTemplate(BaseChatPromptTemplate):
         alternative="Use `dumpd`/`dumps` from `langchain_core.load` to serialize "
         "prompts and `load`/`loads` to deserialize them.",
     )
+    @override
     def save(self, file_path: Path | str) -> None:
         """Save prompt to file.
 

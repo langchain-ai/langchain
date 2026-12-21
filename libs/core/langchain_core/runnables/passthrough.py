@@ -184,6 +184,7 @@ class RunnablePassthrough(RunnableSerializable[Other, Other]):
         return True
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 

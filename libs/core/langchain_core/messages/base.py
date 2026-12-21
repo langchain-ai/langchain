@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, cast, overload
 
 from pydantic import ConfigDict, Field
+from typing_extensions import override
 
 from langchain_core._api.deprecation import warn_deprecated
 from langchain_core.load.serializable import Serializable
@@ -181,6 +182,7 @@ class BaseMessage(Serializable):
         else:
             super().__init__(content=content, **kwargs)
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Compare messages field by field, treating auto-generated ids as `None`.
 
@@ -203,6 +205,7 @@ class BaseMessage(Serializable):
     __hash__ = None  # type: ignore[assignment]
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         """`BaseMessage` is serializable.
 
@@ -212,6 +215,7 @@ class BaseMessage(Serializable):
         return True
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 
@@ -221,6 +225,7 @@ class BaseMessage(Serializable):
         return ["langchain", "schema", "messages"]
 
     @classmethod
+    @override
     def _lc_load_kwargs(cls, kwargs: dict[str, Any]) -> dict[str, Any]:
         """Keep a missing id as `None` when loading a serialized message."""
         return {"id": None, **kwargs}
@@ -447,6 +452,7 @@ def _without_auto_id(message: BaseMessage) -> BaseMessage:
 class BaseMessageChunk(BaseMessage):
     """Message chunk, which can be concatenated with other Message chunks."""
 
+    @override
     def __add__(self, other: Any) -> BaseMessageChunk:  # type: ignore[override]
         """Message chunks support concatenation with other message chunks.
 

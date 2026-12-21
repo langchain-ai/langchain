@@ -35,6 +35,7 @@ class StrOutputParser(BaseTransformOutputParser[str]):
     """
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         """`StrOutputParser` is serializable.
 
@@ -44,6 +45,7 @@ class StrOutputParser(BaseTransformOutputParser[str]):
         return True
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 
@@ -53,6 +55,7 @@ class StrOutputParser(BaseTransformOutputParser[str]):
         return ["langchain", "schema", "output_parser"]
 
     @property
+    @override
     def _type(self) -> str:
         """Return the output parser type for serialization."""
         return "default"

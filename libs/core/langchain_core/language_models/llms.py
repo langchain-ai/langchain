@@ -334,6 +334,7 @@ class BaseLLM(BaseLanguageModel[str], ABC):
         )
         raise ValueError(msg)
 
+    @override
     def _get_ls_params(
         self,
         stop: list[str] | None = None,
@@ -1374,6 +1375,7 @@ class BaseLLM(BaseLanguageModel[str], ABC):
         )
         return result.generations[0][0].text
 
+    @override
     def __str__(self) -> str:
         """Return a string representation of the object for printing."""
         cls_name = f"\033[1m{self.__class__.__name__}\033[0m"
@@ -1530,6 +1532,7 @@ class LLM(BaseLLM):
             **kwargs,
         )
 
+    @override
     def _generate(
         self,
         prompts: list[str],
@@ -1549,6 +1552,7 @@ class LLM(BaseLLM):
             generations.append([Generation(text=text)])
         return LLMResult(generations=generations)
 
+    @override
     async def _agenerate(
         self,
         prompts: list[str],

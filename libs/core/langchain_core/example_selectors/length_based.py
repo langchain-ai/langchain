@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import Any, Self
 
 from pydantic import BaseModel, Field, model_validator
+from typing_extensions import override
 
 from langchain_core.example_selectors.base import BaseExampleSelector
 from langchain_core.prompts.prompt import PromptTemplate
@@ -63,6 +64,7 @@ class LengthBasedExampleSelector(BaseExampleSelector, BaseModel):
     example_text_lengths: list[int] = Field(default_factory=list)
     """Length of each example."""
 
+    @override
     def add_example(self, example: dict[str, str]) -> None:
         """Add new example to list.
 
@@ -74,6 +76,7 @@ class LengthBasedExampleSelector(BaseExampleSelector, BaseModel):
         string_example = self.example_prompt.format(**example)
         self.example_text_lengths.append(self.get_text_length(string_example))
 
+    @override
     async def aadd_example(self, example: dict[str, str]) -> None:
         """Async add new example to list.
 
@@ -92,6 +95,7 @@ class LengthBasedExampleSelector(BaseExampleSelector, BaseModel):
         self.example_text_lengths = [self.get_text_length(eg) for eg in string_examples]
         return self
 
+    @override
     def select_examples(self, input_variables: dict[str, str]) -> list[dict[str, Any]]:
         """Select which examples to use based on the input lengths.
 
@@ -115,6 +119,7 @@ class LengthBasedExampleSelector(BaseExampleSelector, BaseModel):
             i += 1
         return examples
 
+    @override
     async def aselect_examples(
         self, input_variables: dict[str, str]
     ) -> list[dict[str, Any]]:

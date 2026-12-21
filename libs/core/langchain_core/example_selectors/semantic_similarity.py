@@ -6,6 +6,7 @@ from abc import ABC
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict
+from typing_extensions import override
 
 from langchain_core.example_selectors.base import BaseExampleSelector
 from langchain_core.vectorstores import VectorStore
@@ -67,6 +68,7 @@ class _VectorStoreExampleSelector(BaseExampleSelector, BaseModel, ABC):
             examples = [{k: eg[k] for k in self.example_keys} for eg in examples]
         return examples
 
+    @override
     def add_example(self, example: dict[str, str]) -> str:
         """Add a new example to vectorstore.
 
@@ -82,6 +84,7 @@ class _VectorStoreExampleSelector(BaseExampleSelector, BaseModel, ABC):
         )
         return ids[0]
 
+    @override
     async def aadd_example(self, example: dict[str, str]) -> str:
         """Async add new example to vectorstore.
 
@@ -101,6 +104,7 @@ class _VectorStoreExampleSelector(BaseExampleSelector, BaseModel, ABC):
 class SemanticSimilarityExampleSelector(_VectorStoreExampleSelector):
     """Select examples based on semantic similarity."""
 
+    @override
     def select_examples(self, input_variables: dict[str, str]) -> list[dict[str, Any]]:
         """Select examples based on semantic similarity.
 
@@ -119,6 +123,7 @@ class SemanticSimilarityExampleSelector(_VectorStoreExampleSelector):
         )
         return self._documents_to_examples(example_docs)
 
+    @override
     async def aselect_examples(
         self, input_variables: dict[str, str]
     ) -> list[dict[str, Any]]:
@@ -238,6 +243,7 @@ class MaxMarginalRelevanceExampleSelector(_VectorStoreExampleSelector):
     fetch_k: int = 20
     """Number of examples to fetch to rerank."""
 
+    @override
     def select_examples(self, input_variables: dict[str, str]) -> list[dict[str, Any]]:
         """Select examples based on Max Marginal Relevance.
 
@@ -254,6 +260,7 @@ class MaxMarginalRelevanceExampleSelector(_VectorStoreExampleSelector):
         )
         return self._documents_to_examples(example_docs)
 
+    @override
     async def aselect_examples(
         self, input_variables: dict[str, str]
     ) -> list[dict[str, Any]]:

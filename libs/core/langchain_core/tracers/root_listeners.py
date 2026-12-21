@@ -3,6 +3,8 @@
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
+from typing_extensions import override
+
 from langchain_core.runnables.config import (
     RunnableConfig,
     acall_func_with_variable_args,
@@ -50,11 +52,13 @@ class RootListenersTracer(BaseTracer):
         self._arg_on_error = on_error
         self.root_id: UUID | None = None
 
+    @override
     def _persist_run(self, run: Run) -> None:
         # This is a legacy method only called once for an entire run tree
         # therefore not useful here
         pass
 
+    @override
     def _on_run_create(self, run: Run) -> None:
         if self.root_id is not None:
             return
@@ -64,6 +68,7 @@ class RootListenersTracer(BaseTracer):
         if self._arg_on_start is not None:
             call_func_with_variable_args(self._arg_on_start, run, self.config)
 
+    @override
     def _on_run_update(self, run: Run) -> None:
         if run.id != self.root_id:
             return
@@ -105,11 +110,13 @@ class AsyncRootListenersTracer(AsyncBaseTracer):
         self._arg_on_error = on_error
         self.root_id: UUID | None = None
 
+    @override
     async def _persist_run(self, run: Run) -> None:
         # This is a legacy method only called once for an entire run tree
         # therefore not useful here
         pass
 
+    @override
     async def _on_run_create(self, run: Run) -> None:
         if self.root_id is not None:
             return
@@ -119,6 +126,7 @@ class AsyncRootListenersTracer(AsyncBaseTracer):
         if self._arg_on_start is not None:
             await acall_func_with_variable_args(self._arg_on_start, run, self.config)
 
+    @override
     async def _on_run_update(self, run: Run) -> None:
         if run.id != self.root_id:
             return

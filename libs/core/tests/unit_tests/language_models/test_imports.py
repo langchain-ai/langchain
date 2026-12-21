@@ -1,5 +1,7 @@
 from typing import Any
 
+from typing_extensions import override
+
 from langchain_core.callbacks import Callbacks
 from langchain_core.language_models import BaseLanguageModel, __all__
 from langchain_core.outputs import LLMResult
@@ -45,6 +47,7 @@ def test_pydantic_rebuild_handles_subclass_dict_method_shadowing_builtin() -> No
     class DictMethodLanguageModel(BaseLanguageModel[str]):
         name: str = "test"
 
+        @override
         def generate_prompt(
             self,
             prompts: list[PromptValue],
@@ -54,6 +57,7 @@ def test_pydantic_rebuild_handles_subclass_dict_method_shadowing_builtin() -> No
         ) -> LLMResult:
             raise NotImplementedError
 
+        @override
         async def agenerate_prompt(
             self,
             prompts: list[PromptValue],
@@ -63,6 +67,7 @@ def test_pydantic_rebuild_handles_subclass_dict_method_shadowing_builtin() -> No
         ) -> LLMResult:
             raise NotImplementedError
 
+        @override
         def dict(self, **_kwargs: Any) -> dict[str, Any]:
             return {}
 

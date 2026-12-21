@@ -11,6 +11,7 @@ from uuid import UUID
 
 import langsmith
 from langsmith.evaluation.evaluator import EvaluationResult, EvaluationResults
+from typing_extensions import override
 
 from langchain_core.tracers import langchain as langchain_tracer
 from langchain_core.tracers._compat import run_copy
@@ -202,6 +203,7 @@ class EvaluatorCallbackHandler(BaseTracer):
             )
         return results
 
+    @override
     def _persist_run(self, run: Run) -> None:
         """Run the evaluator on the run.
 
