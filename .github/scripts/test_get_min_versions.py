@@ -58,3 +58,50 @@ def test_optional_dependency_minimum_versions(
         assert (
             get_min_version_from_toml(str(manifest), versions_for, "3.11") == expected
         )
+
+
+def test_pypi_session_retries_transient_failures() -> None:
+    """A PyPI 503 or read timeout is retried instead of failing CI outright."""
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    import get_min_versions
+    from requests.adapters import HTTPAdapter
+
+    calls: list[str] = []
+
+    class FlakyPyPI(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            calls.append(self.path)
+            if len(calls) == 1:
+                self.send_response(503)
+                self.send_header("Retry-After", "0")
+                self.end_headers()
+                return
+            if len(calls) == 2:
+                time.sleep(0.5)  # longer than the client's read timeout
+            body = b'{"releases": {"1.0.0": [], "1.1.0": []}}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), FlakyPyPI)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    retry = get_min_versions._PYPI_RETRY.new(backoff_factor=0)
+    session = get_min_versions._PYPI_SESSION
+    session.mount("http://", HTTPAdapter(max_retries=retry))
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/pypi/pkg/json"
+        response = session.get(url, timeout=0.2)
+        assert response.status_code == 200
+        assert list(response.json()["releases"]) == ["1.0.0", "1.1.0"]
+        assert len(calls) == 3
+    finally:
+        session.adapters.pop("http://", None)
+        server.shutdown()

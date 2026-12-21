@@ -10,6 +10,8 @@ import requests
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version, parse
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 MIN_VERSION_LIBS = [
     "langchain-core",
@@ -21,6 +23,20 @@ MIN_VERSION_LIBS = [
     "anthropic",
     "openai",
 ]
+
+# PyPI occasionally times out or returns 5xx; a single blip used to fail the
+# whole CI run. Retry connect/read errors and transient statuses with
+# exponential backoff, honoring `Retry-After`.
+_PYPI_RETRY = Retry(
+    total=4,
+    backoff_factor=1.0,
+    status_forcelist=(408, 425, 429, 500, 502, 503, 504),
+    allowed_methods=frozenset({"GET"}),
+    respect_retry_after_header=True,
+    raise_on_status=False,
+)
+_PYPI_SESSION = requests.Session()
+_PYPI_SESSION.mount("https://", HTTPAdapter(max_retries=_PYPI_RETRY))
 
 # some libs only get checked on release because of simultaneous changes in
 # multiple libs
@@ -46,7 +62,7 @@ def get_pypi_versions(package_name: str) -> List[str]:
         KeyError: If package not found or response format unexpected
     """
     pypi_url = f"https://pypi.org/pypi/{package_name}/json"
-    response = requests.get(pypi_url, timeout=10.0)
+    response = _PYPI_SESSION.get(pypi_url, timeout=10.0)
     response.raise_for_status()
     return list(response.json()["releases"].keys())
 
