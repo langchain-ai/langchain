@@ -284,39 +284,13 @@ class TestProviderStrategyBinding:
         assert result.name == "John"
         assert result.age == 30
 
-    def test_parse_skips_trailing_prose_text_block(self) -> None:
+    def test_parse_raises_when_last_text_block_is_not_json(self) -> None:
+        """The fallback doesn't hide a response with no valid JSON."""
         tool_binding = ProviderStrategyBinding.from_schema_spec(_SchemaSpec(schema=_TestModel))
 
         message = AIMessage(
             content=[
                 {"type": "text", "text": '{"name": "John", "age": 30}'},
-                {"type": "text", "text": "Done."},
-            ]
-        )
-        result = tool_binding.parse(message)
-
-        assert isinstance(result, _TestModel)
-        assert result.name == "John"
-
-    def test_parse_does_not_fall_back_to_stale_json(self) -> None:
-        """A schema failure on the last JSON block isn't hidden by an earlier one."""
-        tool_binding = ProviderStrategyBinding.from_schema_spec(_SchemaSpec(schema=_TestModel))
-
-        message = AIMessage(
-            content=[
-                {"type": "text", "text": '{"name": "Stale", "age": 1}'},
-                {"type": "text", "text": '{"age": 30}'},
-            ]
-        )
-        with pytest.raises(ValueError, match="Failed to parse data to _TestModel"):
-            tool_binding.parse(message)
-
-    def test_parse_raises_when_no_text_block_is_json(self) -> None:
-        tool_binding = ProviderStrategyBinding.from_schema_spec(_SchemaSpec(schema=_TestModel))
-
-        message = AIMessage(
-            content=[
-                {"type": "text", "text": "Thinking..."},
                 {"type": "text", "text": "Done."},
             ]
         )
