@@ -204,7 +204,7 @@ jobs:
       - name: "📦 Install Dependencies"
         run: python -m pip install packaging pyyaml pytest requests
       - name: "🔍 Check release dropdown matches packages"
-        run: python -m pytest .github/scripts/test_release_options.py .github/scripts/test_get_min_versions.py -v
+        run: python -m pytest .github/scripts/test_release_options.py .github/scripts/test_get_min_versions.py .github/scripts/test_pypi_fetch.py -v
 
   # Final status check - ensures all required jobs passed before allowing merge
   ci_success:
