@@ -423,14 +423,11 @@ class ProviderStrategyBinding(Generic[SchemaT]):
         except Exception as e:
             # Some models (e.g. Claude Opus 5.6 and Sonnet 5.6 with server tools)
             # write text or stale JSON in earlier text blocks, so the structured
-            # output is the last text block on its own.
-            last_text = self._extract_last_text_block(response)
-            if last_text is None or last_text == raw_text:
+            # output is the last text block that is JSON.
+            last_json = self._parse_last_json_text_block(response)
+            if last_json is None:
                 raise self._json_error(e) from e
-            try:
-                data = json.loads(last_text)
-            except Exception:
-                raise self._json_error(e) from e
+            data = last_json[0]
 
         # Parse according to schema
         return _parse_with_schema(self.schema, self.schema_kind, data)
@@ -444,17 +441,24 @@ class ProviderStrategyBinding(Generic[SchemaT]):
         return ValueError(msg)
 
     @staticmethod
-    def _extract_last_text_block(message: AIMessage) -> str | None:
-        """Return the text of the last non-empty `text` content block, if any."""
+    def _parse_last_json_text_block(message: AIMessage) -> tuple[Any] | None:
+        """Parse the last `text` content block that is valid JSON.
+
+        Empty and prose blocks after it are skipped. Earlier JSON blocks are
+        never used, even if the last one fails the schema, since they can be stale.
+
+        Returns:
+            A one-item tuple with the parsed JSON, or `None` if no block is JSON.
+        """
         if isinstance(message.content, str):
             return None
         for block in reversed(message.content):
-            if (
-                isinstance(block, dict)
-                and block.get("type") == "text"
-                and str(block.get("text", "")).strip()
-            ):
-                return str(block["text"])
+            if not (isinstance(block, dict) and block.get("type") == "text"):
+                continue
+            try:
+                return (json.loads(str(block.get("text", ""))),)
+            except ValueError:
+                continue
         return None
 
     @staticmethod
