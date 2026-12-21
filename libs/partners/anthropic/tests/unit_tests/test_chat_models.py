@@ -7081,6 +7081,7 @@ def _server_tool_json_message() -> Message:
                     "content": [],
                 },
                 {"type": "text", "text": '{"answer": "42"}'},
+                {"type": "text", "text": ""},
             ],
             "model": "claude-sonnet-5-6",
             "role": "assistant",

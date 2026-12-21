@@ -445,11 +445,15 @@ class ProviderStrategyBinding(Generic[SchemaT]):
 
     @staticmethod
     def _extract_last_text_block(message: AIMessage) -> str | None:
-        """Return the text of the last `text` content block, if there is one."""
+        """Return the text of the last non-empty `text` content block, if any."""
         if isinstance(message.content, str):
             return None
         for block in reversed(message.content):
-            if isinstance(block, dict) and block.get("type") == "text" and "text" in block:
+            if (
+                isinstance(block, dict)
+                and block.get("type") == "text"
+                and str(block.get("text", "")).strip()
+            ):
                 return str(block["text"])
         return None
 

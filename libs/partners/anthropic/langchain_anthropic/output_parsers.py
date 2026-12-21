@@ -149,6 +149,7 @@ def _last_text_block_only(result: list[Generation]) -> list[Generation]:
         if isinstance(block, dict)
         and block.get("type") == "text"
         and isinstance(block.get("text"), str)
+        and block["text"].strip()
     ]
     if len(texts) < 2:
         return result

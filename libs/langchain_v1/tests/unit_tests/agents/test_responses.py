@@ -275,6 +275,7 @@ class TestProviderStrategyBinding:
                 {"type": "text", "text": '{"name": "Stale", "age": 1}'},
                 {"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search"},
                 {"type": "text", "text": '{"name": "John", "age": 30}'},
+                {"type": "text", "text": ""},
             ]
         )
         result = tool_binding.parse(message)
