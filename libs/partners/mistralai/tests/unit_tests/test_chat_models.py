@@ -1456,3 +1456,124 @@ def test_reasoning_effort_passed_to_client() -> None:
     ) as mock_completion:
         llm.invoke("Hello")
     assert mock_completion.call_args.kwargs["reasoning_effort"] == "high"
+
+
+_CHAT_COMPLETION_RESPONSE: dict[str, Any] = {
+    "choices": [
+        {"message": {"role": "assistant", "content": "Hi"}, "finish_reason": "stop"}
+    ],
+    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+}
+
+
+@pytest.mark.parametrize(
+    "model",
+    ["mistral-5-flash", "mistral-5-nano", "mistral-5-flash-latest"],
+)
+def test_mistral_5_models_omit_default_temperature(model: str) -> None:
+    llm = ChatMistralAI(model=model)  # type: ignore[call-arg]
+    assert llm.temperature == 0.7
+    assert "temperature" not in llm._default_params
+    assert "ls_temperature" not in llm._get_ls_params()
+
+
+@pytest.mark.parametrize("model", ["mistral-5-flash", "mistral-5-nano"])
+@pytest.mark.parametrize("temperature", [0.0, 0.7, 1.0])
+def test_mistral_5_models_keep_explicit_temperature(
+    model: str, temperature: float
+) -> None:
+    llm = ChatMistralAI(model=model, temperature=temperature)  # type: ignore[call-arg]
+    assert llm._default_params["temperature"] == temperature
+    assert llm._get_ls_params()["ls_temperature"] == temperature
+
+
+@pytest.mark.parametrize(
+    "model", ["mistral-large-latest", "mistral-small-latest", "ministral-3b-latest"]
+)
+def test_other_models_keep_default_temperature(model: str) -> None:
+    llm = ChatMistralAI(model=model)  # type: ignore[call-arg]
+    assert llm._default_params["temperature"] == 0.7
+    assert llm._get_ls_params()["ls_temperature"] == 0.7
+
+
+@pytest.mark.parametrize("model", ["mistral-5-flash", "mistral-large-latest"])
+def test_explicit_none_temperature_is_omitted(model: str) -> None:
+    llm = ChatMistralAI(model=model, temperature=None)  # type: ignore[call-arg]
+    assert "temperature" not in llm._default_params
+
+
+@pytest.mark.parametrize("model", ["mistral-5-flash", "mistral-5-nano"])
+def test_mistral_5_sync_request_payload_temperature(model: str) -> None:
+    llm = ChatMistralAI(model=model)  # type: ignore[call-arg]
+
+    def fake_completion(**kwargs: Any) -> Any:
+        if kwargs.get("stream"):
+            return [
+                {
+                    "choices": [
+                        {
+                            "delta": {"role": "assistant", "content": "Hi"},
+                            "finish_reason": "stop",
+                        }
+                    ]
+                }
+            ]
+        return _CHAT_COMPLETION_RESPONSE
+
+    with patch.object(
+        ChatMistralAI,
+        "completion_with_retry",
+        side_effect=fake_completion,
+    ) as mock_completion:
+        llm.invoke("hi")
+        assert "temperature" not in mock_completion.call_args.kwargs
+
+        list(llm.stream("hi"))
+        stream_kwargs = [
+            call.kwargs
+            for call in mock_completion.call_args_list
+            if call.kwargs.get("stream")
+        ]
+        assert stream_kwargs
+        assert all("temperature" not in kw for kw in stream_kwargs)
+
+        llm.invoke("hi", temperature=0.9)
+        assert mock_completion.call_args.kwargs["temperature"] == 0.9
+
+
+@pytest.mark.parametrize("model", ["mistral-5-flash", "mistral-5-nano"])
+async def test_mistral_5_async_request_payload_temperature(model: str) -> None:
+    llm = ChatMistralAI(model=model)  # type: ignore[call-arg]
+    async_calls: list[dict[str, Any]] = []
+
+    async def fake_acompletion(*args: Any, **kwargs: Any) -> Any:
+        async_calls.append(kwargs)
+        if kwargs.get("stream"):
+
+            async def chunks() -> AsyncGenerator[dict[str, Any], None]:
+                yield {
+                    "choices": [
+                        {
+                            "delta": {"role": "assistant", "content": "Hi"},
+                            "finish_reason": "stop",
+                        }
+                    ]
+                }
+
+            return chunks()
+        return _CHAT_COMPLETION_RESPONSE
+
+    with patch(
+        "langchain_mistralai.chat_models.acompletion_with_retry", fake_acompletion
+    ):
+        await llm.ainvoke("hi")
+        _ = [c async for c in llm.astream("hi")]
+
+    assert len(async_calls) == 2
+    assert all("temperature" not in kw for kw in async_calls)
+
+
+def test_mistral_5_temperature_none_with_reasoning_effort() -> None:
+    llm = ChatMistralAI(model="mistral-5-flash", reasoning_effort="low")  # type: ignore[call-arg]
+    assert llm._default_params["reasoning_effort"] == "low"
+    assert "temperature" not in llm._default_params

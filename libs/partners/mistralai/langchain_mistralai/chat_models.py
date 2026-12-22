@@ -660,7 +660,7 @@ class ChatMistralAI(BaseChatModel):
 
     model: str = Field(default="mistral-small", alias="model_name")
 
-    temperature: float = 0.7
+    temperature: float | None = 0.7
 
     max_tokens: int | None = None
 
@@ -721,6 +721,16 @@ class ChatMistralAI(BaseChatModel):
             "reasoning_effort": self.reasoning_effort,
             **self.model_kwargs,
         }
+        # Mistral 5 Flash and Nano reject the legacy 0.7 default unless explicitly set.
+        if (
+            (
+                self.model in {"mistral-5-flash", "mistral-5-nano"}
+                or self.model.startswith(("mistral-5-flash-", "mistral-5-nano-"))
+            )
+            and "temperature" not in self.model_fields_set
+            and "temperature" not in self.model_kwargs
+        ):
+            defaults.pop("temperature", None)
         return {k: v for k, v in defaults.items() if v is not None}
 
     def _get_ls_params(
@@ -732,8 +742,11 @@ class ChatMistralAI(BaseChatModel):
             ls_provider="mistral",
             ls_model_name=params.get("model", self.model),
             ls_model_type="chat",
-            ls_temperature=params.get("temperature", self.temperature),
         )
+        if (ls_temperature := params.get("temperature")) is not None and (
+            "temperature" in kwargs or "temperature" in self._default_params
+        ):
+            ls_params["ls_temperature"] = ls_temperature
         if ls_max_tokens := params.get("max_tokens", self.max_tokens):
             ls_params["ls_max_tokens"] = ls_max_tokens
         if ls_stop := stop or self.stop or params.get("stop", None):
