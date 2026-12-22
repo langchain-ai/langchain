@@ -2,10 +2,12 @@
 
 import importlib
 from collections.abc import AsyncIterator, Iterable
+from typing import TypeVar
 
 import pytest
 
 from langchain_core.exceptions import OutputParserException
+from langchain_core.messages import AIMessageChunk
 from langchain_core.output_parsers.xml import XMLOutputParser
 
 DATA = """
@@ -71,7 +73,10 @@ ROOT_LEVEL_ONLY = """<?xml version="1.0" encoding="UTF-8"?>
 ROOT_LEVEL_ONLY_EXPECTED = {"body": "Text of the body."}
 
 
-async def _as_iter(iterable: Iterable[str]) -> AsyncIterator[str]:
+T = TypeVar("T")
+
+
+async def _as_iter(iterable: Iterable[T]) -> AsyncIterator[T]:
     for item in iterable:
         yield item
 
@@ -156,3 +161,15 @@ async def tests_billion_laughs_attack() -> None:
 
     with pytest.raises(OutputParserException):
         await parser.aparse(MALICIOUS_XML)
+
+
+async def test_xml_parser_stream_text_content_blocks() -> None:
+    """Streaming should read text blocks, not only string content."""
+    parser = XMLOutputParser(parser="xml")
+    chunks = [
+        AIMessageChunk(content=[{"type": "text", "text": "<foo><bar>"}]),
+        AIMessageChunk(content=[{"type": "text", "text": "baz</bar></foo>"}]),
+    ]
+    expected = [{"foo": [{"bar": "baz"}]}]
+    assert list(parser.transform(iter(chunks))) == expected
+    assert [item async for item in parser.atransform(_as_iter(chunks))] == expected

@@ -91,12 +91,11 @@ class _StreamingParser:
             xml.etree.ElementTree.ParseError: If the XML is not well-formed.
         """
         if isinstance(chunk, BaseMessage):
-            # extract text
-            chunk_content = chunk.content
-            if not isinstance(chunk_content, str):
-                # ignore non-string messages (e.g., function calls)
+            # Extract text, including from text content blocks. Messages
+            # without text (e.g., function calls) produce no output.
+            chunk = chunk.text
+            if not chunk:
                 return
-            chunk = chunk_content
         # add chunk to buffer of unprocessed text
         self.buffer += chunk
         # if xml string hasn't started yet, continue to next chunk

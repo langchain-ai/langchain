@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator, Iterable
 from typing import TypeVar
 
+from langchain_core.messages import AIMessageChunk
 from langchain_core.output_parsers.list import (
     CommaSeparatedListOutputParser,
     MarkdownListOutputParser,
@@ -312,3 +313,25 @@ async def test_markdown_list_async() -> None:
         assert [
             a async for a in parser.atransform(aiter_from_iter([text]))
         ] == expectedlist
+
+
+def _text_block_chunks(parts: list[str]) -> list[AIMessageChunk]:
+    return [AIMessageChunk(content=[{"type": "text", "text": part}]) for part in parts]
+
+
+def test_list_parsers_stream_text_content_blocks() -> None:
+    """Streaming should read text blocks, not only string content."""
+    comma_parser = CommaSeparatedListOutputParser()
+    chunks = _text_block_chunks(["foo, ", "bar"])
+    assert list(comma_parser.transform(iter(chunks))) == [["foo"], ["bar"]]
+
+    numbered_parser = NumberedListOutputParser()
+    chunks = _text_block_chunks(["1. foo\n", "2. bar"])
+    assert list(numbered_parser.transform(iter(chunks))) == [["foo"], ["bar"]]
+
+
+async def test_list_parser_stream_text_content_blocks_async() -> None:
+    parser = CommaSeparatedListOutputParser()
+    chunks = _text_block_chunks(["foo, ", "bar"])
+    result = [item async for item in parser.atransform(aiter_from_iter(chunks))]
+    assert result == [["foo"], ["bar"]]
