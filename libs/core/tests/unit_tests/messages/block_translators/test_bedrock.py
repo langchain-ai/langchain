@@ -451,13 +451,9 @@ def test_convert_to_v1_from_bedrock_input() -> None:
         ("tool_use", "tool_call"),
         ("max_tokens", "length"),
         ("refusal", "refusal"),
-        # Meta and Mistral models
+        # Meta Llama models
         ("stop", "stop"),
         ("length", "length"),
-        # Amazon Titan `completionReason`
-        ("CONTENT_FILTERED", "content_filter"),
-        # Cohere `finish_reason`
-        ("ERROR_TOXIC", "content_filter"),
         ("something_new", "other"),
         (None, None),
     ],

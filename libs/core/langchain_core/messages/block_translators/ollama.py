@@ -1,8 +1,10 @@
 """Derivation of the standard finish reason from Ollama responses."""
 
+from typing import Any
+
 from langchain_protocol.protocol import FinishReason
 
-from langchain_core.messages import AIMessage
+from langchain_core.language_models._finish_reason import _map_finish_reason
 
 _FINISH_REASONS: dict[str, FinishReason] = {
     "stop": "stop",
@@ -10,12 +12,11 @@ _FINISH_REASONS: dict[str, FinishReason] = {
 }
 
 
-def _translate_finish_reason(message: AIMessage) -> FinishReason | None:
+def _translate_finish_reason(
+    response_metadata: dict[str, Any],
+) -> FinishReason | None:
     """Map Ollama's `done_reason` onto the standard finish reason."""
-    done_reason = message.response_metadata.get("done_reason")
-    if not done_reason:
-        return None
-    return _FINISH_REASONS.get(done_reason, "other")
+    return _map_finish_reason(response_metadata.get("done_reason"), _FINISH_REASONS)
 
 
 def _register_ollama_translator() -> None:

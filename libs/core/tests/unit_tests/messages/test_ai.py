@@ -626,7 +626,13 @@ def test_normalized_finish_reason_corrects_integration_value() -> None:
         ({"model_provider": "baseten", "finish_reason": "eos"}, "other"),
         # Messages stored before integrations set `model_provider`
         ({"finish_reason": "stop"}, "stop"),
+        ({"finish_reason": "function_call"}, "tool_call"),
+        ({"finish_reason": "STOP"}, "stop"),
+        ({"finish_reason": "MAX_TOKENS"}, "length"),
+        ({"finish_reason": "SAFETY"}, "refusal"),
         ({"stop_reason": "max_tokens"}, "length"),
+        ({"stopReason": "guardrail_intervened"}, "content_filter"),
+        ({"done_reason": "length"}, "length"),
         ({}, None),
     ],
 )
@@ -675,3 +681,31 @@ def test_normalized_finish_reason_not_serialized() -> None:
     )
     assert "normalized_finish_reason" not in message.model_dump()
     assert "normalized_finish_reason" not in dumpd(message)["kwargs"]
+
+
+@pytest.mark.parametrize(
+    "response_metadata",
+    [
+        {"model_provider": "groq", "finish_reason": {"type": "stop"}},
+        {"model_provider": "openai", "status": ["completed"]},
+        {"model_provider": "anthropic", "stop_reason": 1},
+        {"finish_reason": ["stop"]},
+    ],
+)
+def test_normalized_finish_reason_ignores_non_string_values(
+    response_metadata: dict[str, Any],
+) -> None:
+    message = AIMessage(content="Hello", response_metadata=response_metadata)
+    assert message.normalized_finish_reason is None
+
+
+def test_normalized_finish_reason_derives_over_invalid_integration_value() -> None:
+    message = AIMessage(
+        content="Hello",
+        response_metadata={
+            "model_provider": "anthropic",
+            "stop_reason": "max_tokens",
+            "normalized_finish_reason": {"bad": "value"},
+        },
+    )
+    assert message.normalized_finish_reason == "length"

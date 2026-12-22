@@ -623,12 +623,14 @@ _FINISH_REASONS: dict[str, FinishReason] = {
 """
 
 
-def _translate_finish_reason(message: AIMessage) -> FinishReason | None:
+def _translate_finish_reason(
+    response_metadata: dict[str, Any],
+) -> FinishReason | None:
     """Map Gemini's `finish_reason` onto the standard finish reason."""
     # A blocked prompt has no candidate, so no finish reason, but still refuses.
-    if _refusal_from_metadata(message.response_metadata) is not None:
+    if _refusal_from_metadata(response_metadata) is not None:
         return "refusal"
-    finish_reason = _reason_name(message.response_metadata.get("finish_reason"))
+    finish_reason = _reason_name(response_metadata.get("finish_reason"))
     if not finish_reason:
         return None
     return _FINISH_REASONS.get(finish_reason.upper(), "other")

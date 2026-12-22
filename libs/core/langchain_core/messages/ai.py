@@ -315,9 +315,9 @@ class AIMessage(BaseMessage):
         Uses the `normalized_finish_reason` the integration set in
         `response_metadata`. Otherwise derives it from the provider's raw finish or
         stop reason with the translator for `model_provider`, so messages stored
-        before integrations set it get one too. Without a translator for the
-        provider, an OpenAI-style `finish_reason` or Anthropic-style `stop_reason`
-        is read.
+        before integrations set it get one too. Without a translator, each known
+        provider's raw shape is tried. `message-finish` stream events carry the
+        same value.
 
         A `'stop'` on a message with tool calls is `'tool_call'`, and any reason on
         a message whose `content_blocks` hold a refusal is `'refusal'`.
@@ -327,29 +327,17 @@ class AIMessage(BaseMessage):
                 stream chunk before the last.
         """
         from langchain_core.language_models._finish_reason import (  # noqa: PLC0415
-            _correct_finish_reason,
+            _finish_fields,
         )
 
-        normalized = self.response_metadata.get("normalized_finish_reason")
-        if not normalized:
-            from langchain_core.messages.block_translators import (  # noqa: PLC0415
-                _get_finish_reason_translator,
-            )
-
-            provider = self.response_metadata.get("model_provider") or ""
-            normalized = _get_finish_reason_translator(provider)(self)
-            if normalized is None:
-                return None
-        return cast(
-            "FinishReason",
-            _correct_finish_reason(
-                normalized,
-                has_tool_calls=bool(self.tool_calls),
-                has_refusal=any(
-                    block["type"] == "refusal" for block in self.content_blocks
-                ),
+        fields = _finish_fields(
+            self.response_metadata,
+            has_tool_calls=bool(self.tool_calls),
+            has_refusal=any(
+                block["type"] == "refusal" for block in self.content_blocks
             ),
         )
+        return fields.get("normalized_finish_reason")
 
     # TODO: remove this logic if possible, reducing breaking nature of changes
     @model_validator(mode="before")

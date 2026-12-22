@@ -12,7 +12,7 @@ the implementation in `BaseMessage`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -79,23 +79,25 @@ def get_translator(
     return translator
 
 
-_FINISH_REASON_TRANSLATORS: dict[str, Callable[[AIMessage], FinishReason | None]] = {}
+_FINISH_REASON_TRANSLATORS: dict[
+    str, Callable[[dict[str, Any]], FinishReason | None]
+] = {}
 """Map model provider names to a function reading the raw finish reason.
 
-Corrections that depend on content (tool calls, refusals) happen in
-`AIMessage.normalized_finish_reason`.
+Each reads `response_metadata`. Corrections that depend on content (tool calls,
+refusals) happen in `_finish_fields`.
 """
 
 
 def _register_finish_reason_translator(
-    provider: str, translate: Callable[[AIMessage], FinishReason | None]
+    provider: str, translate: Callable[[dict[str, Any]], FinishReason | None]
 ) -> None:
     _FINISH_REASON_TRANSLATORS[provider] = translate
 
 
 def _get_finish_reason_translator(
     provider: str,
-) -> Callable[[AIMessage], FinishReason | None]:
+) -> Callable[[dict[str, Any]], FinishReason | None]:
     """Hyphens in `provider` also match underscores, as in `get_translator`."""
     translate = _FINISH_REASON_TRANSLATORS.get(provider)
     if translate is None and "-" in provider:
@@ -103,18 +105,39 @@ def _get_finish_reason_translator(
     return translate or _translate_finish_reason_fallback
 
 
-def _translate_finish_reason_fallback(message: AIMessage) -> FinishReason | None:
-    """Read an OpenAI-style `finish_reason`, else an Anthropic-style `stop_reason`."""
-    from langchain_core.messages.block_translators.anthropic import (  # noqa: PLC0415
-        _translate_finish_reason as _translate_anthropic,
+def _derive_finish_reason(response_metadata: dict[str, Any]) -> FinishReason | None:
+    provider = response_metadata.get("model_provider")
+    translate = _get_finish_reason_translator(
+        provider if isinstance(provider, str) else ""
     )
-    from langchain_core.messages.block_translators.openai import (  # noqa: PLC0415
-        _translate_chat_completions_finish_reason,
+    return translate(response_metadata)
+
+
+def _translate_finish_reason_fallback(
+    response_metadata: dict[str, Any],
+) -> FinishReason | None:
+    """Try each provider's shape, for messages stored without `model_provider`."""
+    from langchain_core.messages.block_translators import (  # noqa: PLC0415
+        anthropic,
+        bedrock_converse,
+        google_genai,
+        ollama,
+        openai,
     )
 
-    return _translate_chat_completions_finish_reason(message) or _translate_anthropic(
-        message
-    )
+    finish_reason = response_metadata.get("finish_reason")
+    # Gemini's are upper-case enum names; OpenAI-compatible providers' are not.
+    if isinstance(finish_reason, str) and finish_reason.isupper():
+        return google_genai._translate_finish_reason(response_metadata)  # noqa: SLF001
+    for translate in (
+        openai._translate_chat_completions_finish_reason,  # noqa: SLF001
+        anthropic._translate_finish_reason,  # noqa: SLF001
+        bedrock_converse._translate_finish_reason,  # noqa: SLF001
+        ollama._translate_finish_reason,  # noqa: SLF001
+    ):
+        if (reason := translate(response_metadata)) is not None:
+            return reason
+    return None
 
 
 def _register_translators() -> None:

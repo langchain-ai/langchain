@@ -1,7 +1,10 @@
 """Derivations of standard content blocks from Bedrock content."""
 
+from typing import Any
+
 from langchain_protocol.protocol import FinishReason
 
+from langchain_core.language_models._finish_reason import _map_finish_reason
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages import content as types
 from langchain_core.messages.block_translators.anthropic import (
@@ -71,29 +74,21 @@ def _convert_to_v1_from_bedrock_chunk(
 
 _FINISH_REASONS: dict[str, FinishReason] = {
     **_ANTHROPIC_FINISH_REASONS,
-    # Meta, Mistral and OpenAI models
+    # Meta Llama models
     "stop": "stop",
     "length": "length",
-    "tool_calls": "tool_call",
-    # Amazon Titan `completionReason`
-    "FINISH": "stop",
-    "LENGTH": "length",
-    "CONTENT_FILTERED": "content_filter",
-    # Cohere `finish_reason`
-    "COMPLETE": "stop",
-    "MAX_TOKENS": "length",
-    "ERROR_TOXIC": "content_filter",
-    "ERROR": "error",
 }
-"""InvokeModel reports each model family's own reason under `stop_reason`."""
+"""`stop_reason` from the InvokeModel response body.
+
+Only Anthropic and Meta models set it there; other families leave it unset.
+"""
 
 
-def _translate_finish_reason(message: AIMessage) -> FinishReason | None:
+def _translate_finish_reason(
+    response_metadata: dict[str, Any],
+) -> FinishReason | None:
     """Map Bedrock InvokeModel's `stop_reason` onto the standard finish reason."""
-    stop_reason = message.response_metadata.get("stop_reason")
-    if not stop_reason:
-        return None
-    return _FINISH_REASONS.get(stop_reason, "other")
+    return _map_finish_reason(response_metadata.get("stop_reason"), _FINISH_REASONS)
 
 
 def translate_content(message: AIMessage) -> list[types.ContentBlock]:

@@ -1,8 +1,10 @@
 """Derivation of the standard finish reason from Mistral responses."""
 
+from typing import Any
+
 from langchain_protocol.protocol import FinishReason
 
-from langchain_core.messages import AIMessage
+from langchain_core.language_models._finish_reason import _map_finish_reason
 
 _FINISH_REASONS: dict[str, FinishReason] = {
     "stop": "stop",
@@ -13,12 +15,11 @@ _FINISH_REASONS: dict[str, FinishReason] = {
 }
 
 
-def _translate_finish_reason(message: AIMessage) -> FinishReason | None:
+def _translate_finish_reason(
+    response_metadata: dict[str, Any],
+) -> FinishReason | None:
     """Map Mistral's `finish_reason` onto the standard finish reason."""
-    finish_reason = message.response_metadata.get("finish_reason")
-    if not finish_reason:
-        return None
-    return _FINISH_REASONS.get(finish_reason, "other")
+    return _map_finish_reason(response_metadata.get("finish_reason"), _FINISH_REASONS)
 
 
 def _register_mistralai_translator() -> None:

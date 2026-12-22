@@ -6,6 +6,7 @@ import json
 import warnings
 from typing import TYPE_CHECKING, Any, Literal, cast
 
+from langchain_core.language_models._finish_reason import _map_finish_reason
 from langchain_core.language_models._utils import (
     _parse_data_uri,
     is_openai_data_block,
@@ -1118,9 +1119,10 @@ _CHAT_COMPLETIONS_FINISH_REASONS: dict[str, FinishReason] = {
     "stop": "stop",
     "length": "length",
     "tool_calls": "tool_call",
+    "function_call": "tool_call",
     "content_filter": "content_filter",
 }
-"""Chat Completions `finish_reason` values, as `langchain-openai` maps them."""
+"""Chat Completions `finish_reason` values, plus the legacy `function_call`."""
 
 _RESPONSES_INCOMPLETE_REASONS: dict[str, FinishReason] = {
     "max_output_tokens": "length",
@@ -1129,28 +1131,29 @@ _RESPONSES_INCOMPLETE_REASONS: dict[str, FinishReason] = {
 
 
 def _translate_chat_completions_finish_reason(
-    message: AIMessage,
+    response_metadata: dict[str, Any],
 ) -> FinishReason | None:
     """Map a Chat Completions `finish_reason` onto the standard finish reason."""
-    finish_reason = message.response_metadata.get("finish_reason")
-    if not finish_reason:
-        return None
-    return _CHAT_COMPLETIONS_FINISH_REASONS.get(finish_reason, "other")
+    return _map_finish_reason(
+        response_metadata.get("finish_reason"), _CHAT_COMPLETIONS_FINISH_REASONS
+    )
 
 
-def _translate_finish_reason(message: AIMessage) -> FinishReason | None:
+def _translate_finish_reason(
+    response_metadata: dict[str, Any],
+) -> FinishReason | None:
     """Map an OpenAI finish reason onto the standard finish reason.
 
     Chat Completions reports `finish_reason`; the Responses API reports `status`
     and, for an incomplete response, `incomplete_details`.
     """
-    status = message.response_metadata.get("status")
-    if not status:
-        return _translate_chat_completions_finish_reason(message)
+    status = response_metadata.get("status")
+    if not isinstance(status, str) or not status:
+        return _translate_chat_completions_finish_reason(response_metadata)
     if status == "completed":
         return "stop"
     if status == "incomplete":
-        details = message.response_metadata.get("incomplete_details")
+        details = response_metadata.get("incomplete_details")
         reason = details.get("reason") if isinstance(details, dict) else None
         return _RESPONSES_INCOMPLETE_REASONS.get(str(reason), "other")
     if status == "failed":
