@@ -451,6 +451,10 @@ def test_convert_to_v1_from_bedrock_input() -> None:
         ("tool_use", "tool_call"),
         ("max_tokens", "length"),
         ("refusal", "refusal"),
+        # Amazon Nova
+        ("guardrail_intervened", "content_filter"),
+        ("content_filtered", "content_filter"),
+        ("malformed_tool_use", "error"),
         # Meta Llama models
         ("stop", "stop"),
         ("length", "length"),

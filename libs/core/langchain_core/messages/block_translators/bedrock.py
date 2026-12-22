@@ -13,6 +13,9 @@ from langchain_core.messages.block_translators.anthropic import (
 from langchain_core.messages.block_translators.anthropic import (
     _convert_to_v1_from_anthropic,
 )
+from langchain_core.messages.block_translators.bedrock_converse import (
+    _FINISH_REASONS as _CONVERSE_FINISH_REASONS,
+)
 
 
 def _convert_to_v1_from_bedrock(message: AIMessage) -> list[types.ContentBlock]:
@@ -74,13 +77,15 @@ def _convert_to_v1_from_bedrock_chunk(
 
 _FINISH_REASONS: dict[str, FinishReason] = {
     **_ANTHROPIC_FINISH_REASONS,
+    # Amazon Nova: `langchain-aws` 1.10.3+ stores its `stopReason` here
+    **_CONVERSE_FINISH_REASONS,
     # Meta Llama models
     "stop": "stop",
     "length": "length",
 }
-"""`stop_reason` from the InvokeModel response body.
+"""`stop_reason` as `ChatBedrock` stores it from InvokeModel.
 
-Only Anthropic and Meta models set it there; other families leave it unset.
+Only Anthropic, Nova and Meta models set it; other families leave it unset.
 """
 
 
