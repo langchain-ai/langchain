@@ -43,6 +43,11 @@ from langchain_core.callbacks import (
     Callbacks,
 )
 from langchain_core.globals import get_llm_cache
+from langchain_core.language_models._run_span import (
+    aiter_in_run_span,
+    iter_in_run_span,
+    run_span,
+)
 from langchain_core.language_models._utils import _filter_invocation_params_for_tracing
 from langchain_core.language_models.base import (
     BaseLanguageModel,
@@ -560,8 +565,9 @@ class BaseLLM(BaseLanguageModel[str], ABC):
             )
             generation: GenerationChunk | None = None
             try:
-                for chunk in self._stream(
-                    prompt, stop=stop, run_manager=run_manager, **kwargs
+                for chunk in iter_in_run_span(
+                    run_manager,
+                    self._stream(prompt, stop=stop, run_manager=run_manager, **kwargs),
                 ):
                     yield chunk.text
                     if generation is None:
@@ -633,11 +639,9 @@ class BaseLLM(BaseLanguageModel[str], ABC):
         )
         generation: GenerationChunk | None = None
         try:
-            async for chunk in self._astream(
-                prompt,
-                stop=stop,
-                run_manager=run_manager,
-                **kwargs,
+            async for chunk in aiter_in_run_span(
+                run_manager,
+                self._astream(prompt, stop=stop, run_manager=run_manager, **kwargs),
             ):
                 yield chunk.text
                 if generation is None:
@@ -826,18 +830,20 @@ class BaseLLM(BaseLanguageModel[str], ABC):
         new_arg_supported: bool,
         **kwargs: Any,
     ) -> LLMResult:
+        run_manager = run_managers[0] if run_managers else None
         try:
-            output = (
-                self._generate(
-                    prompts,
-                    stop=stop,
-                    # TODO: support multiple run managers
-                    run_manager=run_managers[0] if run_managers else None,
-                    **kwargs,
+            with run_span(run_manager):
+                output = (
+                    self._generate(
+                        prompts,
+                        stop=stop,
+                        # TODO: support multiple run managers
+                        run_manager=run_manager,
+                        **kwargs,
+                    )
+                    if new_arg_supported
+                    else self._generate(prompts, stop=stop)
                 )
-                if new_arg_supported
-                else self._generate(prompts, stop=stop)
-            )
         except BaseException as e:
             for run_manager in run_managers:
                 run_manager.on_llm_error(e, response=LLMResult(generations=[]))
@@ -1100,17 +1106,16 @@ class BaseLLM(BaseLanguageModel[str], ABC):
         new_arg_supported: bool,
         **kwargs: Any,
     ) -> LLMResult:
+        run_manager = run_managers[0] if run_managers else None
         try:
-            output = (
-                await self._agenerate(
-                    prompts,
-                    stop=stop,
-                    run_manager=run_managers[0] if run_managers else None,
-                    **kwargs,
+            with run_span(run_manager):
+                output = (
+                    await self._agenerate(
+                        prompts, stop=stop, run_manager=run_manager, **kwargs
+                    )
+                    if new_arg_supported
+                    else await self._agenerate(prompts, stop=stop)
                 )
-                if new_arg_supported
-                else await self._agenerate(prompts, stop=stop)
-            )
         except BaseException as e:
             await asyncio.gather(
                 *[
