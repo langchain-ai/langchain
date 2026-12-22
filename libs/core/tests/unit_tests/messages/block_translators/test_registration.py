@@ -31,7 +31,11 @@ def test_all_providers_registered() -> None:
         if module_name.startswith("_") or module_name == "langchain_v0":
             continue
 
-        if module_name not in PROVIDER_TRANSLATORS:
+        # Some providers only derive a finish reason (e.g. `ollama`).
+        if (
+            module_name not in PROVIDER_TRANSLATORS
+            and module_name not in _FINISH_REASON_TRANSLATORS
+        ):
             pytest.fail(f"Block translator not registered: {module_name}")
 
 
