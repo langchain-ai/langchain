@@ -5380,8 +5380,9 @@ class RunnableLambda(Runnable[Input, Output]):
             # So we'll iterate until we get to the last chunk!
             accumulated_input.add(ichunk)
             got_first_val = True
-        if got_first_val:
-            final = accumulated_input.value
+        if not got_first_val:
+            return
+        final = accumulated_input.value
 
         if inspect.isgeneratorfunction(self.func):
             accumulated_output = _ChunkAccumulator(stop_after_unaddable=False)
@@ -5464,8 +5465,9 @@ class RunnableLambda(Runnable[Input, Output]):
             # So we'll iterate until we get to the last chunk!
             accumulated_input.add(ichunk)
             got_first_val = True
-        if got_first_val:
-            final = accumulated_input.value
+        if not got_first_val:
+            return
+        final = accumulated_input.value
 
         if hasattr(self, "afunc"):
             afunc = self.afunc

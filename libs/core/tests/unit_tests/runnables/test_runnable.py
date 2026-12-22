@@ -4209,6 +4209,35 @@ def test_runnable_lambda_stream() -> None:
     assert output == list(llm_res)
 
 
+def test_runnable_lambda_transform_empty_input() -> None:
+    """An empty input stream should complete without invoking the lambda."""
+    calls: list[str] = []
+
+    def func(value: str) -> str:
+        calls.append(value)
+        return value.upper()
+
+    assert list(RunnableLambda(func).transform(iter([]))) == []
+    assert calls == []
+
+
+async def test_runnable_lambda_atransform_empty_input() -> None:
+    """An empty async input stream should complete without invoking the lambda."""
+    calls: list[str] = []
+
+    def func(value: str) -> str:
+        calls.append(value)
+        return value.upper()
+
+    async def empty_input() -> AsyncIterator[str]:
+        if False:
+            yield ""
+
+    chunks = [chunk async for chunk in RunnableLambda(func).atransform(empty_input())]
+    assert chunks == []
+    assert calls == []
+
+
 def test_runnable_lambda_stream_with_callbacks() -> None:
     """Test that stream works for RunnableLambda when using callbacks."""
     tracer = FakeTracer()
