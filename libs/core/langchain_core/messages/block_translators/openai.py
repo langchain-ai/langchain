@@ -16,6 +16,8 @@ from langchain_core.messages import content as types
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
+    from langchain_protocol.protocol import FinishReason
+
     from langchain_core.messages import AIMessage
 
 
@@ -1112,6 +1114,52 @@ def _convert_to_v1_from_responses(message: AIMessage) -> list[types.ContentBlock
     return list(_iter_blocks())
 
 
+_CHAT_COMPLETIONS_FINISH_REASONS: dict[str, FinishReason] = {
+    "stop": "stop",
+    "length": "length",
+    "tool_calls": "tool_call",
+    "content_filter": "content_filter",
+}
+"""Chat Completions `finish_reason` values, as `langchain-openai` maps them."""
+
+_RESPONSES_INCOMPLETE_REASONS: dict[str, FinishReason] = {
+    "max_output_tokens": "length",
+    "content_filter": "content_filter",
+}
+
+
+def _translate_chat_completions_finish_reason(
+    message: AIMessage,
+) -> FinishReason | None:
+    """Map a Chat Completions `finish_reason` onto the standard finish reason."""
+    finish_reason = message.response_metadata.get("finish_reason")
+    if not finish_reason:
+        return None
+    return _CHAT_COMPLETIONS_FINISH_REASONS.get(finish_reason, "other")
+
+
+def _translate_finish_reason(message: AIMessage) -> FinishReason | None:
+    """Map an OpenAI finish reason onto the standard finish reason.
+
+    Chat Completions reports `finish_reason`; the Responses API reports `status`
+    and, for an incomplete response, `incomplete_details`.
+    """
+    status = message.response_metadata.get("status")
+    if not status:
+        return _translate_chat_completions_finish_reason(message)
+    if status == "completed":
+        return "stop"
+    if status == "incomplete":
+        details = message.response_metadata.get("incomplete_details")
+        reason = details.get("reason") if isinstance(details, dict) else None
+        return _RESPONSES_INCOMPLETE_REASONS.get(str(reason), "other")
+    if status == "failed":
+        return "error"
+    if status in {"in_progress", "queued"}:
+        return None
+    return "other"
+
+
 def translate_content(message: AIMessage) -> list[types.ContentBlock]:
     """Derive standard content blocks from a message with OpenAI content.
 
@@ -1148,10 +1196,12 @@ def _register_openai_translator() -> None:
     Run automatically when the module is imported.
     """
     from langchain_core.messages.block_translators import (  # noqa: PLC0415
+        _register_finish_reason_translator,
         register_translator,
     )
 
     register_translator("openai", translate_content, translate_content_chunk)
+    _register_finish_reason_translator("openai", _translate_finish_reason)
 
 
 _register_openai_translator()

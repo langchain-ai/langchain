@@ -282,3 +282,38 @@ def test_google_streamed_refusal_aggregates_to_one_block() -> None:
         "text",
         "refusal",
     ]
+
+
+@pytest.mark.parametrize(
+    "response_metadata",
+    [
+        {"model_provider": "anthropic", "stop_reason": "refusal"},
+        {"model_provider": "anthropic", "stop_reason": "end_turn"},
+        {"model_provider": "google_genai", "finish_reason": "SAFETY"},
+        {"model_provider": "google_genai", "finish_reason": "RECITATION"},
+        {"model_provider": "google_genai", "finish_reason": "SPII"},
+        {"model_provider": "google_vertexai", "finish_reason": "BLOCKLIST"},
+        {
+            "model_provider": "google_genai",
+            "prompt_feedback": {"block_reason": "OTHER"},
+        },
+        {"model_provider": "bedrock_converse", "stopReason": "guardrail_intervened"},
+        {"model_provider": "openai", "finish_reason": "content_filter"},
+    ],
+)
+def test_finish_reason_agrees_with_refusal_block(
+    response_metadata: dict[str, object],
+) -> None:
+    message = AIMessage(content="Partial", response_metadata=response_metadata)
+    has_refusal = _refusal(message) is not None
+    assert (message.normalized_finish_reason == "refusal") == has_refusal
+
+
+def test_openai_refusal_finish_reason() -> None:
+    # OpenAI refuses with a normal `stop`; the refusal block is the signal.
+    message = AIMessage(
+        content="",
+        additional_kwargs={"refusal": "I can't help with that."},
+        response_metadata={"model_provider": "openai", "finish_reason": "stop"},
+    )
+    assert message.normalized_finish_reason == "refusal"

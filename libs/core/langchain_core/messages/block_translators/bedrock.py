@@ -1,7 +1,12 @@
 """Derivations of standard content blocks from Bedrock content."""
 
+from langchain_protocol.protocol import FinishReason
+
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages import content as types
+from langchain_core.messages.block_translators.anthropic import (
+    _FINISH_REASONS as _ANTHROPIC_FINISH_REASONS,
+)
 from langchain_core.messages.block_translators.anthropic import (
     _convert_to_v1_from_anthropic,
 )
@@ -64,6 +69,33 @@ def _convert_to_v1_from_bedrock_chunk(
     return out
 
 
+_FINISH_REASONS: dict[str, FinishReason] = {
+    **_ANTHROPIC_FINISH_REASONS,
+    # Meta, Mistral and OpenAI models
+    "stop": "stop",
+    "length": "length",
+    "tool_calls": "tool_call",
+    # Amazon Titan `completionReason`
+    "FINISH": "stop",
+    "LENGTH": "length",
+    "CONTENT_FILTERED": "content_filter",
+    # Cohere `finish_reason`
+    "COMPLETE": "stop",
+    "MAX_TOKENS": "length",
+    "ERROR_TOXIC": "content_filter",
+    "ERROR": "error",
+}
+"""InvokeModel reports each model family's own reason under `stop_reason`."""
+
+
+def _translate_finish_reason(message: AIMessage) -> FinishReason | None:
+    """Map Bedrock InvokeModel's `stop_reason` onto the standard finish reason."""
+    stop_reason = message.response_metadata.get("stop_reason")
+    if not stop_reason:
+        return None
+    return _FINISH_REASONS.get(stop_reason, "other")
+
+
 def translate_content(message: AIMessage) -> list[types.ContentBlock]:
     """Derive standard content blocks from a message with Bedrock content.
 
@@ -99,10 +131,12 @@ def _register_bedrock_translator() -> None:
     Run automatically when the module is imported.
     """
     from langchain_core.messages.block_translators import (  # noqa: PLC0415
+        _register_finish_reason_translator,
         register_translator,
     )
 
     register_translator("bedrock", translate_content, translate_content_chunk)
+    _register_finish_reason_translator("bedrock", _translate_finish_reason)
 
 
 _register_bedrock_translator()

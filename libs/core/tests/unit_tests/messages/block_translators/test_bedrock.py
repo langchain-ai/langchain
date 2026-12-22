@@ -1,3 +1,5 @@
+import pytest
+
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
 from langchain_core.messages import content as types
 
@@ -439,3 +441,46 @@ def test_convert_to_v1_from_bedrock_input() -> None:
     ]
 
     assert message.content_blocks == expected
+
+
+@pytest.mark.parametrize(
+    ("stop_reason", "expected"),
+    [
+        # Anthropic models
+        ("end_turn", "stop"),
+        ("tool_use", "tool_call"),
+        ("max_tokens", "length"),
+        ("refusal", "refusal"),
+        # Meta and Mistral models
+        ("stop", "stop"),
+        ("length", "length"),
+        # Amazon Titan `completionReason`
+        ("CONTENT_FILTERED", "content_filter"),
+        # Cohere `finish_reason`
+        ("ERROR_TOXIC", "content_filter"),
+        ("something_new", "other"),
+        (None, None),
+    ],
+)
+def test_normalized_finish_reason(
+    stop_reason: str | None, expected: str | None
+) -> None:
+    # `ChatBedrock` puts `stop_reason` in `llm_output`, merged into this.
+    message = AIMessage(
+        content="Hello",
+        response_metadata={
+            "model_provider": "bedrock",
+            "model_name": "us.anthropic.claude-sonnet-4-5",
+            "stop_reason": stop_reason,
+        },
+    )
+    assert message.normalized_finish_reason == expected
+
+
+def test_normalized_finish_reason_tool_call_from_stop() -> None:
+    message = AIMessage(
+        content="",
+        tool_calls=[{"name": "f", "args": {}, "id": "call_1", "type": "tool_call"}],
+        response_metadata={"model_provider": "bedrock", "stop_reason": "stop"},
+    )
+    assert message.normalized_finish_reason == "tool_call"

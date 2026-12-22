@@ -36,13 +36,22 @@ def _finish_fields(
     normalized = fields.get("normalized_finish_reason")
     if normalized is None:
         return fields
-    # Refusals and tool calls can arrive in earlier stream chunks than the
-    # finish reason, so correct them on the assembled message.
-    if has_refusal:
-        fields["normalized_finish_reason"] = "refusal"
-    elif normalized == "stop" and has_tool_calls:
-        fields["normalized_finish_reason"] = "tool_call"
+    fields["normalized_finish_reason"] = _correct_finish_reason(
+        normalized, has_tool_calls=has_tool_calls, has_refusal=has_refusal
+    )
     return fields
+
+
+def _correct_finish_reason(
+    normalized: str, *, has_tool_calls: bool, has_refusal: bool
+) -> str:
+    # Refusals and tool calls can arrive in earlier stream chunks than the finish
+    # reason, and OpenAI (forced `tool_choice`) and Gemini end tool calls on stop.
+    if has_refusal:
+        return "refusal"
+    if normalized == "stop" and has_tool_calls:
+        return "tool_call"
+    return normalized
 
 
 def _has_finish_signal(response_metadata: dict[str, Any] | None) -> bool:

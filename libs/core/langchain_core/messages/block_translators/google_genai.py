@@ -5,6 +5,8 @@ import re
 from collections.abc import Iterator
 from typing import Any, cast
 
+from langchain_protocol.protocol import FinishReason
+
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages import content as types
 from langchain_core.messages.content import Citation, create_citation
@@ -601,6 +603,37 @@ def _refusal_from_metadata(
     }
 
 
+_FINISH_REASONS: dict[str, FinishReason] = {
+    "STOP": "stop",
+    "MAX_TOKENS": "length",
+    # Filters that cut the output short without a refusal block
+    "RECITATION": "content_filter",
+    "SPII": "content_filter",
+    "LANGUAGE": "content_filter",
+    "IMAGE_SAFETY": "content_filter",
+    "IMAGE_PROHIBITED_CONTENT": "content_filter",
+    "IMAGE_RECITATION": "content_filter",
+    "MALFORMED_FUNCTION_CALL": "error",
+    "MALFORMED_RESPONSE": "error",
+}
+"""Gemini finish reasons by enum member name, as `langchain-google-genai` maps them.
+
+`_REFUSAL_FINISH_REASONS` are absent: they produce a refusal block, so they are
+`'refusal'`.
+"""
+
+
+def _translate_finish_reason(message: AIMessage) -> FinishReason | None:
+    """Map Gemini's `finish_reason` onto the standard finish reason."""
+    # A blocked prompt has no candidate, so no finish reason, but still refuses.
+    if _refusal_from_metadata(message.response_metadata) is not None:
+        return "refusal"
+    finish_reason = _reason_name(message.response_metadata.get("finish_reason"))
+    if not finish_reason:
+        return None
+    return _FINISH_REASONS.get(finish_reason.upper(), "other")
+
+
 def translate_content(message: AIMessage) -> list[types.ContentBlock]:
     """Derive standard content blocks from a message with Google (GenAI) content.
 
@@ -631,10 +664,12 @@ def _register_google_genai_translator() -> None:
     Run automatically when the module is imported.
     """
     from langchain_core.messages.block_translators import (  # noqa: PLC0415
+        _register_finish_reason_translator,
         register_translator,
     )
 
     register_translator("google_genai", translate_content, translate_content_chunk)
+    _register_finish_reason_translator("google_genai", _translate_finish_reason)
 
 
 _register_google_genai_translator()

@@ -3,6 +3,8 @@
 from copy import deepcopy
 from typing import Any
 
+import pytest
+
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages.block_translators.google_genai import (
     translate_grounding_metadata_to_citations,
@@ -360,3 +362,53 @@ def test_grounding_citations_do_not_mutate_content() -> None:
 
     assert message.content == original_content
     assert "annotations" in blocks[0]
+
+
+@pytest.mark.parametrize("provider", ["google_genai", "google_vertexai"])
+@pytest.mark.parametrize(
+    ("finish_reason", "expected"),
+    [
+        ("STOP", "stop"),
+        ("MAX_TOKENS", "length"),
+        ("SAFETY", "refusal"),
+        ("PROHIBITED_CONTENT", "refusal"),
+        ("BLOCKLIST", "refusal"),
+        ("RECITATION", "content_filter"),
+        ("SPII", "content_filter"),
+        ("LANGUAGE", "content_filter"),
+        ("IMAGE_SAFETY", "content_filter"),
+        ("MALFORMED_FUNCTION_CALL", "error"),
+        ("OTHER", "other"),
+        ("UNKNOWN_99", "other"),
+        (None, None),
+    ],
+)
+def test_normalized_finish_reason(
+    provider: str, finish_reason: str | None, expected: str | None
+) -> None:
+    message = AIMessage(
+        content="Hello",
+        response_metadata={"model_provider": provider, "finish_reason": finish_reason},
+    )
+    assert message.normalized_finish_reason == expected
+
+
+def test_normalized_finish_reason_stop_with_function_call() -> None:
+    message = AIMessage(
+        content="",
+        tool_calls=[{"name": "f", "args": {}, "id": "call_1", "type": "tool_call"}],
+        response_metadata={"model_provider": "google_genai", "finish_reason": "STOP"},
+    )
+    assert message.normalized_finish_reason == "tool_call"
+
+
+def test_normalized_finish_reason_blocked_prompt() -> None:
+    # A blocked prompt returns no candidate, so no finish reason.
+    message = AIMessage(
+        content="",
+        response_metadata={
+            "model_provider": "google_genai",
+            "prompt_feedback": {"block_reason": "SAFETY", "safety_ratings": []},
+        },
+    )
+    assert message.normalized_finish_reason == "refusal"

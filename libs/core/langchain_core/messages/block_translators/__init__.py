@@ -17,6 +17,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from langchain_protocol.protocol import FinishReason
+
     from langchain_core.messages import AIMessage, AIMessageChunk
     from langchain_core.messages import content as types
 
@@ -75,6 +77,44 @@ def get_translator(
     if translator is None and "-" in provider:
         translator = PROVIDER_TRANSLATORS.get(provider.replace("-", "_"))
     return translator
+
+
+_FINISH_REASON_TRANSLATORS: dict[str, Callable[[AIMessage], FinishReason | None]] = {}
+"""Map model provider names to a function reading the raw finish reason.
+
+Corrections that depend on content (tool calls, refusals) happen in
+`AIMessage.normalized_finish_reason`.
+"""
+
+
+def _register_finish_reason_translator(
+    provider: str, translate: Callable[[AIMessage], FinishReason | None]
+) -> None:
+    _FINISH_REASON_TRANSLATORS[provider] = translate
+
+
+def _get_finish_reason_translator(
+    provider: str,
+) -> Callable[[AIMessage], FinishReason | None]:
+    """Hyphens in `provider` also match underscores, as in `get_translator`."""
+    translate = _FINISH_REASON_TRANSLATORS.get(provider)
+    if translate is None and "-" in provider:
+        translate = _FINISH_REASON_TRANSLATORS.get(provider.replace("-", "_"))
+    return translate or _translate_finish_reason_fallback
+
+
+def _translate_finish_reason_fallback(message: AIMessage) -> FinishReason | None:
+    """Read an OpenAI-style `finish_reason`, else an Anthropic-style `stop_reason`."""
+    from langchain_core.messages.block_translators.anthropic import (  # noqa: PLC0415
+        _translate_finish_reason as _translate_anthropic,
+    )
+    from langchain_core.messages.block_translators.openai import (  # noqa: PLC0415
+        _translate_chat_completions_finish_reason,
+    )
+
+    return _translate_chat_completions_finish_reason(message) or _translate_anthropic(
+        message
+    )
 
 
 def _register_translators() -> None:

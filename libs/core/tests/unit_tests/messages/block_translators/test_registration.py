@@ -5,7 +5,9 @@ import pytest
 
 from langchain_core.messages import AIMessage
 from langchain_core.messages.block_translators import (
+    _FINISH_REASON_TRANSLATORS,
     PROVIDER_TRANSLATORS,
+    _get_finish_reason_translator,
     get_translator,
 )
 
@@ -60,3 +62,24 @@ def test_content_blocks_from_js_labeled_message() -> None:
     )
 
     assert [block["type"] for block in message.content_blocks] == ["reasoning", "text"]
+
+
+def test_all_translators_derive_finish_reason() -> None:
+    assert set(_FINISH_REASON_TRANSLATORS) == set(PROVIDER_TRANSLATORS)
+
+
+@pytest.mark.parametrize(
+    ("js_name", "python_name"),
+    [
+        ("google-genai", "google_genai"),
+        ("google-vertexai", "google_vertexai"),
+        ("bedrock-converse", "bedrock_converse"),
+    ],
+)
+def test_hyphenated_provider_names_resolve_finish_reason(
+    js_name: str, python_name: str
+) -> None:
+    assert (
+        _get_finish_reason_translator(js_name)
+        is _FINISH_REASON_TRANSLATORS[python_name]
+    )
