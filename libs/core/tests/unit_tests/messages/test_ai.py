@@ -675,3 +675,22 @@ def test_normalized_finish_reason_not_serialized() -> None:
     )
     assert "normalized_finish_reason" not in message.model_dump()
     assert "normalized_finish_reason" not in dumpd(message)["kwargs"]
+
+
+@pytest.mark.parametrize(
+    ("response_metadata", "expected"),
+    [
+        ({"model_provider": "ollama", "done_reason": "stop"}, "stop"),
+        ({"model_provider": "ollama", "done_reason": "length"}, "length"),
+        ({"model_provider": "ollama", "done_reason": "load"}, "other"),
+        ({"model_provider": "ollama", "done": False}, None),
+        ({"model_provider": "mistralai", "finish_reason": "model_length"}, "length"),
+        ({"model_provider": "mistralai", "finish_reason": "error"}, "error"),
+        ({"model_provider": "mistralai", "finish_reason": "tool_calls"}, "tool_call"),
+    ],
+)
+def test_normalized_finish_reason_without_content_translator(
+    response_metadata: dict[str, Any], expected: str | None
+) -> None:
+    message = AIMessage(content="Hello", response_metadata=response_metadata)
+    assert message.normalized_finish_reason == expected

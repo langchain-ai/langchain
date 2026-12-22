@@ -125,6 +125,9 @@ def _register_translators() -> None:
     For translators implemented outside langchain-core, they can be registered by
     calling `register_translator` from within the integration package.
     """
+    from langchain_core.messages.block_translators._finish_reasons import (  # noqa: PLC0415
+        _register_finish_reason_translators,
+    )
     from langchain_core.messages.block_translators.anthropic import (  # noqa: PLC0415
         _register_anthropic_translator,
     )
@@ -154,6 +157,7 @@ def _register_translators() -> None:
     _register_google_vertexai_translator()
     _register_groq_translator()
     _register_openai_translator()
+    _register_finish_reason_translators()
 
 
 _register_translators()

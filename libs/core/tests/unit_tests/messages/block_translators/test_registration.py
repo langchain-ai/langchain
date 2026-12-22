@@ -65,7 +65,7 @@ def test_content_blocks_from_js_labeled_message() -> None:
 
 
 def test_all_translators_derive_finish_reason() -> None:
-    assert set(_FINISH_REASON_TRANSLATORS) == set(PROVIDER_TRANSLATORS)
+    assert set(_FINISH_REASON_TRANSLATORS) >= set(PROVIDER_TRANSLATORS)
 
 
 @pytest.mark.parametrize(
