@@ -7,6 +7,7 @@ import atexit
 import functools
 import inspect
 import logging
+import sys
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
@@ -302,7 +303,7 @@ def handle_event(
         **kwargs: The keyword arguments to pass to the event handler
 
     """
-    coros: list[Coroutine[Any, Any, Any]] = []
+    coros: list[tuple[BaseCallbackHandler, Coroutine[Any, Any, Any]]] = []
 
     try:
         message_strings: list[str] | None = None
@@ -317,7 +318,7 @@ def handle_event(
                             event = _achat_model_start_fallback(
                                 event, handler, *args, **kwargs
                             )
-                        coros.append(event)
+                        coros.append((handler, event))
             except NotImplementedError as e:
                 if event_name == "on_chat_model_start":
                     if message_strings is None:
@@ -357,35 +358,47 @@ def handle_event(
             except RuntimeError:
                 loop_running = False
 
-            if loop_running:
-                # If we try to submit this coroutine to the running loop
-                # we end up in a deadlock, as we'd have gotten here from a
-                # running coroutine, which we cannot interrupt to run this one.
-                # The solution is to run the synchronous function on the globally shared
-                # thread pool executor to avoid blocking the main event loop.
-                _executor().submit(copy_context().run, _run_coros, coros).result()
-            else:
-                # If there's no running loop, we can run the coroutines directly.
-                _run_coros(coros)
+            # If a sync handler already raised, that exception is propagating
+            # through this finally block; an async handler's `raise_error`
+            # failure must not replace it (it is still logged by `_run_coros`).
+            sync_error_propagating = sys.exc_info()[0] is not None
+            try:
+                if loop_running:
+                    # If we try to submit this coroutine to the running loop
+                    # we end up in a deadlock, as we'd have gotten here from a
+                    # running coroutine, which we cannot interrupt to run this one.
+                    # The solution is to run the synchronous function on the globally
+                    # shared thread pool executor to avoid blocking the main event loop.
+                    _executor().submit(copy_context().run, _run_coros, coros).result()
+                else:
+                    # If there's no running loop, we can run the coroutines directly.
+                    _run_coros(coros)
+            except Exception:
+                if not sync_error_propagating:
+                    raise
 
 
-def _run_coros(coros: list[Coroutine[Any, Any, Any]]) -> None:
-    # Note: exceptions raised by these coroutines are always logged and swallowed
-    # here, regardless of the handler's `raise_error` setting. Async-handler errors
-    # driven through sync `handle_event` therefore never propagate, unlike errors
-    # from sync handlers (which honor `raise_error`). This is a pre-existing
-    # asymmetry between the sync and async callback paths.
+def _run_coros(
+    coros: list[tuple[BaseCallbackHandler, Coroutine[Any, Any, Any]]],
+) -> None:
+    first_error: Exception | None = None
     with asyncio.Runner() as runner:
-        # Run the coroutine, get the result
-        for coro in coros:
+        # Run every coroutine so each handler receives its event, even if an
+        # earlier one failed.
+        for handler, coro in coros:
             try:
                 runner.run(coro)
             except Exception as e:
                 logger.warning("Error in callback coroutine: %s", repr(e))
+                if handler.raise_error and first_error is None:
+                    first_error = e
 
         # Run pending tasks scheduled by coros until they are all done
         while pending := asyncio.all_tasks(runner.get_loop()):
             runner.run(asyncio.wait(pending))
+
+    if first_error is not None:
+        raise first_error
 
 
 async def _ahandle_event_for_handler(

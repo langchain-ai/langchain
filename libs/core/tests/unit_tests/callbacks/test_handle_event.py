@@ -271,3 +271,112 @@ def test_async_tracer_fallback_no_error_logged(
     assert not caplog.records, (
         f"Expected no warnings but got: {[r.message for r in caplog.records]}"
     )
+
+
+class _AsyncToolStartHandler(BaseCallbackHandler):
+    """Async handler whose `on_tool_start` rejects, like an approval gate."""
+
+    def __init__(self, *, raise_error: bool, message: str = "rejected") -> None:
+        self.raise_error = raise_error
+        self.message = message
+        self.calls = 0
+
+    @override
+    async def on_tool_start(self, *args: Any, **kwargs: Any) -> None:  # type: ignore[override]
+        self.calls += 1
+        raise PermissionError(self.message)
+
+
+class _AsyncRecordingHandler(BaseCallbackHandler):
+    """Async handler that records that it received `on_tool_start`."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    @override
+    async def on_tool_start(self, *args: Any, **kwargs: Any) -> None:  # type: ignore[override]
+        self.calls.append("on_tool_start")
+
+
+def test_handle_event_async_handler_raise_error_true_propagates() -> None:
+    """An async handler with `raise_error=True` must propagate from sync dispatch."""
+    handler = _AsyncToolStartHandler(raise_error=True, message="tool not approved")
+
+    with pytest.raises(PermissionError, match="tool not approved"):
+        handle_event(
+            [handler],
+            "on_tool_start",
+            "ignore_agent",
+            {"name": "tool"},
+            "input",
+            run_id=uuid4(),
+        )
+
+
+def test_handle_event_async_handler_raise_error_false_logs_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An async handler with `raise_error=False` is logged and swallowed."""
+    handler = _AsyncToolStartHandler(raise_error=False)
+
+    with caplog.at_level("WARNING", logger="langchain_core.callbacks.manager"):
+        handle_event(
+            [handler],
+            "on_tool_start",
+            "ignore_agent",
+            {"name": "tool"},
+            "input",
+            run_id=uuid4(),
+        )
+
+    assert any("Error in callback coroutine" in r.message for r in caplog.records)
+
+
+def test_handle_event_async_handlers_all_run_and_first_rejection_raised() -> None:
+    """Every async handler runs, and the first `raise_error` failure is raised."""
+    first = _AsyncToolStartHandler(raise_error=True, message="first rejection")
+    recorder = _AsyncRecordingHandler()
+    second = _AsyncToolStartHandler(raise_error=True, message="second rejection")
+
+    with pytest.raises(PermissionError, match="first rejection"):
+        handle_event(
+            [first, recorder, second],
+            "on_tool_start",
+            "ignore_agent",
+            {"name": "tool"},
+            "input",
+            run_id=uuid4(),
+        )
+
+    assert recorder.calls == ["on_tool_start"]
+    assert second.calls == 1
+
+
+def test_handle_event_sync_error_not_masked_by_async_raise_error() -> None:
+    """A propagating sync-handler error wins over an async `raise_error` failure.
+
+    The async handler still runs (and its failure is logged), but it must not
+    replace the sync exception already propagating out of `handle_event`.
+    """
+
+    class _SyncRejectingHandler(BaseCallbackHandler):
+        raise_error = True
+
+        @override
+        def on_tool_start(self, *args: Any, **kwargs: Any) -> None:
+            msg = "sync rejection"
+            raise ValueError(msg)
+
+    async_handler = _AsyncToolStartHandler(raise_error=True, message="async rejection")
+
+    with pytest.raises(ValueError, match="sync rejection"):
+        handle_event(
+            [async_handler, _SyncRejectingHandler()],
+            "on_tool_start",
+            "ignore_agent",
+            {"name": "tool"},
+            "input",
+            run_id=uuid4(),
+        )
+
+    assert async_handler.calls == 1
