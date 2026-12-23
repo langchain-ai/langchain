@@ -384,8 +384,11 @@ class ChatDeepSeek(BaseChatOpenAI):
         stop: list[str] | None = None,
         **kwargs: Any,
     ) -> dict:
-        payload = super()._get_request_payload(input_, stop=stop, **kwargs)
-        for message in payload["messages"]:
+        prompt = self._convert_input(input_)
+        payload = super()._get_request_payload(prompt, stop=stop, **kwargs)
+        for message, original in zip(
+            payload["messages"], prompt.to_messages(), strict=True
+        ):
             if message["role"] == "tool" and isinstance(message["content"], list):
                 message["content"] = json.dumps(message["content"])
             elif message["role"] == "assistant" and isinstance(
@@ -399,6 +402,17 @@ class ChatDeepSeek(BaseChatOpenAI):
                     if isinstance(block, dict) and block.get("type") == "text"
                 ]
                 message["content"] = "".join(text_parts) if text_parts else ""
+
+            if (
+                isinstance(original, AIMessage)
+                and original.response_metadata.get("model_provider")
+                in (None, "deepseek")
+                and isinstance(
+                    reasoning := original.additional_kwargs.get("reasoning_content"),
+                    str,
+                )
+            ):
+                message["reasoning_content"] = reasoning
 
         # Azure-hosted DeepSeek does not support the dict/object form of
         # tool_choice (e.g. {"type": "function", "function": {"name": "..."}}).
