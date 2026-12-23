@@ -32,7 +32,7 @@ from mcp.types import (
 from langchain.agents import create_agent
 from langchain.mcp import as_langchain_tool
 from langchain.mcp.elicitation import _arm_for_interrupts
-from langchain.mcp.tools import _convert_call_tool_result, _convert_content_block
+from langchain.mcp.tools import _cancel_once, _convert_call_tool_result, _convert_content_block
 from tests.unit_tests.agents.model import FakeToolCallingModel
 
 
@@ -343,6 +343,45 @@ async def test_cancel_scope_stops_the_tool_on_the_server(mode: Literal["legacy",
             assert group.cancel_scope.cancelled_caught
             await stopped.wait()
         assert [t.name for t in await client.list_tools()] == ["book"]
+
+
+@pytest.mark.asyncio
+async def test_cancelled_caller_exits_before_mcp_cleanup_finishes() -> None:
+    started = asyncio.Event()
+    release_cleanup = asyncio.Event()
+    cleaned_up = asyncio.Event()
+
+    async def request() -> None:
+        started.set()
+        try:
+            await asyncio.Future[None]()
+        except asyncio.CancelledError:
+            await release_cleanup.wait()
+            cleaned_up.set()
+            raise
+
+    async def invoke() -> None:
+        async with anyio.create_task_group() as group:
+
+            async def disconnect() -> None:
+                await started.wait()
+                group.cancel_scope.cancel()
+
+            group.start_soon(disconnect)
+            await asyncio.create_task(_cancel_once(request()))
+        assert group.cancel_scope.cancelled_caught
+
+    caller = asyncio.create_task(invoke())
+    try:
+        finished, _ = await asyncio.wait({caller}, timeout=1)
+        assert caller in finished
+        caller.result()
+        assert not cleaned_up.is_set()
+    finally:
+        release_cleanup.set()
+        with anyio.fail_after(5):
+            await caller
+            await cleaned_up.wait()
 
 
 @pytest.mark.asyncio

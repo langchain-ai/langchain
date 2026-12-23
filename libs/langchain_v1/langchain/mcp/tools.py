@@ -49,6 +49,7 @@ if TYPE_CHECKING:
 
 
 _T = TypeVar("_T")
+_CANCELLED_REQUESTS: Final[set[asyncio.Task[Any]]] = set()
 
 
 _TRANSPORT_FAILURES: Final = (
@@ -294,28 +295,22 @@ def _normalize_mcp_schema(schema: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-async def _cancel_once(request: Coroutine[Any, Any, _T]) -> _T:
-    """Await `request`, passing it at most one cancellation.
+def _finish_cancelled_request(task: asyncio.Task[Any]) -> None:
+    """Release the retained task and consume any exception from cleanup."""
+    _CANCELLED_REQUESTS.discard(task)
+    if not task.cancelled():
+        task.exception()
 
-    Starlette and FastAPI cancel a request through an `anyio` cancel scope when
-    the client disconnects, and that scope cancels again on every event loop turn
-    until the run unwinds. The MCP SDK tells the server to stop a call while
-    handling the first cancellation. A second one interrupts that message, so the
-    server would keep running the tool.
-    """
+
+async def _cancel_once(request: Coroutine[Any, Any, _T]) -> _T:
+    """Cancel the MCP request once and let its cleanup finish without the caller."""
     task = asyncio.create_task(request)
     try:
         return await asyncio.shield(task)
     except asyncio.CancelledError:
+        _CANCELLED_REQUESTS.add(task)
+        task.add_done_callback(_finish_cancelled_request)
         task.cancel()
-        with anyio.CancelScope(shield=True):
-            while not task.done():
-                try:
-                    await asyncio.wait({task})
-                except asyncio.CancelledError:
-                    continue
-        if not task.cancelled():
-            task.exception()
         raise
 
 
