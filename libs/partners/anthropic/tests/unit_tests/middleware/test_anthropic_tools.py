@@ -258,6 +258,29 @@ class TestFileOperations:
         files = result.update.get("text_editor_files", {})
         assert files["/test.txt"]["content"] == ["inserted", "line1", "line2"]
 
+    def test_filesystem_failed_encode_preserves_existing_file(
+        self, tmp_path: Path
+    ) -> None:
+        """Encoding failures in create/str_replace/insert must not truncate existing files."""
+        from types import SimpleNamespace
+
+        target = tmp_path / "notes.txt"
+        original = b"one\ntwo\n"
+        target.write_bytes(original)
+
+        middleware = FilesystemClaudeTextEditorMiddleware(root_path=str(tmp_path))
+        file_tool = middleware.tools[0]
+        runtime = SimpleNamespace(tool_call_id="call_1")
+
+        for kwargs in (
+            {"command": "str_replace", "old_str": "one", "new_str": "\ud83d"},
+            {"command": "insert", "insert_line": 1, "new_str": "\ud83d"},
+            {"command": "create", "file_text": "\ud83d"},
+        ):
+            result = file_tool.func(runtime, path="/notes.txt", **kwargs)
+            assert isinstance(result, str)
+            assert target.read_bytes() == original
+
     def test_delete_operation(self) -> None:
         """Test delete command execution (memory only)."""
         middleware = StateClaudeMemoryMiddleware()

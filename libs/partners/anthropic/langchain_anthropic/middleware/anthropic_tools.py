@@ -6,6 +6,7 @@ memory tools using schema-less tool definitions and tool call interception.
 
 from __future__ import annotations
 
+import io
 import os
 import shutil
 from datetime import UTC, datetime
@@ -81,6 +82,13 @@ def files_reducer(
         else:
             result[k] = v
     return result
+
+
+def _write_text_safely(path: Path, text: str) -> None:
+    """Encode text before opening the file so encoding errors leave existing content intact."""
+    encoding = io.text_encoding(None)
+    text.encode(encoding)
+    path.write_text(text, encoding=encoding)
 
 
 class AnthropicToolsState(AgentState):
@@ -937,7 +945,7 @@ class _FilesystemClaudeFileToolMiddleware(AgentMiddleware):
         full_path.parent.mkdir(parents=True, exist_ok=True)
 
         # Write file
-        full_path.write_text(file_text + "\n")
+        _write_text_safely(full_path, file_text + "\n")
 
         return Command(
             update={
@@ -974,7 +982,7 @@ class _FilesystemClaudeFileToolMiddleware(AgentMiddleware):
         new_content = content.replace(old_str, new_str, 1)
 
         # Write back
-        full_path.write_text(new_content)
+        _write_text_safely(full_path, new_content)
 
         return Command(
             update={
@@ -1019,7 +1027,7 @@ class _FilesystemClaudeFileToolMiddleware(AgentMiddleware):
         new_content = "\n".join(updated_lines)
         if had_trailing_newline:
             new_content += "\n"
-        full_path.write_text(new_content)
+        _write_text_safely(full_path, new_content)
 
         return Command(
             update={
