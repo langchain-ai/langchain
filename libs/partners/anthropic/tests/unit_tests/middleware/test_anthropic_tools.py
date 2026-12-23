@@ -258,6 +258,61 @@ class TestFileOperations:
         files = result.update.get("text_editor_files", {})
         assert files["/test.txt"]["content"] == ["inserted", "line1", "line2"]
 
+    def test_memory_insert_with_insert_text(self, tmp_path: Path) -> None:
+        """Memory tool insert sends `insert_text` instead of `new_str`."""
+        from types import SimpleNamespace
+
+        state_middleware = StateClaudeMemoryMiddleware()
+        state: AnthropicToolsState = {
+            "messages": [],
+            "memory_files": {
+                "/memories/notes.md": {
+                    "content": ["one", "two"],
+                    "created_at": "2025-01-01T00:00:00",
+                    "modified_at": "2025-01-01T00:00:00",
+                }
+            },
+        }
+        runtime = SimpleNamespace(state=state, tool_call_id="call_1")
+        file_tool = state_middleware.tools[0]
+        state_result = file_tool.func(
+            runtime,
+            command="insert",
+            path="/memories/notes.md",
+            insert_line=1,
+            insert_text="new line",
+        )
+        assert isinstance(state_result, Command)
+        assert state_result.update["memory_files"]["/memories/notes.md"]["content"] == [
+            "one",
+            "new line",
+            "two",
+        ]
+        err = file_tool.func(
+            runtime,
+            command="insert",
+            path="/memories/notes.md",
+            insert_line=1,
+        )
+        assert isinstance(err, str)
+        assert "Missing required argument" in err
+
+        mem_dir = tmp_path / "memories"
+        mem_dir.mkdir()
+        notes = mem_dir / "notes.md"
+        notes.write_text("one\ntwo\n", encoding="utf-8")
+        fs_middleware = FilesystemClaudeMemoryMiddleware(root_path=str(tmp_path))
+        fs_tool = fs_middleware.tools[0]
+        fs_result = fs_tool.func(
+            SimpleNamespace(tool_call_id="call_2"),
+            command="insert",
+            path="/memories/notes.md",
+            insert_line=1,
+            insert_text="new line",
+        )
+        assert isinstance(fs_result, Command)
+        assert notes.read_text(encoding="utf-8") == "one\nnew line\ntwo\n"
+
     def test_delete_operation(self) -> None:
         """Test delete command execution (memory only)."""
         middleware = StateClaudeMemoryMiddleware()

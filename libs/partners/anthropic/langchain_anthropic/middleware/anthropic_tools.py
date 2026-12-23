@@ -83,6 +83,16 @@ def files_reducer(
     return result
 
 
+def _get_insert_text(args: dict[str, Any]) -> str:
+    """Extract replacement text from ``new_str`` (text editor) or ``insert_text`` (memory)."""
+    if "new_str" in args:
+        return args["new_str"]
+    if "insert_text" in args:
+        return args["insert_text"]
+    msg = "Missing required argument: 'new_str' or 'insert_text'"
+    raise ValueError(msg)
+
+
 class AnthropicToolsState(AgentState):
     """State schema for Anthropic text editor and memory tools."""
 
@@ -220,6 +230,7 @@ class _StateClaudeFileToolMiddleware(AgentMiddleware):
             old_str: str | None = None,
             new_str: str | None = None,
             insert_line: int | None = None,
+            insert_text: str | None = None,
             new_path: str | None = None,
             view_range: list[int] | None = None,
         ) -> Command | str:
@@ -233,6 +244,7 @@ class _StateClaudeFileToolMiddleware(AgentMiddleware):
                 old_str: String to replace for str_replace command.
                 new_str: Replacement string for str_replace command.
                 insert_line: Line number for insert command.
+                insert_text: Text to insert for memory insert command.
                 new_path: New path for rename command.
                 view_range: Line range `[start, end]` for view command.
 
@@ -251,6 +263,8 @@ class _StateClaudeFileToolMiddleware(AgentMiddleware):
                 args["new_str"] = new_str
             if insert_line is not None:
                 args["insert_line"] = insert_line
+            if insert_text is not None:
+                args["insert_text"] = insert_text
             if new_path is not None:
                 args["new_path"] = new_path
             if view_range is not None:
@@ -488,7 +502,7 @@ class _StateClaudeFileToolMiddleware(AgentMiddleware):
         """Handle insert command."""
         path = args["path"]
         insert_line = args["insert_line"]
-        text_to_insert = args["new_str"]
+        text_to_insert = _get_insert_text(args)
 
         normalized_path = _validate_path(path, allowed_prefixes=self.allowed_prefixes)
 
@@ -724,6 +738,7 @@ class _FilesystemClaudeFileToolMiddleware(AgentMiddleware):
             old_str: str | None = None,
             new_str: str | None = None,
             insert_line: int | None = None,
+            insert_text: str | None = None,
             new_path: str | None = None,
             view_range: list[int] | None = None,
         ) -> Command | str:
@@ -737,6 +752,7 @@ class _FilesystemClaudeFileToolMiddleware(AgentMiddleware):
                 old_str: String to replace for `str_replace` command.
                 new_str: Replacement string for `str_replace` command.
                 insert_line: Line number for insert command.
+                insert_text: Text to insert for memory insert command.
                 new_path: New path for rename command.
                 view_range: Line range `[start, end]` for view command.
 
@@ -755,6 +771,8 @@ class _FilesystemClaudeFileToolMiddleware(AgentMiddleware):
                 args["new_str"] = new_str
             if insert_line is not None:
                 args["insert_line"] = insert_line
+            if insert_text is not None:
+                args["insert_text"] = insert_text
             if new_path is not None:
                 args["new_path"] = new_path
             if view_range is not None:
@@ -992,7 +1010,7 @@ class _FilesystemClaudeFileToolMiddleware(AgentMiddleware):
         """Handle insert command."""
         path = args["path"]
         insert_line = args["insert_line"]
-        text_to_insert = args["new_str"]
+        text_to_insert = _get_insert_text(args)
 
         full_path = self._validate_and_resolve_path(path)
 
