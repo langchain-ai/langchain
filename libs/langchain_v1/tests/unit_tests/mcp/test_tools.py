@@ -7,11 +7,13 @@ import time
 from typing import Any, Literal, cast
 from unittest.mock import AsyncMock
 
+import anyio
 import httpx2
 import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.client.client import CallToolResult
 from fastmcp.exceptions import ToolError
+from langchain_core.messages import HumanMessage
 from mcp import MCPError, UrlElicitationRequiredError
 from mcp.types import (
     INVALID_PARAMS,
@@ -27,9 +29,11 @@ from mcp.types import (
     ToolAnnotations,
 )
 
+from langchain.agents import create_agent
 from langchain.mcp import as_langchain_tool
 from langchain.mcp.elicitation import _arm_for_interrupts
 from langchain.mcp.tools import _convert_call_tool_result, _convert_content_block
+from tests.unit_tests.agents.model import FakeToolCallingModel
 
 
 class _VideoContent:
@@ -292,6 +296,53 @@ def test_result_without_structured_content_has_no_artifact() -> None:
 
     assert [block["text"] for block in content if block["type"] == "text"] == ["hello"]
     assert artifact is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["legacy", "auto"])
+async def test_cancel_scope_stops_the_tool_on_the_server(mode: Literal["legacy", "auto"]) -> None:
+    """A disconnected client stops the server's tool, not only the agent run.
+
+    Starlette cancels a dropped request through an `anyio` scope, and LangGraph
+    awaits the tool from inside it.
+    """
+    server: FastMCP[None] = FastMCP("bookings")
+    started = asyncio.Event()
+    stopped = asyncio.Event()
+
+    @server.tool
+    async def book() -> str:
+        """Book a seat."""
+        started.set()
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            stopped.set()
+            raise
+        return "booked"
+
+    client: Client[Any] = Client(server, mode=mode)
+    async with client:
+        [mcp_tool] = await client.list_tools()
+        tool = await as_langchain_tool(mcp_tool, client)
+        agent = create_agent(
+            FakeToolCallingModel(tool_calls=[[{"name": "book", "args": {}, "id": "call-1"}], []]),
+            [tool],
+        )
+
+        with anyio.fail_after(5):
+            async with anyio.create_task_group() as group:
+
+                async def disconnect() -> None:
+                    await started.wait()
+                    group.cancel_scope.cancel()
+
+                group.start_soon(disconnect)
+                await agent.ainvoke({"messages": [HumanMessage("Book a seat")]})
+
+            assert group.cancel_scope.cancelled_caught
+            await stopped.wait()
+        assert [t.name for t in await client.list_tools()] == ["book"]
 
 
 @pytest.mark.asyncio

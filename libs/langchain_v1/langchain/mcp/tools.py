@@ -9,7 +9,8 @@ serving server's identity under `mcp.server`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Final, Protocol, TypedDict
+import asyncio
+from typing import TYPE_CHECKING, Any, Final, Protocol, TypedDict, TypeVar
 
 import anyio
 import httpx2
@@ -41,8 +42,13 @@ from mcp.types import (
 from langchain.mcp.elicitation import _call_tool_with_interrupts, _drives_interrupts
 
 if TYPE_CHECKING:
+    from collections.abc import Coroutine
+
     from fastmcp.client import Client
     from mcp.types import Tool
+
+
+_T = TypeVar("_T")
 
 
 _TRANSPORT_FAILURES: Final = (
@@ -288,6 +294,31 @@ def _normalize_mcp_schema(schema: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
+async def _cancel_once(request: Coroutine[Any, Any, _T]) -> _T:
+    """Await `request`, passing it at most one cancellation.
+
+    Starlette and FastAPI cancel a request through an `anyio` cancel scope when
+    the client disconnects, and that scope cancels again on every event loop turn
+    until the run unwinds. The MCP SDK tells the server to stop a call while
+    handling the first cancellation. A second one interrupts that message, so the
+    server would keep running the tool.
+    """
+    task = asyncio.create_task(request)
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        task.cancel()
+        with anyio.CancelScope(shield=True):
+            while not task.done():
+                try:
+                    await asyncio.wait({task})
+                except asyncio.CancelledError:
+                    continue
+        if not task.cancelled():
+            task.exception()
+        raise
+
+
 async def as_langchain_tool(
     tool: Tool,
     client: Client[Any] | ClientGroup,
@@ -344,14 +375,16 @@ async def as_langchain_tool(
         **arguments: Any,
     ) -> tuple[list[ToolMessageContentBlock], MCPToolArtifact | None]:
         """Call the captured MCP tool and convert its result."""
-        result: _ToolCallResult
-        try:
+
+        async def request() -> _ToolCallResult:
             async with client:
                 if drives_interrupts:
-                    result = await _call_tool_with_interrupts(client, tool.name, arguments)
-                else:
-                    # Preserve MCP error results for conversion into failed tool messages.
-                    result = await client.call_tool(tool.name, arguments, raise_on_error=False)
+                    return await _call_tool_with_interrupts(client, tool.name, arguments)
+                # Preserve MCP error results for conversion into failed tool messages.
+                return await client.call_tool(tool.name, arguments, raise_on_error=False)
+
+        try:
+            result = await _cancel_once(request())
         except Exception as error:
             msg = _call_failure_message(tool.name, error)
             if msg is None:
