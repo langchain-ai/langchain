@@ -432,6 +432,8 @@ class ChatDeepSeek(BaseChatOpenAI):
         generation_info: dict | None = None,
     ) -> ChatResult:
         rtn = super()._create_chat_result(response, generation_info)
+        if rtn.llm_output is not None:
+            rtn.llm_output["model_provider"] = "deepseek"
 
         cache_hit_tokens = _get_prompt_cache_hit_tokens(response)
         if cache_hit_tokens is not None:
@@ -481,13 +483,11 @@ class ChatDeepSeek(BaseChatOpenAI):
             if cache_hit_tokens is not None:
                 _add_cache_read_tokens(generation_chunk.message, cache_hit_tokens)
 
-        if (choices := chunk.get("choices")) and generation_chunk:
-            top = choices[0]
-            if isinstance(generation_chunk.message, AIMessageChunk):
-                generation_chunk.message.response_metadata = {
-                    **generation_chunk.message.response_metadata,
-                    "model_provider": "deepseek",
-                }
+        if generation_chunk and isinstance(generation_chunk.message, AIMessageChunk):
+            generation_chunk.message.response_metadata["model_provider"] = "deepseek"
+            # The SDK's wrapped stream supplies reasoning in the final completion.
+            if choices := chunk.get("choices"):
+                top = choices[0]
                 if (
                     reasoning_content := top.get("delta", {}).get("reasoning_content")
                 ) is not None:

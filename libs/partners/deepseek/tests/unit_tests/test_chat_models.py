@@ -7,7 +7,7 @@ from contextlib import nullcontext
 from functools import reduce
 from operator import add
 from typing import Any, Literal
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
@@ -20,6 +20,7 @@ from langchain_core.messages import (
     ToolMessage,
 )
 from langchain_core.utils._gateway import langsmith_gateway
+from langchain_openai.chat_models.base import BaseChatOpenAI
 from langchain_tests.unit_tests import ChatModelUnitTests
 from openai import BaseModel
 from openai.types import CompletionUsage
@@ -280,10 +281,11 @@ class SampleTool(PydanticBaseModel):
     value: str = Field(description="A test value")
 
 
-@pytest.mark.parametrize("streaming", [False, True])
-def test_replay_reasoning_in_tool_loop(*, streaming: bool) -> None:
+@pytest.mark.parametrize("mode", ["invoke", "stream", "json_mode"])
+def test_replay_reasoning_in_tool_loop(mode: str) -> None:
     """Replay reasoning across user turns and repeated tool calls."""
     requests: list[dict] = []
+    answer = '{"answer":"yes"}' if mode == "json_mode" else "Answer"
 
     def respond(request: httpx.Request) -> httpx.Response:
         requests.append(json.loads(request.content))
@@ -293,13 +295,13 @@ def test_replay_reasoning_in_tool_loop(*, streaming: bool) -> None:
             "type": "function",
             "function": {"name": "SampleTool", "arguments": '{"value":"test"}'},
         }
-        message: dict[str, object] = {"role": "assistant", "content": "Answer"}
+        message: dict[str, object] = {"role": "assistant", "content": answer}
         finish_reason = "stop"
         if turn in (2, 3):
             message.update(content=None, tool_calls=[tool_call])
             finish_reason = "tool_calls"
         response = {"id": f"response_{turn}", "model": MODEL_NAME, "created": 0}
-        if not streaming:
+        if mode == "invoke":
             message["reasoning_content"] = f"Reason {turn}"
             return httpx.Response(
                 200,
@@ -339,17 +341,26 @@ def test_replay_reasoning_in_tool_loop(*, streaming: bool) -> None:
             api_key=SecretStr("api_key"),
             output_version="v1",
             http_client=client,
-        ).bind_tools([SampleTool])
+        )
+        with_tools = model.bind_tools([SampleTool])
+        first_model = (
+            model.bind(response_format={"type": "json_object"})
+            if mode == "json_mode"
+            else with_tools
+        )
         history: list[BaseMessage] = [HumanMessage(content="First question")]
         for turn in range(1, 5):
+            current_model = first_model if turn == 1 else with_tools
             reply = (
-                reduce(add, model.stream(history))
-                if streaming
-                else model.invoke(history)
+                current_model.invoke(history)
+                if mode == "invoke"
+                else reduce(add, current_model.stream(history))
             )
-            assert isinstance(reply, AIMessage)
+            assert isinstance(reply, AIMessage if mode == "invoke" else AIMessageChunk)
             history.append(reply)
             if turn == 1:
+                assert isinstance(reply.content, list)
+                assert reply.response_metadata["model_provider"] == "deepseek"
                 assert any(
                     block["type"] == "reasoning" for block in reply.content_blocks
                 )
@@ -368,13 +379,13 @@ def test_replay_reasoning_in_tool_loop(*, streaming: bool) -> None:
         ("assistant", "Reason 3"),
         ("tool", None),
     ]
+    assert all(request["tools"] for request in requests[1:])
     for request, length in zip(requests, [1, 3, 5, 7], strict=True):
-        assert request["tools"]
         assert [
             (message["role"], message.get("reasoning_content"))
             for message in request["messages"]
         ] == expected_history[:length]
-    assert requests[-1]["messages"][1]["content"] == "Answer"
+    assert requests[-1]["messages"][1]["content"] == answer
 
 
 def test_replay_only_string_reasoning_from_deepseek_or_untagged() -> None:
@@ -399,6 +410,23 @@ def test_replay_only_string_reasoning_from_deepseek_or_untagged() -> None:
     assert all(
         "reasoning_content" not in message for message in payload["messages"][1:]
     )
+
+
+def test_reasoning_replay_rejects_misaligned_history() -> None:
+    """Fail instead of replaying reasoning onto a different message."""
+    model = ChatDeepSeek(model=MODEL_NAME, api_key=SecretStr("api_key"))
+    messages = [
+        HumanMessage(content="Question"),
+        AIMessage(content="Answer", additional_kwargs={"reasoning_content": "Reason"}),
+    ]
+    payload = BaseChatOpenAI._get_request_payload(model, messages)
+    del payload["messages"][0]
+
+    with (
+        patch.object(BaseChatOpenAI, "_get_request_payload", return_value=payload),
+        pytest.raises(ValueError, match="longer than"),
+    ):
+        model._get_request_payload(messages)
 
 
 _MAX_RUNNABLE_DEPTH = 6
