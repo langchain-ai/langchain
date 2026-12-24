@@ -4075,6 +4075,154 @@ async def test_async_retry_batch_preserves_order() -> None:
     assert results == [0, 1, 2]
 
 
+def test_retry_batch_partial_retry_success_preserves_exceptions() -> None:
+    """Failed items keep their exception when peers succeed on retry."""
+    attempts: dict[str, int] = {}
+
+    def process_item(name: str) -> str:
+        attempts[name] = attempts.get(name, 0) + 1
+        if name == "ok":
+            return "ok-result"
+        if name == "retry_then_ok":
+            if attempts[name] == 1:
+                msg = "transient"
+                raise ValueError(msg)
+            return "retry-result"
+        msg = f"permanent-{attempts[name]}"
+        raise ValueError(msg)
+
+    runnable = RunnableLambda(process_item).with_retry(
+        stop_after_attempt=2,
+        wait_exponential_jitter=False,
+        retry_if_exception_type=(ValueError,),
+    )
+
+    results: list[Any] = runnable.batch(
+        ["ok", "retry_then_ok", "always_fail"],
+        return_exceptions=True,
+    )
+
+    assert len(results) == 3
+    assert results[0] == "ok-result"
+    assert results[1] == "retry-result"
+    assert isinstance(results[2], ValueError)
+    assert str(results[2]) == "permanent-2"
+
+    attempts.clear()
+    with pytest.raises(ValueError, match="permanent-2"):
+        runnable.batch(["ok", "retry_then_ok", "always_fail"])
+
+
+async def test_async_retry_batch_partial_retry_success_preserves_exceptions() -> None:
+    """Async variant: failed items keep their exception when peers succeed on retry."""
+    attempts: dict[str, int] = {}
+
+    async def process_item(name: str) -> str:
+        attempts[name] = attempts.get(name, 0) + 1
+        if name == "ok":
+            return "ok-result"
+        if name == "retry_then_ok":
+            if attempts[name] == 1:
+                msg = "transient"
+                raise ValueError(msg)
+            return "retry-result"
+        msg = f"permanent-{attempts[name]}"
+        raise ValueError(msg)
+
+    runnable = RunnableLambda(process_item).with_retry(
+        stop_after_attempt=2,
+        wait_exponential_jitter=False,
+        retry_if_exception_type=(ValueError,),
+    )
+
+    results: list[Any] = await runnable.abatch(
+        ["ok", "retry_then_ok", "always_fail"],
+        return_exceptions=True,
+    )
+
+    assert len(results) == 3
+    assert results[0] == "ok-result"
+    assert results[1] == "retry-result"
+    assert isinstance(results[2], ValueError)
+    assert str(results[2]) == "permanent-2"
+
+    attempts.clear()
+    with pytest.raises(ValueError, match="permanent-2"):
+        await runnable.abatch(["ok", "retry_then_ok", "always_fail"])
+
+
+def test_retry_batch_staggered_retries_and_multiple_failures() -> None:
+    """Staggered retry successes stay aligned with remaining failures."""
+    attempts: dict[str, int] = {}
+
+    def process_item(name: str) -> str:
+        attempts[name] = attempts.get(name, 0) + 1
+        if name == "fail_twice" and attempts[name] <= 2:
+            msg = f"fail_twice-{attempts[name]}"
+            raise ValueError(msg)
+        if name == "fail_once" and attempts[name] == 1:
+            msg = "fail_once-1"
+            raise ValueError(msg)
+        if name.startswith("always_fail"):
+            msg = f"{name}-{attempts[name]}"
+            raise ValueError(msg)
+        return f"{name}-ok"
+
+    runnable = RunnableLambda(process_item).with_retry(
+        stop_after_attempt=3,
+        wait_exponential_jitter=False,
+        retry_if_exception_type=(ValueError,),
+    )
+
+    results: list[Any] = runnable.batch(
+        ["fail_twice", "always_fail_a", "fail_once", "always_fail_b"],
+        return_exceptions=True,
+    )
+
+    assert results[0] == "fail_twice-ok"
+    assert isinstance(results[1], ValueError)
+    assert str(results[1]) == "always_fail_a-3"
+    assert results[2] == "fail_once-ok"
+    assert isinstance(results[3], ValueError)
+    assert str(results[3]) == "always_fail_b-3"
+
+
+async def test_async_retry_batch_staggered_retries_and_multiple_failures() -> None:
+    """Async variant: staggered retry successes stay aligned with remaining failures."""
+    attempts: dict[str, int] = {}
+
+    async def process_item(name: str) -> str:
+        attempts[name] = attempts.get(name, 0) + 1
+        if name == "fail_twice" and attempts[name] <= 2:
+            msg = f"fail_twice-{attempts[name]}"
+            raise ValueError(msg)
+        if name == "fail_once" and attempts[name] == 1:
+            msg = "fail_once-1"
+            raise ValueError(msg)
+        if name.startswith("always_fail"):
+            msg = f"{name}-{attempts[name]}"
+            raise ValueError(msg)
+        return f"{name}-ok"
+
+    runnable = RunnableLambda(process_item).with_retry(
+        stop_after_attempt=3,
+        wait_exponential_jitter=False,
+        retry_if_exception_type=(ValueError,),
+    )
+
+    results: list[Any] = await runnable.abatch(
+        ["fail_twice", "always_fail_a", "fail_once", "always_fail_b"],
+        return_exceptions=True,
+    )
+
+    assert results[0] == "fail_twice-ok"
+    assert isinstance(results[1], ValueError)
+    assert str(results[1]) == "always_fail_a-3"
+    assert results[2] == "fail_once-ok"
+    assert isinstance(results[3], ValueError)
+    assert str(results[3]) == "always_fail_b-3"
+
+
 async def test_async_retrying(mocker: MockerFixture) -> None:
     def _lambda(x: int) -> int:
         if x == 1:

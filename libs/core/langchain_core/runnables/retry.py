@@ -5,7 +5,6 @@ from typing import (
     TYPE_CHECKING,
     Any,
     TypeVar,
-    cast,
 )
 
 from tenacity import (
@@ -239,9 +238,8 @@ class RunnableRetry(RunnableBindingBase[Input, Output]):  # type: ignore[no-rede
         **kwargs: Any,
     ) -> list[Output | Exception]:
         results_map: dict[int, Output] = {}
+        exceptions_map: dict[int, Exception] = {}
 
-        not_set: list[Output] = []
-        result = not_set
         try:
             for attempt in self._sync_retrying():
                 with attempt:
@@ -264,18 +262,19 @@ class RunnableRetry(RunnableBindingBase[Input, Output]):  # type: ignore[no-rede
                         return_exceptions=True,
                         **kwargs,
                     )
-                    # Register the results of the inputs that have succeeded, mapping
-                    # back to their original indices.
-                    first_exception = None
-                    for offset, r in enumerate(result):
+                    # Register outcomes by original input index so retries never
+                    # misalign outputs with failed items.
+                    first_exception: Exception | None = None
+                    for orig_idx, r in zip(remaining_indices, result, strict=False):
                         if isinstance(r, Exception):
-                            if not first_exception:
+                            exceptions_map[orig_idx] = r
+                            if first_exception is None:
                                 first_exception = r
                             continue
-                        orig_idx = remaining_indices[offset]
                         results_map[orig_idx] = r
+                        exceptions_map.pop(orig_idx, None)
                     # If any exception occurred, raise it, to retry the failed ones
-                    if first_exception:
+                    if first_exception is not None:
                         raise first_exception
                 if (
                     attempt.retry_state.outcome
@@ -283,16 +282,14 @@ class RunnableRetry(RunnableBindingBase[Input, Output]):  # type: ignore[no-rede
                 ):
                     attempt.retry_state.set_result(result)
         except RetryError as e:
-            if result is not_set:
-                result = cast("list[Output]", [e] * len(inputs))
+            for idx in range(len(inputs)):
+                if idx not in results_map and idx not in exceptions_map:
+                    exceptions_map[idx] = e
 
-        outputs: list[Output | Exception] = []
-        for idx in range(len(inputs)):
-            if idx in results_map:
-                outputs.append(results_map[idx])
-            else:
-                outputs.append(result.pop(0))
-        return outputs
+        return [
+            results_map[idx] if idx in results_map else exceptions_map[idx]
+            for idx in range(len(inputs))
+        ]
 
     @override
     def batch(
@@ -315,9 +312,8 @@ class RunnableRetry(RunnableBindingBase[Input, Output]):  # type: ignore[no-rede
         **kwargs: Any,
     ) -> list[Output | Exception]:
         results_map: dict[int, Output] = {}
+        exceptions_map: dict[int, Exception] = {}
 
-        not_set: list[Output] = []
-        result = not_set
         try:
             async for attempt in self._async_retrying():
                 with attempt:
@@ -339,18 +335,19 @@ class RunnableRetry(RunnableBindingBase[Input, Output]):  # type: ignore[no-rede
                         return_exceptions=True,
                         **kwargs,
                     )
-                    # Register the results of the inputs that have succeeded, mapping
-                    # back to their original indices.
-                    first_exception = None
-                    for offset, r in enumerate(result):
+                    # Register outcomes by original input index so retries never
+                    # misalign outputs with failed items.
+                    first_exception: Exception | None = None
+                    for orig_idx, r in zip(remaining_indices, result, strict=False):
                         if isinstance(r, Exception):
-                            if not first_exception:
+                            exceptions_map[orig_idx] = r
+                            if first_exception is None:
                                 first_exception = r
                             continue
-                        orig_idx = remaining_indices[offset]
                         results_map[orig_idx] = r
+                        exceptions_map.pop(orig_idx, None)
                     # If any exception occurred, raise it, to retry the failed ones
-                    if first_exception:
+                    if first_exception is not None:
                         raise first_exception
                 if (
                     attempt.retry_state.outcome
@@ -358,16 +355,14 @@ class RunnableRetry(RunnableBindingBase[Input, Output]):  # type: ignore[no-rede
                 ):
                     attempt.retry_state.set_result(result)
         except RetryError as e:
-            if result is not_set:
-                result = cast("list[Output]", [e] * len(inputs))
+            for idx in range(len(inputs)):
+                if idx not in results_map and idx not in exceptions_map:
+                    exceptions_map[idx] = e
 
-        outputs: list[Output | Exception] = []
-        for idx in range(len(inputs)):
-            if idx in results_map:
-                outputs.append(results_map[idx])
-            else:
-                outputs.append(result.pop(0))
-        return outputs
+        return [
+            results_map[idx] if idx in results_map else exceptions_map[idx]
+            for idx in range(len(inputs))
+        ]
 
     @override
     async def abatch(
