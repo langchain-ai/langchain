@@ -3511,6 +3511,36 @@ def test_simple_tool_args_schema_dict() -> None:
     }
 
 
+def test_tool_args_schema_dict_no_properties() -> None:
+    """BaseTool.args returns {} for schemas that omit the 'properties' key.
+
+    Valid JSON Schema object schemas may omit 'properties' entirely — both
+    ``{}`` and ``{"type": "object"}`` are legal — but only dictionaries
+    supplied by external callers (MCP servers, OpenAPI imports, etc.) do so in
+    practice, because Pydantic always emits the key even for a model with no
+    fields.  Previously ``BaseTool.args`` raised ``KeyError: 'properties'`` for
+    these schemas; now it returns ``{}``.
+    """
+    # MCP spec recommends exactly this schema for a tool that takes no arguments
+    mcp_no_param_schema: dict = {"type": "object", "additionalProperties": False}
+    tool = StructuredTool(
+        name="ping",
+        description="Check that the server is up.",
+        args_schema=mcp_no_param_schema,
+        func=lambda: "pong",
+    )
+    assert tool.args == {}
+
+    # Bare empty-object schema: also omits 'properties'
+    tool2 = StructuredTool(
+        name="noop",
+        description="Does nothing.",
+        args_schema={"type": "object"},
+        func=lambda: None,
+    )
+    assert tool2.args == {}
+
+
 def test_empty_string_tool_call_id() -> None:
     @tool
     def foo(x: int) -> str:
