@@ -1560,7 +1560,10 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         return {}
 
     def _convert_cached_generations(
-        self, cache_val: list[Generation]
+        self,
+        cache_val: list[Generation],
+        *,
+        run_manager: CallbackManagerForLLMRun | None = None,
     ) -> list[ChatGeneration]:
         """Convert cached Generation objects to ChatGeneration objects.
 
@@ -1576,26 +1579,36 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
 
         """
         converted_generations = []
-        for gen in cache_val:
+        for idx, gen in enumerate(cache_val):
             if isinstance(gen, Generation) and not isinstance(gen, ChatGeneration):
                 # Convert Generation to ChatGeneration by creating AIMessage
                 # from the text content
+                message = AIMessage(content=gen.text)
+                if run_manager is not None:
+                    message.id = f"{LC_ID_PREFIX}-{run_manager.run_id}-{idx}"
                 chat_gen = ChatGeneration(
-                    message=AIMessage(content=gen.text),
+                    message=message,
                     generation_info=gen.generation_info,
                 )
                 converted_generations.append(chat_gen)
             else:
                 # Already a ChatGeneration or other expected type
                 if hasattr(gen, "message") and isinstance(gen.message, AIMessage):
-                    # We zero out cost on cache hits
-                    gen.message = gen.message.model_copy(
-                        update={
-                            "usage_metadata": {
-                                **(gen.message.usage_metadata or {}),
-                                "total_cost": 0,
-                            }
+                    # We zero out cost on cache hits and give core-assigned ids
+                    # a fresh id for this run without mutating the cached entry.
+                    updates: dict[str, Any] = {
+                        "usage_metadata": {
+                            **(gen.message.usage_metadata or {}),
+                            "total_cost": 0,
                         }
+                    }
+                    if (
+                        run_manager is not None
+                        and _provider_message_id(gen.message.id) is None
+                    ):
+                        updates["id"] = f"{LC_ID_PREFIX}-{run_manager.run_id}-{idx}"
+                    gen = gen.model_copy(
+                        update={"message": gen.message.model_copy(update=updates)}
                     )
                 converted_generations.append(gen)
         return converted_generations
@@ -2141,7 +2154,9 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 prompt = dumps(normalized_messages)
                 cache_val = llm_cache.lookup(prompt, llm_string)
                 if isinstance(cache_val, list):
-                    converted_generations = self._convert_cached_generations(cache_val)
+                    converted_generations = self._convert_cached_generations(
+                        cache_val, run_manager=run_manager
+                    )
                     self._replay_v2_events_for_cache_hit(
                         converted_generations,
                         run_manager=run_manager,
@@ -2312,7 +2327,9 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 prompt = dumps(normalized_messages)
                 cache_val = await llm_cache.alookup(prompt, llm_string)
                 if isinstance(cache_val, list):
-                    converted_generations = self._convert_cached_generations(cache_val)
+                    converted_generations = self._convert_cached_generations(
+                        cache_val, run_manager=run_manager
+                    )
                     await self._areplay_v2_events_for_cache_hit(
                         converted_generations,
                         run_manager=run_manager,
