@@ -414,3 +414,32 @@ def test_fallbacks_getattr_runnable_output() -> None:
         for fallback in llm_with_fallbacks_with_tools.fallbacks
     )
     assert llm_with_fallbacks_with_tools.runnable.kwargs["tools"] == []
+
+
+async def test_batch_and_abatch_raise_primary_error() -> None:
+    """When all fallbacks fail, batch/abatch should raise/return the primary error."""
+    from langchain_core.runnables import RunnableLambda
+
+    class PrimaryError(ValueError):
+        pass
+
+    class FallbackError(RuntimeError):
+        pass
+
+    def primary(_: int) -> int:
+        raise PrimaryError("primary failed")
+
+    def fallback(_: int) -> int:
+        raise FallbackError("fallback failed")
+
+    runnable = RunnableLambda(primary).with_fallbacks([RunnableLambda(fallback)])
+
+    with pytest.raises(PrimaryError, match="primary failed"):
+        runnable.batch([1])
+    batch_exceptions = runnable.batch([1], return_exceptions=True)
+    assert isinstance(batch_exceptions[0], PrimaryError)
+
+    with pytest.raises(PrimaryError, match="primary failed"):
+        await runnable.abatch([1])
+    abatch_exceptions = await runnable.abatch([1], return_exceptions=True)
+    assert isinstance(abatch_exceptions[0], PrimaryError)
