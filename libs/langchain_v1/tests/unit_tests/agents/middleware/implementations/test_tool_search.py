@@ -1366,3 +1366,16 @@ def test_beta_warnings_are_emitted_once() -> None:
 
     warned = [str(w.message).split("`")[1] for w in caught if w.category is LangChainBetaWarning]
     assert sorted(warned) == ["BM25ToolRetriever", "EmbeddingToolRetriever", "ToolSearchMiddleware"]
+
+
+def test_bm25_retriever_tool_without_properties() -> None:
+    """BM25ToolRetriever should handle tools whose schema has no 'properties' key."""
+    ping = StructuredTool(
+        name="ping",
+        description="Check that the server is up.",
+        args_schema={"type": "object", "additionalProperties": False},
+        func=lambda: "pong",
+    )
+    retriever = BM25ToolRetriever()
+    hits = retriever.retrieve("weather", [get_weather, ping], None)
+    assert [hit.tool.name for hit in hits] == ["get_weather"]
