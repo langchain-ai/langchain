@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import abc
+import math
 import asyncio
 import threading
 import time
@@ -194,6 +195,24 @@ class InMemoryRateLimiter(BaseRateLimiter):
 
             return False
 
+    def _sleep_seconds(self) -> float:
+        """Wait until one token is due, capped by `check_every_n_seconds`.
+
+        Sleeping a full `check_every_n_seconds` caps throughput at
+        `max_bucket_size / check_every_n_seconds` requests per second, so a
+        small bucket with a high `requests_per_second` can never reach its
+        configured rate.
+        """
+        rate = self.requests_per_second
+        if not math.isfinite(rate) or rate <= 0:
+            return self.check_every_n_seconds
+        # Small relative margin avoids floating-point drift leaving _consume()
+        # just short of the 1-token threshold after a nominal 1/rate sleep.
+        return min(
+            self.check_every_n_seconds,
+            max(0.0, (1 - self.available_tokens) / rate * (1 + 1e-9)),
+        )
+
     @override
     def acquire(self, *, blocking: bool = True) -> bool:
         """Attempt to acquire a token from the rate limiter.
@@ -216,7 +235,7 @@ class InMemoryRateLimiter(BaseRateLimiter):
             return self._consume()
 
         while not self._consume():
-            time.sleep(self.check_every_n_seconds)
+            time.sleep(self._sleep_seconds())
 
         return True
 
@@ -248,7 +267,7 @@ class InMemoryRateLimiter(BaseRateLimiter):
             # since the tokens are managed by the rate limiter itself.
             # It needs to wake up to re-fill the tokens.
             # https://docs.astral.sh/ruff/rules/async-busy-wait/
-            await asyncio.sleep(self.check_every_n_seconds)
+            await asyncio.sleep(self._sleep_seconds())
         return True
 
 
