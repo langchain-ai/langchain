@@ -3556,6 +3556,17 @@ def test_split_json_none_input_returns_empty_list_with_convert_lists() -> None:
     assert splitter.split_json(None, convert_lists=True) == []  # ty: ignore[invalid-argument-type]
 
 
+@pytest.mark.parametrize("min_chunk_size", [0, 1, 2])
+def test_split_json_small_min_chunk_size_no_empty_chunks(min_chunk_size: int) -> None:
+    splitter = RecursiveJsonSplitter(max_chunk_size=80, min_chunk_size=min_chunk_size)
+    data: dict[str, Any] = {"section": {"details": {"first": "A" * 30, "second": "B" * 30}}}
+    docs = splitter.create_documents([data])
+    assert [doc.page_content for doc in docs] == [
+        '{"section": {"details": {"first": "' + "A" * 30 + '"}}}',
+        '{"section": {"details": {"second": "' + "B" * 30 + '"}}}',
+    ]
+
+
 def test_split_json_convert_lists_true_non_list_no_misleading_hint() -> None:
     """The convert_lists=True hint shouldn't appear when it wouldn't help."""
     splitter = RecursiveJsonSplitter(max_chunk_size=50)
