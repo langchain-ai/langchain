@@ -9,6 +9,7 @@ serving server's identity under `mcp.server`.
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Any, Final, Protocol, TypedDict
 
 import anyio
@@ -43,6 +44,9 @@ from langchain.mcp.elicitation import _call_tool_with_interrupts, _drives_interr
 if TYPE_CHECKING:
     from fastmcp.client import Client
     from mcp.types import Tool
+
+
+_CANCELLED_REQUESTS: Final[set[asyncio.Task[Any]]] = set()
 
 
 _TRANSPORT_FAILURES: Final = (
@@ -288,6 +292,13 @@ def _normalize_mcp_schema(schema: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
+def _finish_cancelled_request(task: asyncio.Task[Any]) -> None:
+    """Release a retained cancelled request and consume any cleanup exception."""
+    _CANCELLED_REQUESTS.discard(task)
+    if not task.cancelled():
+        task.exception()
+
+
 async def as_langchain_tool(
     tool: Tool,
     client: Client[Any] | ClientGroup,
@@ -344,14 +355,25 @@ async def as_langchain_tool(
         **arguments: Any,
     ) -> tuple[list[ToolMessageContentBlock], MCPToolArtifact | None]:
         """Call the captured MCP tool and convert its result."""
-        result: _ToolCallResult
-        try:
+
+        async def request() -> _ToolCallResult:
             async with client:
                 if drives_interrupts:
-                    result = await _call_tool_with_interrupts(client, tool.name, arguments)
-                else:
-                    # Preserve MCP error results for conversion into failed tool messages.
-                    result = await client.call_tool(tool.name, arguments, raise_on_error=False)
+                    return await _call_tool_with_interrupts(client, tool.name, arguments)
+                # Preserve MCP error results for conversion into failed tool messages.
+                return await client.call_tool(tool.name, arguments, raise_on_error=False)
+
+        task = asyncio.create_task(request())
+        try:
+            result = await asyncio.shield(task)
+        except asyncio.CancelledError:
+            # An `anyio` cancel scope cancels again on every event loop turn
+            # until unwind. Forwarding cancellation once to a detached task lets
+            # the MCP SDK notify the server without holding the caller open.
+            _CANCELLED_REQUESTS.add(task)
+            task.add_done_callback(_finish_cancelled_request)
+            task.cancel()
+            raise
         except Exception as error:
             msg = _call_failure_message(tool.name, error)
             if msg is None:
