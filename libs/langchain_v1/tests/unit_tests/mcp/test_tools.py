@@ -346,6 +346,61 @@ async def test_cancel_scope_stops_the_tool_on_the_server(mode: Literal["legacy",
 
 
 @pytest.mark.asyncio
+async def test_cancelled_caller_exits_before_mcp_cleanup_finishes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cancelling an MCP tool call lets the caller unwind while cleanup is blocked."""
+    started = asyncio.Event()
+    release_cleanup = asyncio.Event()
+    cleaned_up = asyncio.Event()
+    cancel_count = 0
+
+    async def slow_cleanup_call(*_args: Any, **_kwargs: Any) -> CallToolResult:
+        nonlocal cancel_count
+        started.set()
+        try:
+            await asyncio.Future[None]()
+        except asyncio.CancelledError:
+            cancel_count += 1
+            await release_cleanup.wait()
+            cleaned_up.set()
+            raise
+        return CallToolResult(content=[], structured_content=None, meta=None)
+
+    client: Client[Any] = Client(_ping_server())
+    async with client:
+        [mcp_tool] = await client.list_tools()
+        tool = await as_langchain_tool(mcp_tool, client)
+        monkeypatch.setattr(client, "call_tool", slow_cleanup_call)
+
+        async def invoke() -> None:
+            async with anyio.create_task_group() as group:
+
+                async def disconnect() -> None:
+                    await started.wait()
+                    group.cancel_scope.cancel()
+
+                group.start_soon(disconnect)
+                await tool.ainvoke(
+                    {"name": "ping", "args": {}, "id": "call-1", "type": "tool_call"}
+                )
+            assert group.cancel_scope.cancelled_caught
+
+        caller = asyncio.create_task(invoke())
+        try:
+            finished, _ = await asyncio.wait({caller}, timeout=1)
+            assert caller in finished
+            caller.result()
+            assert not cleaned_up.is_set()
+        finally:
+            release_cleanup.set()
+            with anyio.fail_after(5):
+                await caller
+                await cleaned_up.wait()
+        assert cancel_count == 1
+
+
+@pytest.mark.asyncio
 async def test_tool_stays_callable_after_its_client_context_exits() -> None:
     """FastMCP clients are reentrant, so a converted tool reconnects on demand."""
     server: FastMCP[None] = FastMCP("calc")
