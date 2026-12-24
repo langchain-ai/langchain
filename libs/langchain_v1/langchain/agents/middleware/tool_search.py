@@ -138,8 +138,18 @@ def _tokens(text: str) -> list[str]:
     return [word.casefold() for word in _WORD.findall(text)]
 
 
+def _tool_arg_names(tool: BaseTool) -> tuple[str, ...]:
+    if isinstance(tool.args_schema, dict):
+        props = tool.args_schema.get("properties")
+        return tuple(props) if isinstance(props, dict) else ()
+    try:
+        return tuple(tool.args)
+    except KeyError:
+        return ()
+
+
 def _index_fields(tool: BaseTool) -> tuple[str, ...]:
-    return (tool.name, tool.description, _server_name(tool), *tool.args)
+    return (tool.name, tool.description, _server_name(tool), *_tool_arg_names(tool))
 
 
 def _server_name(tool: BaseTool) -> str:

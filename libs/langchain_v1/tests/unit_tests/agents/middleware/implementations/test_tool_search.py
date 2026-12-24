@@ -1366,3 +1366,16 @@ def test_beta_warnings_are_emitted_once() -> None:
 
     warned = [str(w.message).split("`")[1] for w in caught if w.category is LangChainBetaWarning]
     assert sorted(warned) == ["BM25ToolRetriever", "EmbeddingToolRetriever", "ToolSearchMiddleware"]
+
+
+def test_bm25_handles_tool_without_properties_in_schema() -> None:
+    @tool("ping", description="Check server health", args_schema={"type": "object"})
+    def ping() -> str:
+        return "pong"
+
+    hits = BM25ToolRetriever().retrieve("weather", [get_weather, ping], runtime=None)  # type: ignore[arg-type]
+    assert [hit.tool.name for hit in hits] == ["get_weather"]
+
+    exact = BM25ToolRetriever().retrieve("ping", [get_weather, ping], runtime=None)  # type: ignore[arg-type]
+    assert [hit.tool.name for hit in exact] == ["ping"]
+
