@@ -441,6 +441,62 @@ def test_responses_reasoning_without_model_provider() -> None:
     )
 
 
+def test_explode_reasoning_preserves_existing_extras() -> None:
+    """A reasoning block that already carries `extras` must not KeyError.
+
+    Unknown provider fields still land on the first exploded summary item.
+    The pre-existing extras dict is kept, not replaced.
+    """
+    content: list[str | dict[str, Any]] = [
+        {
+            "type": "reasoning",
+            "id": "rs_1",
+            "summary": [
+                {"type": "summary_text", "text": "step 1"},
+                {"type": "summary_text", "text": "step 2"},
+            ],
+            "encrypted_content": "enc_abc",
+            "extras": {"existing": "keep_me"},
+        }
+    ]
+    expected: list[dict[str, Any]] = [
+        {
+            "type": "reasoning",
+            "id": "rs_1",
+            "reasoning": "step 1",
+            "encrypted_content": "enc_abc",
+            "extras": {"existing": "keep_me"},
+        },
+        {"type": "reasoning", "id": "rs_1", "reasoning": "step 2"},
+    ]
+
+    message = AIMessage(content=content)
+    assert message.content_blocks == expected
+    stored = message.content[0]
+    assert isinstance(stored, dict)
+    assert stored["extras"] == {"existing": "keep_me"}
+    assert stored["encrypted_content"] == "enc_abc"
+    assert AIMessageChunk(content=content).content_blocks == expected
+
+    empty_summary: list[str | dict[str, Any]] = [
+        {
+            "type": "reasoning",
+            "id": "rs_empty",
+            "summary": [],
+            "index": 0,
+            "extras": {"existing": "keep_me"},
+        }
+    ]
+    assert AIMessage(content=empty_summary).content_blocks == [
+        {
+            "type": "reasoning",
+            "id": "rs_empty",
+            "index": "lc_rs_305f30",
+            "extras": {"existing": "keep_me"},
+        }
+    ]
+
+
 def test_standard_reasoning_with_summary_is_kept_without_model_provider() -> None:
     block = {
         "type": "reasoning",

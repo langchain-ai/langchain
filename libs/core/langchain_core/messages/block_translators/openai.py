@@ -666,17 +666,28 @@ def _explode_reasoning(block: dict[str, Any]) -> Iterator[types.ReasoningContent
         return
 
     known_fields = {"type", "reasoning", "id", "index"}
+    # `extras` is already the bag. Treating it as an unknown field used to
+    # replace it with {} and then pop it inside the loop (KeyError: 'extras').
+    preserved_extras = block.pop("extras", None)
+    if not isinstance(preserved_extras, dict):
+        if preserved_extras is not None:
+            block["extras"] = preserved_extras
+        preserved_extras = None
+
     unknown_fields = [
         field for field in block if field != "summary" and field not in known_fields
     ]
-    if unknown_fields:
-        block["extras"] = {}
+    carried: dict[str, Any] = {}
     for field in unknown_fields:
-        block["extras"][field] = block.pop(field)
+        carried[field] = block.pop(field)
 
     if not block["summary"]:
         # [{'id': 'rs_...', 'summary': [], 'type': 'reasoning', 'index': 0}]
         block = {k: v for k, v in block.items() if k != "summary"}
+        if preserved_extras is not None or carried:
+            extras = dict(preserved_extras or {})
+            extras.update(carried)
+            block["extras"] = extras
         if "index" in block:
             meaningful_idx = f"{block['index']}_0"
             block["index"] = f"lc_rs_{meaningful_idx.encode().hex()}"
@@ -686,14 +697,14 @@ def _explode_reasoning(block: dict[str, Any]) -> Iterator[types.ReasoningContent
     # Common part for every exploded line, except 'summary'
     common = {k: v for k, v in block.items() if k in known_fields}
 
-    # Optional keys that must appear only in the first exploded item
-    first_only = block.pop("extras", None)
-
     for idx, part in enumerate(block["summary"]):
         new_block = dict(common)
         new_block["reasoning"] = part.get("text", "")
-        if idx == 0 and first_only:
-            new_block.update(first_only)
+        # Unknown provider fields stay on the first exploded item only.
+        if idx == 0 and carried:
+            new_block.update(carried)
+        if idx == 0 and preserved_extras is not None:
+            new_block["extras"] = dict(preserved_extras)
         if "index" in new_block:
             summary_index = part.get("index", 0)
             meaningful_idx = f"{new_block['index']}_{summary_index}"
