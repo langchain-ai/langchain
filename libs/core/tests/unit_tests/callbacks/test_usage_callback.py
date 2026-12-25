@@ -15,7 +15,7 @@ from langchain_core.messages.ai import (
     UsageMetadata,
     add_usage,
 )
-from langchain_core.outputs import ChatResult
+from langchain_core.outputs import ChatGeneration, ChatResult, LLMResult
 
 usage1 = UsageMetadata(
     input_tokens=1,
@@ -136,3 +136,50 @@ def test_usage_callback_clears_on_exception() -> None:
     # Calls after the block must not accumulate into the previous callback.
     _ = llm.invoke("outside block")
     assert cb.usage_metadata == {"fake": usage1}
+
+
+def test_usage_callback_isolates_message_mutations() -> None:
+    """Mutating a recorded AIMessage.usage_metadata must not alter callback records."""
+    callback = UsageMetadataCallbackHandler()
+    message = AIMessage(
+        "Hello",
+        response_metadata={"model_name": "demo"},
+        usage_metadata=UsageMetadata(
+            input_tokens=10,
+            output_tokens=20,
+            total_tokens=30,
+            input_token_details=InputTokenDetails(audio=5),
+            output_token_details=OutputTokenDetails(reasoning=2),
+        ),
+    )
+
+    callback.on_llm_end(LLMResult(generations=[[ChatGeneration(message=message)]]))
+
+    # Mutate the original message after recording (top-level and nested details).
+    assert message.usage_metadata is not None
+    message.usage_metadata["total_tokens"] = 0
+    message.usage_metadata["input_token_details"]["audio"] = 0
+    message.usage_metadata["output_token_details"]["reasoning"] = 0
+
+    record = callback.usage_metadata["demo"]
+    assert record["total_tokens"] == 30
+    assert record["input_token_details"]["audio"] == 5
+    assert record["output_token_details"]["reasoning"] == 2
+
+    # Subsequent aggregation must also leave the stored record isolated.
+    second = AIMessage(
+        "World",
+        response_metadata={"model_name": "demo"},
+        usage_metadata=UsageMetadata(
+            input_tokens=1,
+            output_tokens=2,
+            total_tokens=3,
+            input_token_details=InputTokenDetails(audio=4),
+        ),
+    )
+    callback.on_llm_end(LLMResult(generations=[[ChatGeneration(message=second)]]))
+    assert second.usage_metadata is not None
+    second.usage_metadata["input_token_details"]["audio"] = 999
+
+    assert callback.usage_metadata["demo"]["total_tokens"] == 33
+    assert callback.usage_metadata["demo"]["input_token_details"]["audio"] == 9
