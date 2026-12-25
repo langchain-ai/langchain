@@ -15,7 +15,7 @@ from langchain_core.messages.ai import (
     UsageMetadata,
     add_usage,
 )
-from langchain_core.outputs import ChatResult
+from langchain_core.outputs import ChatGeneration, ChatResult, LLMResult
 
 usage1 = UsageMetadata(
     input_tokens=1,
@@ -136,3 +136,64 @@ def test_usage_callback_clears_on_exception() -> None:
     # Calls after the block must not accumulate into the previous callback.
     _ = llm.invoke("outside block")
     assert cb.usage_metadata == {"fake": usage1}
+
+
+def test_usage_callback_records_a_copy() -> None:
+    """Mutating a message after recording must not change recorded usage."""
+    message = AIMessage(
+        "Response",
+        usage_metadata=UsageMetadata(
+            input_tokens=10,
+            output_tokens=20,
+            total_tokens=30,
+            input_token_details=InputTokenDetails(audio=5),
+        ),
+        response_metadata={"model_name": "demo"},
+    )
+    callback = UsageMetadataCallbackHandler()
+    callback.on_llm_end(LLMResult(generations=[[ChatGeneration(message=message)]]))
+
+    usage = message.usage_metadata
+    assert usage is not None
+    usage["total_tokens"] = 0
+    details = usage.get("input_token_details")
+    assert details is not None
+    details["audio"] = 0
+
+    assert callback.usage_metadata == {
+        "demo": UsageMetadata(
+            input_tokens=10,
+            output_tokens=20,
+            total_tokens=30,
+            input_token_details=InputTokenDetails(audio=5),
+        )
+    }
+
+    # Accumulation still works, and mutating the second message afterwards
+    # does not leak into the accumulated record either.
+    second = AIMessage(
+        "Response 2",
+        usage_metadata=UsageMetadata(
+            input_tokens=1,
+            output_tokens=2,
+            total_tokens=3,
+            input_token_details=InputTokenDetails(audio=1),
+        ),
+        response_metadata={"model_name": "demo"},
+    )
+    callback.on_llm_end(LLMResult(generations=[[ChatGeneration(message=second)]]))
+    second_usage = second.usage_metadata
+    assert second_usage is not None
+    second_usage["total_tokens"] = 999
+    second_details = second_usage.get("input_token_details")
+    assert second_details is not None
+    second_details["audio"] = 999
+
+    assert callback.usage_metadata == {
+        "demo": UsageMetadata(
+            input_tokens=11,
+            output_tokens=22,
+            total_tokens=33,
+            input_token_details=InputTokenDetails(audio=6),
+        )
+    }
