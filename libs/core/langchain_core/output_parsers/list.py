@@ -74,6 +74,9 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
     @override
     def _transform(self, input: Iterator[str | BaseMessage]) -> Iterator[list[str]]:
         buffer = ""
+        full_text = ""
+        fallback = False
+        yielded = 0
         for chunk in input:
             if isinstance(chunk, BaseMessage):
                 # Extract text
@@ -81,9 +84,11 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
                 if not isinstance(chunk_content, str):
                     continue
                 buffer += chunk_content
+                full_text += chunk_content
             else:
                 # Add current chunk to buffer
                 buffer += chunk
+                full_text += chunk
             # Parse buffer into a list of parts
             try:
                 done_idx = 0
@@ -93,21 +98,30 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
                     yield [m.group(1)]
                 buffer = buffer[done_idx:]
             except NotImplementedError:
+                fallback = True
                 parts = self.parse(buffer)
                 # Yield only complete parts
                 if len(parts) > 1:
                     for part in parts[:-1]:
                         yield [part]
+                        yielded += 1
                     buffer = parts[-1]
         # Yield the last part
-        for part in self.parse(buffer):
-            yield [part]
+        if fallback:
+            for part in self.parse(full_text)[yielded:]:
+                yield [part]
+        else:
+            for part in self.parse(buffer):
+                yield [part]
 
     @override
     async def _atransform(
         self, input: AsyncIterator[str | BaseMessage]
     ) -> AsyncIterator[list[str]]:
         buffer = ""
+        full_text = ""
+        fallback = False
+        yielded = 0
         async for chunk in input:
             if isinstance(chunk, BaseMessage):
                 # Extract text
@@ -115,9 +129,11 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
                 if not isinstance(chunk_content, str):
                     continue
                 buffer += chunk_content
+                full_text += chunk_content
             else:
                 # Add current chunk to buffer
                 buffer += chunk
+                full_text += chunk
             # Parse buffer into a list of parts
             try:
                 done_idx = 0
@@ -127,15 +143,21 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
                     yield [m.group(1)]
                 buffer = buffer[done_idx:]
             except NotImplementedError:
+                fallback = True
                 parts = self.parse(buffer)
                 # Yield only complete parts
                 if len(parts) > 1:
                     for part in parts[:-1]:
                         yield [part]
+                        yielded += 1
                     buffer = parts[-1]
         # Yield the last part
-        for part in self.parse(buffer):
-            yield [part]
+        if fallback:
+            for part in self.parse(full_text)[yielded:]:
+                yield [part]
+        else:
+            for part in self.parse(buffer):
+                yield [part]
 
 
 class CommaSeparatedListOutputParser(ListOutputParser):
