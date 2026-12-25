@@ -505,6 +505,12 @@ class SummarizationMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
 
         messages_to_summarize, preserved_messages = self._partition_messages(messages, cutoff_index)
 
+        if messages_to_summarize and all(
+            message.additional_kwargs.get("lc_source") == "summarization"
+            for message in messages_to_summarize
+        ):
+            return None
+
         summary = self._create_summary(messages_to_summarize)
         new_messages = self._build_new_messages(summary)
 
@@ -545,6 +551,12 @@ class SummarizationMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
             return None
 
         messages_to_summarize, preserved_messages = self._partition_messages(messages, cutoff_index)
+
+        if messages_to_summarize and all(
+            message.additional_kwargs.get("lc_source") == "summarization"
+            for message in messages_to_summarize
+        ):
+            return None
 
         summary = await self._acreate_summary(messages_to_summarize)
         new_messages = self._build_new_messages(summary)

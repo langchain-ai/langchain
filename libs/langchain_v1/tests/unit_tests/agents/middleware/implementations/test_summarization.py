@@ -172,6 +172,54 @@ def test_summarization_middleware_no_summarization_cases() -> None:
     assert result is None
 
 
+def _summary_loop_messages() -> list[AnyMessage]:
+    return [
+        HumanMessage(
+            content="Here is a summary of the conversation to date:\n\nPrior summary",
+            additional_kwargs={"lc_source": "summarization"},
+        ),
+        AIMessage(
+            content="",
+            tool_calls=[{"id": "call-1", "name": "read_file", "args": {"path": "app.log"}}],
+        ),
+        ToolMessage(content="large tool output", tool_call_id="call-1"),
+    ]
+
+
+def _message_count_token_counter(messages: Iterable[MessageLikeRepresentation]) -> int:
+    return len(list(messages)) * 10
+
+
+def test_summarization_middleware_does_not_resummarize_existing_summary() -> None:
+    """An oversized retained tool pair must not summarize its own prior summary."""
+    middleware = SummarizationMiddleware(
+        model=MockChatModel(),
+        trigger=("tokens", 10),
+        keep=("tokens", 1),
+        token_counter=_message_count_token_counter,
+    )
+
+    result = middleware.before_model(AgentState[Any](messages=_summary_loop_messages()), Runtime())
+    assert result is None
+
+
+async def test_summarization_middleware_async_does_not_resummarize_existing_summary() -> None:
+    """The async hook has the same no-op guard for an existing summary."""
+    middleware = SummarizationMiddleware(
+        model=MockChatModel(),
+        trigger=("tokens", 10),
+        keep=("tokens", 1),
+        token_counter=_message_count_token_counter,
+    )
+
+    assert (
+        await middleware.abefore_model(
+            AgentState[Any](messages=_summary_loop_messages()), Runtime()
+        )
+        is None
+    )
+
+
 def test_summarization_middleware_helper_methods() -> None:
     """Test SummarizationMiddleware helper methods."""
     model = FakeToolCallingModel()
