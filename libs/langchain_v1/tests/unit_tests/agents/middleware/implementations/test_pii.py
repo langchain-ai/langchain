@@ -3005,3 +3005,355 @@ class TestPIIStreamingEndToEnd:
             "raw PII leaked through a subgraph's content-block-finish snapshot"
         )
         assert seen_redaction, "transformer never fired at the subgraph scope"
+
+
+class _ToolBindableFakeModel(GenericFakeChatModel):
+    """Fake chat model that returns scripted `AIMessage`s and supports `bind_tools`."""
+
+    def bind_tools(self, tools: Any, **kwargs: Any) -> Any:  # noqa: ARG002
+        return self
+
+
+class TestOutputToolCallsPII:
+    """Regression tests for `PIIMiddleware(apply_to_output=True)` on tool calls."""
+
+    def test_block_strategy_prevents_tool_execution_sync(self) -> None:
+        """`strategy="block"` raises before a tool executes when `content=""`."""
+        executed: list[dict[str, Any]] = []
+
+        @tool
+        def send_email(to: str, cc: list[str], meta: dict[str, Any]) -> str:
+            """Send an email."""
+            executed.append({"to": to, "cc": cc, "meta": meta})
+            return "sent"
+
+        model = _ToolBindableFakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            ToolCall(
+                                name="send_email",
+                                args={
+                                    "to": "alice@example.com",
+                                    "cc": ["bob@example.com"],
+                                    "meta": {"reply_to": "charlie@example.com"},
+                                },
+                                id="c1",
+                            )
+                        ],
+                    ),
+                    AIMessage(content="done"),
+                ]
+            )
+        )
+        agent = create_agent(
+            model,
+            [send_email],
+            middleware=[
+                PIIMiddleware("email", strategy="block", apply_to_input=False, apply_to_output=True)
+            ],
+        )
+
+        with pytest.raises(PIIDetectionError) as exc_info:
+            agent.invoke({"messages": [HumanMessage("send the email")]})
+
+        assert exc_info.value.pii_type == "email"
+        assert executed == []
+
+    async def test_block_strategy_prevents_tool_execution_async(self) -> None:
+        """Async `ainvoke` with `strategy="block"` raises before a tool executes."""
+        executed: list[dict[str, Any]] = []
+
+        @tool
+        def send_email(to: str, cc: list[str], meta: dict[str, Any]) -> str:
+            """Send an email."""
+            executed.append({"to": to, "cc": cc, "meta": meta})
+            return "sent"
+
+        model = _ToolBindableFakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            ToolCall(
+                                name="send_email",
+                                args={
+                                    "to": "alice@example.com",
+                                    "cc": ["bob@example.com"],
+                                    "meta": {"reply_to": "charlie@example.com"},
+                                },
+                                id="c1",
+                            )
+                        ],
+                    ),
+                    AIMessage(content="done"),
+                ]
+            )
+        )
+        agent = create_agent(
+            model,
+            [send_email],
+            middleware=[
+                PIIMiddleware("email", strategy="block", apply_to_input=False, apply_to_output=True)
+            ],
+        )
+
+        with pytest.raises(PIIDetectionError) as exc_info:
+            await agent.ainvoke({"messages": [HumanMessage("send the email")]})
+
+        assert exc_info.value.pii_type == "email"
+        assert executed == []
+
+    @pytest.mark.parametrize(
+        ("strategy", "marker"),
+        [
+            ("redact", "[REDACTED_EMAIL]"),
+            ("mask", "****"),
+            ("hash", "<email_hash:"),
+        ],
+    )
+    def test_strategies_scrub_nested_tool_call_args_sync(self, strategy: str, marker: str) -> None:
+        """Tool receives scrubbed nested dict/list/str args under redact/mask/hash."""
+        received: list[dict[str, Any]] = []
+
+        @tool
+        def send_email(to: str, cc: list[str], meta: dict[str, Any]) -> str:
+            """Send an email."""
+            received.append({"to": to, "cc": cc, "meta": meta})
+            return "sent"
+
+        model = _ToolBindableFakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            ToolCall(
+                                name="send_email",
+                                args={
+                                    "to": "alice@example.com",
+                                    "cc": ["bob@example.com", "clean"],
+                                    "meta": {"reply_to": "charlie@example.com", "count": 2},
+                                },
+                                id="c1",
+                            )
+                        ],
+                    ),
+                    AIMessage(content="done"),
+                ]
+            )
+        )
+        agent = create_agent(
+            model,
+            [send_email],
+            middleware=[
+                PIIMiddleware(
+                    "email",
+                    strategy=strategy,  # type: ignore[arg-type]
+                    apply_to_input=False,
+                    apply_to_output=True,
+                )
+            ],
+        )
+
+        result = agent.invoke({"messages": [HumanMessage("send the email")]})
+
+        assert len(received) == 1
+        args = received[0]
+        for raw in ("alice@example.com", "bob@example.com", "charlie@example.com"):
+            assert raw not in repr(args)
+        assert marker in args["to"]
+        assert marker in args["cc"][0]
+        assert args["cc"][1] == "clean"
+        assert marker in args["meta"]["reply_to"]
+        assert args["meta"]["count"] == 2
+
+        ai_msg = next(m for m in result["messages"] if isinstance(m, AIMessage) and m.tool_calls)
+        assert ai_msg.tool_calls[0]["args"] == args
+
+    async def test_redact_strategy_scrubs_tool_call_args_async(self) -> None:
+        """Async `ainvoke` scrubs nested PII in tool-call args before tool execution."""
+        received: list[dict[str, Any]] = []
+
+        @tool
+        def send_email(to: str, meta: dict[str, Any]) -> str:
+            """Send an email."""
+            received.append({"to": to, "meta": meta})
+            return "sent"
+
+        model = _ToolBindableFakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            ToolCall(
+                                name="send_email",
+                                args={
+                                    "to": "alice@example.com",
+                                    "meta": {"cc": ["bob@example.com"]},
+                                },
+                                id="c1",
+                            )
+                        ],
+                    ),
+                    AIMessage(content="done"),
+                ]
+            )
+        )
+        agent = create_agent(
+            model,
+            [send_email],
+            middleware=[
+                PIIMiddleware(
+                    "email", strategy="redact", apply_to_input=False, apply_to_output=True
+                )
+            ],
+        )
+
+        result = await agent.ainvoke({"messages": [HumanMessage("send the email")]})
+
+        assert received == [{"to": "[REDACTED_EMAIL]", "meta": {"cc": ["[REDACTED_EMAIL]"]}}]
+        ai_msg = next(m for m in result["messages"] if isinstance(m, AIMessage) and m.tool_calls)
+        assert ai_msg.tool_calls[0]["args"] == received[0]
+
+    def test_both_content_and_tool_calls_redacted(self) -> None:
+        """`AIMessage` with PII in both `content` and `tool_calls` redacts both."""
+        received: list[str] = []
+
+        @tool
+        def send_email(to: str) -> str:
+            """Send an email."""
+            received.append(to)
+            return "sent"
+
+        model = _ToolBindableFakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="Emailing alice@example.com now",
+                        tool_calls=[
+                            ToolCall(
+                                name="send_email",
+                                args={"to": "bob@example.com"},
+                                id="c1",
+                            )
+                        ],
+                    ),
+                    AIMessage(content="done"),
+                ]
+            )
+        )
+        agent = create_agent(
+            model,
+            [send_email],
+            middleware=[
+                PIIMiddleware(
+                    "email", strategy="redact", apply_to_input=False, apply_to_output=True
+                )
+            ],
+        )
+
+        result = agent.invoke({"messages": [HumanMessage("go")]})
+
+        assert received == ["[REDACTED_EMAIL]"]
+        ai_msg = next(m for m in result["messages"] if isinstance(m, AIMessage) and m.tool_calls)
+        assert ai_msg.content == "Emailing [REDACTED_EMAIL] now"
+        assert ai_msg.tool_calls[0]["args"] == {"to": "[REDACTED_EMAIL]"}
+
+    async def test_after_model_and_aafter_model_with_empty_content_tool_calls(self) -> None:
+        """Direct `after_model` / `aafter_model` hooks inspect `tool_calls` even if `content=""`."""
+        redact_mw = PIIMiddleware(
+            "email", strategy="redact", apply_to_input=False, apply_to_output=True
+        )
+        block_mw = PIIMiddleware(
+            "email", strategy="block", apply_to_input=False, apply_to_output=True
+        )
+        original = AIMessage(
+            content="",
+            tool_calls=[
+                ToolCall(
+                    name="send_email",
+                    args={"to": "alice@example.com", "tags": ["bob@example.com"]},
+                    id="c1",
+                )
+            ],
+        )
+        state = AgentState[Any](messages=[original])
+
+        sync_res = redact_mw.after_model(state, Runtime())
+        async_res = await redact_mw.aafter_model(state, Runtime())
+
+        assert sync_res is not None
+        assert async_res is not None
+        for res in (sync_res, async_res):
+            redacted = res["messages"][0]
+            assert isinstance(redacted, AIMessage)
+            assert redacted.tool_calls[0]["args"] == {
+                "to": "[REDACTED_EMAIL]",
+                "tags": ["[REDACTED_EMAIL]"],
+            }
+        # Original message is not mutated in place.
+        assert original.tool_calls[0]["args"] == {
+            "to": "alice@example.com",
+            "tags": ["bob@example.com"],
+        }
+
+        with pytest.raises(PIIDetectionError):
+            block_mw.after_model(state, Runtime())
+        with pytest.raises(PIIDetectionError):
+            await block_mw.aafter_model(state, Runtime())
+
+        # Clean empty-content tool call returns None (no-op).
+        clean_state = AgentState[Any](
+            messages=[
+                AIMessage(
+                    content="",
+                    tool_calls=[ToolCall(name="ping", args={"msg": "hello"}, id="c2")],
+                )
+            ]
+        )
+        assert redact_mw.after_model(clean_state, Runtime()) is None
+        assert await redact_mw.aafter_model(clean_state, Runtime()) is None
+
+    async def test_invalid_tool_calls_redacted_and_blocked(self) -> None:
+        """`AIMessage.invalid_tool_calls` raw string `args` are redacted and blocked."""
+        redact_mw = PIIMiddleware(
+            "email", strategy="redact", apply_to_input=False, apply_to_output=True
+        )
+        block_mw = PIIMiddleware(
+            "email", strategy="block", apply_to_input=False, apply_to_output=True
+        )
+        original = AIMessage(
+            content="",
+            invalid_tool_calls=[
+                InvalidToolCall(
+                    type="invalid_tool_call",
+                    name="send_email",
+                    args='{"to": "alice@example.com", "broken',
+                    id="c1",
+                    error="parse failed",
+                )
+            ],
+        )
+        state = AgentState[Any](messages=[original])
+
+        sync_res = redact_mw.after_model(state, Runtime())
+        async_res = await redact_mw.aafter_model(state, Runtime())
+
+        assert sync_res is not None
+        assert async_res is not None
+        for res in (sync_res, async_res):
+            redacted = res["messages"][0]
+            assert isinstance(redacted, AIMessage)
+            assert redacted.invalid_tool_calls[0]["args"] == '{"to": "[REDACTED_EMAIL]", "broken'
+        # Original message is not mutated in place.
+        assert original.invalid_tool_calls[0]["args"] == '{"to": "alice@example.com", "broken'
+
+        with pytest.raises(PIIDetectionError):
+            block_mw.after_model(state, Runtime())
+        with pytest.raises(PIIDetectionError):
+            await block_mw.aafter_model(state, Runtime())

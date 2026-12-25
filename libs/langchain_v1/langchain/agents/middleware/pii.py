@@ -58,6 +58,8 @@ if TYPE_CHECKING:
     from langgraph.runtime import Runtime
     from langgraph.stream._types import ProtocolEvent
 
+    from langchain.agents.middleware._redaction import Detector, RedactionStrategy
+
 _MessageT = TypeVar("_MessageT", bound=BaseMessage)
 
 
@@ -93,6 +95,122 @@ before any text is released downstream. 128 comfortably covers the built-in
 detectors (the credit-card regex tops out at 19 characters; URLs and emails
 are typically well under 100) while bounding first-token latency.
 """
+
+
+def _redact_tool_call_list(
+    calls: list[Any] | None,
+    detector: Detector,
+    strategy: RedactionStrategy,
+) -> tuple[list[Any], bool]:
+    """Walk a list of tool-call (or invalid-tool-call) dicts.
+
+    Returns `(new_list, changed)`. Each element's `args` is run
+    through `_redact_value` regardless of its type — `tool_call.args`
+    is a dict, `invalid_tool_call.args` is a raw JSON string, and
+    `_redact_value` handles both shapes uniformly. If nothing
+    changed, returns the input list and `changed=False`.
+    """
+    if not calls:
+        return calls or [], False
+    new_calls: list[Any] = []
+    changed = False
+    for tc in calls:
+        if isinstance(tc, dict) and "args" in tc and tc["args"] is not None:
+            redacted = _redact_value(tc["args"], detector, strategy)
+            if redacted != tc["args"]:
+                new_tc = dict(tc)
+                new_tc["args"] = redacted
+                new_calls.append(new_tc)
+                changed = True
+                continue
+        new_calls.append(tc)
+    return new_calls, changed
+
+
+def _redact_value(
+    value: Any,
+    detector: Detector,
+    strategy: RedactionStrategy,
+) -> Any:
+    """Recursively redact PII in string leaves of a nested structure.
+
+    Returns a new value where every `str` leaf that contains PII has
+    been replaced (or raises `PIIDetectionError` under `block`).
+    Non-string leaves and the structure itself are preserved.
+
+    `BaseMessage` payloads (typically `ToolMessage` from
+    `tool-finished.output`, or any message reached via the `values`
+    channel) return a fresh copy with `.content` redacted plus
+    `AIMessage.tool_calls[*].args` / `invalid_tool_calls[*].args`
+    walked. The original object stays intact for state-level
+    enforcers (`after_model`, `before_model` with
+    `apply_to_tool_results`) to act on independently.
+
+    Scope mirrors the state-level surfaces: `.content` (string or
+    list-of-content-blocks) and `tool_calls` args. Other message
+    attributes (`additional_kwargs`, `response_metadata`,
+    `ToolMessage.artifact`) are intentionally not walked here — they
+    aren't scrubbed in graph state by the existing hooks, so scrubbing
+    them on the wire would create a wire/state divergence.
+    """
+    if isinstance(value, str):
+        if not value:
+            return value
+        matches = detector(value)
+        if not matches:
+            return value
+        # `apply_strategy` raises `PIIDetectionError` under `block`
+        # — the run fails immediately rather than buffering until a
+        # state-level hook can raise.
+        return apply_strategy(value, matches, strategy)
+    if isinstance(value, BaseMessage):
+        return _redact_base_message(value, detector, strategy)
+    if isinstance(value, dict):
+        return {k: _redact_value(v, detector, strategy) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_redact_value(v, detector, strategy) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_redact_value(v, detector, strategy) for v in value)
+    return value
+
+
+def _redact_base_message(
+    value: BaseMessage,
+    detector: Detector,
+    strategy: RedactionStrategy,
+) -> BaseMessage:
+    """Return a fresh copy of `value` with PII-carrying surfaces redacted."""
+    update: dict[str, Any] = {}
+
+    content = value.content
+    if isinstance(content, str) and content:
+        matches = detector(content)
+        if matches:
+            update["content"] = apply_strategy(content, matches, strategy)
+    elif isinstance(content, list) and content:
+        # Structured content-blocks shape:
+        # `[{"type": "text", "text": "..."}, {"type": "tool_call", ...}, ...]`.
+        redacted_content = _redact_value(content, detector, strategy)
+        if redacted_content != content:
+            update["content"] = redacted_content
+
+    # `AIMessage.tool_calls` and `.invalid_tool_calls` carry PII in
+    # `args` independently of `.content`. `tool_call.args` is a
+    # dict; `invalid_tool_call.args` is a raw JSON string —
+    # `_redact_value` handles both shapes via the recursion.
+    if isinstance(value, AIMessage):
+        new_tc_list, tc_changed = _redact_tool_call_list(value.tool_calls, detector, strategy)
+        if tc_changed:
+            update["tool_calls"] = new_tc_list
+        new_inv_list, inv_changed = _redact_tool_call_list(
+            value.invalid_tool_calls, detector, strategy
+        )
+        if inv_changed:
+            update["invalid_tool_calls"] = new_inv_list
+
+    if not update:
+        return value
+    return value.model_copy(update=update)
 
 
 class _PIIStreamTransformer(StreamTransformer):
@@ -268,104 +386,13 @@ class _PIIStreamTransformer(StreamTransformer):
             data["delta"] = self._redact_value(delta)
 
     def _redact_tool_call_list(self, calls: list[Any] | None) -> tuple[list[Any], bool]:
-        """Walk a list of tool-call (or invalid-tool-call) dicts.
-
-        Returns `(new_list, changed)`. Each element's `args` is run
-        through `_redact_value` regardless of its type — `tool_call.args`
-        is a dict, `invalid_tool_call.args` is a raw JSON string, and
-        `_redact_value` handles both shapes uniformly. If nothing
-        changed, returns the input list and `changed=False`.
-        """
-        if not calls:
-            return calls or [], False
-        new_calls: list[Any] = []
-        changed = False
-        for tc in calls:
-            if isinstance(tc, dict) and "args" in tc and tc["args"] is not None:
-                redacted = self._redact_value(tc["args"])
-                if redacted != tc["args"]:
-                    new_tc = dict(tc)
-                    new_tc["args"] = redacted
-                    new_calls.append(new_tc)
-                    changed = True
-                    continue
-            new_calls.append(tc)
-        return new_calls, changed
+        return _redact_tool_call_list(calls, self._rule.detector, self._rule.strategy)
 
     def _redact_value(self, value: Any) -> Any:
-        """Recursively redact PII in string leaves of a nested structure.
-
-        Returns a new value where every `str` leaf that contains PII has
-        been replaced (or emptied under `block`). Non-string leaves and
-        the structure itself are preserved.
-
-        `BaseMessage` payloads (typically `ToolMessage` from
-        `tool-finished.output`, or any message reached via the `values`
-        channel) return a fresh copy with `.content` redacted plus
-        `AIMessage.tool_calls[*].args` / `invalid_tool_calls[*].args`
-        walked. The original object stays intact for state-level
-        enforcers (`after_model`, `before_model` with
-        `apply_to_tool_results`) to act on independently.
-
-        Scope mirrors the pre-streaming state-level surfaces:
-        `.content` (string or list-of-content-blocks) and `tool_calls`
-        args. Other message attributes (`additional_kwargs`,
-        `response_metadata`, `ToolMessage.artifact`) are intentionally
-        not walked here — they aren't scrubbed in graph state by the
-        existing hooks, so scrubbing them on the wire would create
-        a wire/state divergence.
-        """
-        if isinstance(value, str):
-            if not value:
-                return value
-            matches = self._rule.detector(value)
-            if not matches:
-                return value
-            # `apply_strategy` raises `PIIDetectionError` under `block`
-            # — the run fails immediately rather than buffering until a
-            # state-level hook can raise.
-            return apply_strategy(value, matches, self._rule.strategy)
-        if isinstance(value, BaseMessage):
-            return self._redact_base_message(value)
-        if isinstance(value, dict):
-            return {k: self._redact_value(v) for k, v in value.items()}
-        if isinstance(value, list):
-            return [self._redact_value(v) for v in value]
-        if isinstance(value, tuple):
-            return tuple(self._redact_value(v) for v in value)
-        return value
+        return _redact_value(value, self._rule.detector, self._rule.strategy)
 
     def _redact_base_message(self, value: BaseMessage) -> BaseMessage:
-        """Return a fresh copy of `value` with PII-carrying surfaces redacted."""
-        update: dict[str, Any] = {}
-
-        content = value.content
-        if isinstance(content, str) and content:
-            matches = self._rule.detector(content)
-            if matches:
-                update["content"] = apply_strategy(content, matches, self._rule.strategy)
-        elif isinstance(content, list) and content:
-            # Structured content-blocks shape:
-            # `[{"type": "text", "text": "..."}, {"type": "tool_call", ...}, ...]`.
-            redacted_content = self._redact_value(content)
-            if redacted_content != content:
-                update["content"] = redacted_content
-
-        # `AIMessage.tool_calls` and `.invalid_tool_calls` carry PII in
-        # `args` independently of `.content`. `tool_call.args` is a
-        # dict; `invalid_tool_call.args` is a raw JSON string —
-        # `_redact_value` handles both shapes via the recursion.
-        if isinstance(value, AIMessage):
-            new_tc_list, tc_changed = self._redact_tool_call_list(value.tool_calls)
-            if tc_changed:
-                update["tool_calls"] = new_tc_list
-            new_inv_list, inv_changed = self._redact_tool_call_list(value.invalid_tool_calls)
-            if inv_changed:
-                update["invalid_tool_calls"] = new_inv_list
-
-        if not update:
-            return value
-        return value.model_copy(update=update)
+        return _redact_base_message(value, self._rule.detector, self._rule.strategy)
 
     def _mutate_delta(self, payload: dict[str, Any], run_id: str) -> None:
         delta = payload.get("delta")
@@ -695,8 +722,8 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
                 The reply is checked before it is written to state or streamed.
                 Model calls made under this middleware, including those of middleware
                 listed after it, are tagged `nostream`, so their tokens are not
-                streamed: the reply arrives as one message. Tool-call arguments and
-                reasoning are not checked and stay as the model wrote them.
+                streamed: the reply arrives as one message. Reasoning blocks are not
+                checked and stay as the model wrote them.
                 `astream_events` v1/v2 and tracing still see the raw reply;
                 `stream_events(version="v3")` redacts its own wire.
             apply_to_tool_results: Whether to check tool result messages after tool execution.
@@ -797,10 +824,23 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
         return (new_blocks, True) if changed else (content, False)
 
     def _redact_message(self, message: _MessageT) -> _MessageT:
-        if not message.content:
-            return message
-        content, changed = self._process_content(message.content)
-        return message.model_copy(update={"content": content}) if changed else message
+        update: dict[str, Any] = {}
+        if message.content:
+            content, changed = self._process_content(message.content)
+            if changed:
+                update["content"] = content
+        if isinstance(message, AIMessage):
+            new_tool_calls, tc_changed = _redact_tool_call_list(
+                message.tool_calls, self.detector, self.strategy
+            )
+            if tc_changed:
+                update["tool_calls"] = new_tool_calls
+            new_invalid_tool_calls, inv_changed = _redact_tool_call_list(
+                message.invalid_tool_calls, self.detector, self.strategy
+            )
+            if inv_changed:
+                update["invalid_tool_calls"] = new_invalid_tool_calls
+        return message.model_copy(update=update) if update else message
 
     def _redact_response(self, response: ModelResponse[ResponseT]) -> ModelResponse[ResponseT]:
         return replace(
@@ -962,16 +1002,15 @@ class PIIMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT])
                 last_ai_idx = i
                 break
 
-        if last_ai_idx is None or not last_ai_msg or not last_ai_msg.content:
+        if last_ai_idx is None or not last_ai_msg:
             return None
 
-        new_content, changed = self._process_content(last_ai_msg.content)
-
-        if not changed:
+        redacted_msg = self._redact_message(last_ai_msg)
+        if redacted_msg is last_ai_msg:
             return None
 
         new_messages = list(messages)
-        new_messages[last_ai_idx] = last_ai_msg.model_copy(update={"content": new_content})
+        new_messages[last_ai_idx] = redacted_msg
 
         return {"messages": new_messages}
 
