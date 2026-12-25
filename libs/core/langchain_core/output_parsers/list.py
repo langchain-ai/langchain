@@ -74,6 +74,9 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
     @override
     def _transform(self, input: Iterator[str | BaseMessage]) -> Iterator[list[str]]:
         buffer = ""
+        full_buffer = ""
+        yielded_count = 0
+        used_parse_fallback = False
         for chunk in input:
             if isinstance(chunk, BaseMessage):
                 # Extract text
@@ -81,9 +84,11 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
                 if not isinstance(chunk_content, str):
                     continue
                 buffer += chunk_content
+                full_buffer += chunk_content
             else:
                 # Add current chunk to buffer
                 buffer += chunk
+                full_buffer += chunk
             # Parse buffer into a list of parts
             try:
                 done_idx = 0
@@ -93,14 +98,23 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
                     yield [m.group(1)]
                 buffer = buffer[done_idx:]
             except NotImplementedError:
+                used_parse_fallback = True
                 parts = self.parse(buffer)
                 # Yield only complete parts
                 if len(parts) > 1:
                     for part in parts[:-1]:
+                        yielded_count += 1
                         yield [part]
                     buffer = parts[-1]
-        # Yield the last part
-        for part in self.parse(buffer):
+        # Yield the last part. The parse fallback keeps only the last parsed
+        # value in `buffer`, which drops a trailing empty field, so finish from
+        # the complete input instead.
+        final_parts = (
+            self.parse(full_buffer)[yielded_count:]
+            if used_parse_fallback
+            else self.parse(buffer)
+        )
+        for part in final_parts:
             yield [part]
 
     @override
@@ -108,6 +122,9 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
         self, input: AsyncIterator[str | BaseMessage]
     ) -> AsyncIterator[list[str]]:
         buffer = ""
+        full_buffer = ""
+        yielded_count = 0
+        used_parse_fallback = False
         async for chunk in input:
             if isinstance(chunk, BaseMessage):
                 # Extract text
@@ -115,9 +132,11 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
                 if not isinstance(chunk_content, str):
                     continue
                 buffer += chunk_content
+                full_buffer += chunk_content
             else:
                 # Add current chunk to buffer
                 buffer += chunk
+                full_buffer += chunk
             # Parse buffer into a list of parts
             try:
                 done_idx = 0
@@ -127,14 +146,23 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
                     yield [m.group(1)]
                 buffer = buffer[done_idx:]
             except NotImplementedError:
+                used_parse_fallback = True
                 parts = self.parse(buffer)
                 # Yield only complete parts
                 if len(parts) > 1:
                     for part in parts[:-1]:
+                        yielded_count += 1
                         yield [part]
                     buffer = parts[-1]
-        # Yield the last part
-        for part in self.parse(buffer):
+        # Yield the last part. The parse fallback keeps only the last parsed
+        # value in `buffer`, which drops a trailing empty field, so finish from
+        # the complete input instead.
+        final_parts = (
+            self.parse(full_buffer)[yielded_count:]
+            if used_parse_fallback
+            else self.parse(buffer)
+        )
+        for part in final_parts:
             yield [part]
 
 

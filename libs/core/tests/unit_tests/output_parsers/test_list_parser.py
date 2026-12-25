@@ -89,6 +89,18 @@ def test_multiple_items_with_comma() -> None:
     assert list(parser.transform(iter([text]))) == [[a] for a in expected]
 
 
+def test_trailing_empty_field() -> None:
+    """Streaming should keep a trailing empty field that parse() returns."""
+    parser = CommaSeparatedListOutputParser()
+    text = "foo, bar,"
+    expected = ["foo", "bar", ""]
+
+    assert parser.parse(text) == expected
+    assert add(parser.transform(t for t in text)) == expected
+    assert list(parser.transform(t for t in text)) == [[a] for a in expected]
+    assert list(parser.transform(iter([text]))) == [[a] for a in expected]
+
+
 def test_numbered_list() -> None:
     parser = NumberedListOutputParser()
     text1 = (
@@ -223,6 +235,22 @@ async def test_multiple_items_async() -> None:
             )
         )
     ] == [[a] for a in expected]
+    assert [a async for a in parser.atransform(aiter_from_iter([text]))] == [
+        [a] for a in expected
+    ]
+
+
+async def test_trailing_empty_field_async() -> None:
+    """Async streaming should keep a trailing empty field that parse() returns."""
+    parser = CommaSeparatedListOutputParser()
+    text = "foo, bar,"
+    expected = ["foo", "bar", ""]
+
+    assert await parser.aparse(text) == expected
+    assert await aadd(parser.atransform(aiter_from_iter(t for t in text))) == expected
+    assert [a async for a in parser.atransform(aiter_from_iter(t for t in text))] == [
+        [a] for a in expected
+    ]
     assert [a async for a in parser.atransform(aiter_from_iter([text]))] == [
         [a] for a in expected
     ]
