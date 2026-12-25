@@ -535,7 +535,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "temperature": True,
         "cache": {
             "implicit": {
-                "min_tokens": 64,
+                "min_tokens": 65,
             },
         },
     },
