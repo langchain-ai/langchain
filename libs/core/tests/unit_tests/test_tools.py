@@ -3766,7 +3766,14 @@ def test_tool_invoke_does_not_mutate_inputs() -> None:
     }
 
 
-@pytest.mark.parametrize("schema", [{}, {"type": "object"}])
+@pytest.mark.parametrize(
+    "schema",
+    [
+        {},
+        {"type": "object"},
+        {"type": "object", "additionalProperties": False},
+    ],
+)
 def test_tool_args_dict_schema_without_properties(schema: dict[str, Any]) -> None:
     """`args` defaults to `{}` when a dict schema omits `properties`.
 
