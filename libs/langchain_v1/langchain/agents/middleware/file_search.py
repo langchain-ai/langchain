@@ -41,38 +41,49 @@ def _is_within_root(candidate: Path, root: Path) -> bool:
         return False
 
 
+_MAX_INCLUDE_PATTERN_LENGTH = 1000
+_MAX_EXPANDED_PATTERNS = 1000
+
+
 def _expand_include_patterns(pattern: str) -> list[str] | None:
     """Expand brace patterns like `*.{py,pyi}` into a list of globs."""
-    if "}" in pattern and "{" not in pattern:
+    if len(pattern) > _MAX_INCLUDE_PATTERN_LENGTH:
         return None
 
-    expanded: list[str] = []
+    current = [""]
+    # One entry per open `{`: the expansions before it and its finished alternatives.
+    stack: list[tuple[list[str], list[str]]] = []
+    literal = ""
+    for char in pattern:
+        if char not in "{,}" or (char == "," and not stack):
+            literal += char
+            continue
 
-    def _expand(current: str) -> None:
-        start = current.find("{")
-        if start == -1:
-            expanded.append(current)
-            return
+        if literal:
+            current = [prefix + literal for prefix in current]
+            literal = ""
 
-        end = current.find("}", start)
-        if end == -1:
-            raise ValueError
+        if char == "{":
+            stack.append((current, []))
+            current = [""]
+        elif char == ",":
+            stack[-1][1].extend(current)
+            current = [""]
+        else:
+            if not stack or (current == [""] and not stack[-1][1]):
+                return None
+            prefixes, alternatives = stack.pop()
+            alternatives.extend(current)
+            current = [prefix + option for prefix in prefixes for option in alternatives]
 
-        prefix = current[:start]
-        suffix = current[end + 1 :]
-        inner = current[start + 1 : end]
-        if not inner:
-            raise ValueError
+        if len(current) > _MAX_EXPANDED_PATTERNS or (
+            stack and len(stack[-1][1]) > _MAX_EXPANDED_PATTERNS
+        ):
+            return None
 
-        for option in inner.split(","):
-            _expand(prefix + option + suffix)
-
-    try:
-        _expand(pattern)
-    except ValueError:
+    if stack:
         return None
-
-    return expanded
+    return [prefix + literal for prefix in current]
 
 
 def _is_valid_include_pattern(pattern: str) -> bool:
