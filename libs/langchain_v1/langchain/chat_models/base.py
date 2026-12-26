@@ -72,6 +72,7 @@ _BUILTIN_PROVIDERS: dict[str, tuple[str, str, Callable[..., BaseChatModel]]] = {
     ),
     "google_genai": ("langchain_google_genai", "ChatGoogleGenerativeAI", _call),
     "google_vertexai": ("langchain_google_vertexai", "ChatVertexAI", _call),
+    "grok": ("langchain_xai", "ChatXAI", _call),
     "groq": ("langchain_groq", "ChatGroq", _call),
     "huggingface": (
         "langchain_huggingface",
@@ -325,6 +326,7 @@ def init_chat_model(
             - `ibm`                     -> [`langchain-ibm`](https://docs.langchain.com/oss/python/integrations/providers/ibm)
             - `nvidia`                  -> [`langchain-nvidia-ai-endpoints`](https://docs.langchain.com/oss/python/integrations/providers/nvidia)
             - `xai`                     -> [`langchain-xai`](https://docs.langchain.com/oss/python/integrations/providers/xai)
+            - `grok`                    -> [`langchain-xai`](https://docs.langchain.com/oss/python/integrations/providers/xai) (alias of `xai`)
             - `openrouter`              -> [`langchain-openrouter`](https://docs.langchain.com/oss/python/integrations/providers/openrouter)
             - `perplexity`              -> [`langchain-perplexity`](https://docs.langchain.com/oss/python/integrations/providers/perplexity)
             - `upstage`                 -> [`langchain-upstage`](https://docs.langchain.com/oss/python/integrations/providers/upstage)

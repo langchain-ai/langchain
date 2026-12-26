@@ -1,4 +1,4 @@
-"""Wrapper around xAI's Chat Completions API."""
+"""Wrapper around xAI's Responses API."""
 
 from __future__ import annotations
 
@@ -6,10 +6,12 @@ import warnings
 from typing import TYPE_CHECKING, Any, Literal, Self, TypeAlias, cast
 
 import openai
-from langchain_core.messages import AIMessageChunk
-from langchain_core.utils import from_env, secret_from_env
+from langchain_core._api import warn_deprecated
+from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.utils import from_env
 from langchain_core.utils._gateway import (
     _apply_gateway_config,
+    _first_env,
     _gateway_headers,
     _with_gateway_headers,
 )
@@ -39,6 +41,13 @@ _DictOrPydantic: TypeAlias = dict | BaseModel
 
 _MODEL_PROFILES = cast("ModelProfileRegistry", _PROFILES)
 
+_API_KEY_ENV = ("XAI_API_KEY", "GROK_API_KEY")
+
+
+def _api_key_from_env() -> SecretStr | None:
+    api_key = _first_env(_API_KEY_ENV)
+    return SecretStr(api_key) if api_key else None
+
 
 def _get_default_model_profile(model_name: str) -> ModelProfile:
     default = _MODEL_PROFILES.get(model_name) or {}
@@ -65,11 +74,28 @@ def _model_rejects_stop(model_name: str) -> bool:
 class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
     r"""ChatXAI chat model.
 
-    Refer to [xAI's documentation](https://docs.x.ai/docs/api-reference#chat-completions)
+    `ChatGrok` is an alias of this class, and `init_chat_model` accepts `grok` and
+    `xai` as the provider.
+
+    Requests go to xAI's [Responses API](https://docs.x.ai/developers/model-capabilities/text/generate-text)
+    (`/v1/responses`) by default. Refer to [xAI's documentation](https://docs.x.ai/docs/api-reference)
     for more nuanced details on the API's behavior and supported parameters.
+
+    !!! warning "Behavior changed in `langchain-xai` 1.5.0"
+
+        The Responses API is the default. `AIMessage.content` is a list of content
+        blocks; use `AIMessage.text` for the text. The Chat Completions-only parameters
+        `n`, `seed`, `frequency_penalty`, `presence_penalty`, `logprobs` and `logit_bias`
+        are not accepted, and `stop` is ignored.
+
+    !!! deprecated
+
+        As of `langchain-xai` 1.5.0, the Chat Completions API
+        (`use_responses_api=False`) is deprecated. It will be removed in 2.0.0.
 
     Setup:
         Install `langchain-xai` and set environment variable `XAI_API_KEY`.
+        `GROK_API_KEY` is read when `XAI_API_KEY` is not set.
 
         ```bash
         pip install -U langchain-xai
@@ -86,8 +112,11 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
         max_tokens:
             Max number of tokens to generate. Refer to your [model's documentation](https://docs.x.ai/docs/models#model-pricing)
             for the maximum number of tokens it can generate.
-        logprobs:
-            Whether to return logprobs.
+        reasoning_effort:
+            Reasoning effort, for models that support it.
+        use_responses_api:
+            Whether to use the Responses API. Defaults to `True`; `False` (the Chat
+            Completions API) is deprecated.
 
     Key init args — client params:
         timeout:
@@ -95,7 +124,8 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
         max_retries:
             Max number of retries.
         api_key:
-            xAI API key. If not passed in will be read from env var `XAI_API_KEY`.
+            xAI API key. If not passed in will be read from env var `XAI_API_KEY`,
+            then `GROK_API_KEY`.
 
     Instantiate:
         ```python
@@ -126,25 +156,38 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
 
         ```python
         AIMessage(
-            content="J'adore la programmation.",
+            content=[
+                {
+                    "type": "text",
+                    "text": "J'adore la programmation.",
+                    "annotations": [],
+                    "id": "msg_168dceca-3b8b-4283-94e3-4c739dbc1525",
+                }
+            ],
             response_metadata={
-                "token_usage": {
-                    "completion_tokens": 9,
-                    "prompt_tokens": 32,
-                    "total_tokens": 41,
-                },
+                "id": "168dceca-3b8b-4283-94e3-4c739dbc1525",
                 "model_name": "grok-4",
-                "system_fingerprint": None,
-                "finish_reason": "stop",
-                "logprobs": None,
+                "object": "response",
+                "status": "completed",
             },
-            id="run-168dceca-3b8b-4283-94e3-4c739dbc1525-0",
+            id="168dceca-3b8b-4283-94e3-4c739dbc1525",
             usage_metadata={
                 "input_tokens": 32,
                 "output_tokens": 9,
                 "total_tokens": 41,
             },
         )
+        ```
+
+        Reasoning models may return `reasoning` blocks before the text block.
+        `AIMessage.text` returns the text:
+
+        ```python
+        model.invoke(messages).text
+        ```
+
+        ```python
+        "J'adore la programmation."
         ```
 
     Stream:
@@ -179,19 +222,21 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
 
         ```python
         AIMessage(
-            content="J'adore la programmation.",
+            content=[
+                {
+                    "type": "text",
+                    "text": "J'adore la programmation.",
+                    "annotations": [],
+                    "id": "msg_09371a11-7f72-4c53-8e7c-9de5c238b34c",
+                }
+            ],
             response_metadata={
-                "token_usage": {
-                    "completion_tokens": 9,
-                    "prompt_tokens": 32,
-                    "total_tokens": 41,
-                },
+                "id": "09371a11-7f72-4c53-8e7c-9de5c238b34c",
                 "model_name": "grok-4",
-                "system_fingerprint": None,
-                "finish_reason": "stop",
-                "logprobs": None,
+                "object": "response",
+                "status": "completed",
             },
-            id="run-09371a11-7f72-4c53-8e7c-9de5c238b34c-0",
+            id="09371a11-7f72-4c53-8e7c-9de5c238b34c",
             usage_metadata={
                 "input_tokens": 32,
                 "output_tokens": 9,
@@ -204,28 +249,17 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
         [Certain xAI models](https://docs.x.ai/docs/models#model-pricing) support reasoning,
         which allows the model to provide reasoning content along with the response.
 
-        If provided, reasoning content is returned under the `additional_kwargs` field of the
-        `AIMessage` or `AIMessageChunk`.
+        If provided, reasoning content is returned as `reasoning` blocks in the `content`
+        field of the `AIMessage` or `AIMessageChunk`.
 
-        If supported, reasoning effort can be specified in the model constructor's `extra_body`
-        argument, which will control the amount of reasoning the model does. The value can be one of
-        `'low'` or `'high'`.
+        If supported, reasoning effort can be specified with `reasoning_effort`, in the
+        model constructor or per call, which will control the amount of reasoning the
+        model does.
 
         ```python
-        model = ChatXAI(
-            model="grok-3-mini",
-            extra_body={"reasoning_effort": "high"},
-        )
+        model = ChatXAI(model="grok-4.3", reasoning_effort="high")
+        model.invoke(messages, reasoning_effort="low")
         ```
-
-        !!! note
-            As of 2025-07-10, `reasoning_content` is only returned in Grok 3 models, such as
-            [Grok 3 Mini](https://docs.x.ai/docs/models/grok-3-mini).
-
-        !!! note
-            Note that in [Grok 4](https://docs.x.ai/docs/models/grok-4-0709), as of 2025-07-10,
-            reasoning is not exposed in `reasoning_content` (other than initial `'Thinking...'` text),
-            reasoning cannot be disabled, and the `reasoning_effort` cannot be specified.
 
     Tool calling / function calling:
 
@@ -273,16 +307,16 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
         With stream response, the tool / function call will be returned in whole in a
         single chunk, instead of being streamed across chunks.
 
-    Tool choice can be controlled by setting the `tool_choice` parameter in the model
-    constructor's `extra_body` argument. For example, to disable tool / function calling:
+    Tool choice can be controlled by setting the `tool_choice` argument of `bind_tools`.
+    For example, to disable tool / function calling:
 
     ```python
-    model = ChatXAI(model="grok-4", extra_body={"tool_choice": "none"})
+    model.bind_tools([GetWeather, GetPopulation], tool_choice="none")
     ```
     To require that the model always calls a tool / function, set `tool_choice` to `'required'`:
 
     ```python
-    model = ChatXAI(model="grok-4", extra_body={"tool_choice": "required"})
+    model.bind_tools([GetWeather, GetPopulation], tool_choice="required")
     ```
 
     To specify a tool / function to call, set `tool_choice` to the name of the tool / function:
@@ -290,12 +324,7 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
     ```python
     from pydantic import BaseModel, Field
 
-    model = ChatXAI(
-        model="grok-4",
-        extra_body={
-            "tool_choice": {"type": "function", "function": {"name": "GetWeather"}}
-        },
-    )
+    model = ChatXAI(model="grok-4")
 
     class GetWeather(BaseModel):
         \"\"\"Get the current weather in a given location\"\"\"
@@ -309,7 +338,9 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
         location: str = Field(..., description='The city and state, e.g. San Francisco, CA')
 
 
-    model_with_tools = model.bind_tools([GetWeather, GetPopulation])
+    model_with_tools = model.bind_tools(
+        [GetWeather, GetPopulation], tool_choice="GetWeather"
+    )
     ai_msg = model_with_tools.invoke(
         "Which city is bigger: LA or NY?",
     )
@@ -379,8 +410,11 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
         ```
 
     Logprobs:
+        `logprobs` is a Chat Completions parameter, so it requires the deprecated
+        `use_responses_api=False`:
+
         ```python
-        logprobs_model = model.bind(logprobs=True)
+        logprobs_model = ChatXAI(model="grok-4", use_responses_api=False).bind(logprobs=True)
         messages = [("human", "Say Hello World! Do not return anything else.")]
         ai_msg = logprobs_model.invoke(messages)
         ai_msg.response_metadata["logprobs"]
@@ -404,15 +438,10 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
 
     ```python
     {
-        "token_usage": {
-            "completion_tokens": 4,
-            "prompt_tokens": 19,
-            "total_tokens": 23,
-        },
+        "id": "168dceca-3b8b-4283-94e3-4c739dbc1525",
         "model_name": "grok-4",
-        "system_fingerprint": None,
-        "finish_reason": "stop",
-        "logprobs": None,
+        "object": "response",
+        "status": "completed",
     }
     ```
     """  # noqa: E501
@@ -422,11 +451,12 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
 
     xai_api_key: SecretStr | None = Field(
         alias="api_key",
-        default_factory=secret_from_env("XAI_API_KEY", default=None),
+        default_factory=_api_key_from_env,
     )
     """xAI API key.
 
-    Automatically read from env variable `XAI_API_KEY` if not provided.
+    Automatically read from env variable `XAI_API_KEY` if not provided, then from
+    `GROK_API_KEY`.
     """
 
     xai_api_base: str = Field(
@@ -436,6 +466,20 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
     """Base URL path for API requests.
 
     Automatically read from env variable `XAI_API_BASE` if not provided.
+    """
+
+    use_responses_api: bool | None = True
+    """Whether to use the Responses API (`/v1/responses`).
+
+    !!! warning "Behavior changed in `langchain-xai` 1.5.0"
+
+        Defaults to `True`. Previously requests went to the Chat Completions API
+        unless a Responses-only feature was used.
+
+    !!! deprecated
+
+        As of `langchain-xai` 1.5.0, `use_responses_api=False` (the Chat Completions
+        API, `/v1/chat/completions`) is deprecated. It will be removed in 2.0.0.
     """
 
     search_parameters: dict[str, Any] | None = None
@@ -514,6 +558,21 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
             )
         return self
 
+    @model_validator(mode="after")
+    def _warn_chat_completions_deprecated(self) -> Self:
+        """Emit deprecation warning if the Chat Completions API is selected."""
+        if self.use_responses_api is False:
+            warn_deprecated(
+                since="1.5.0",
+                message=(
+                    "`use_responses_api=False` (the xAI Chat Completions API) is "
+                    "deprecated. The Responses API is the default; remove "
+                    "`use_responses_api=False` to use it."
+                ),
+                removal="2.0.0",
+            )
+        return self
+
     @model_validator(mode="before")
     @classmethod
     def _apply_xai_gateway_config(cls, values: Any) -> Any:
@@ -531,7 +590,7 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
                 api_key_field="xai_api_key",
                 provider_path="xai/v1",
                 base_url_env="XAI_API_BASE",
-                api_key_env="XAI_API_KEY",
+                api_key_env=_API_KEY_ENV,
                 default_base_url="https://api.x.ai/v1/",
             )
         return values
@@ -565,7 +624,7 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
         if client_params["api_key"] is None:
             msg = (
                 "xAI API key is not set. Please set it in the `xai_api_key` field or "
-                "in the `XAI_API_KEY` environment variable."
+                "in the `XAI_API_KEY` or `GROK_API_KEY` environment variable."
             )
             raise ValueError(msg)
 
@@ -594,6 +653,9 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
     def _resolve_model_profile(self) -> ModelProfile | None:
         return _get_default_model_profile(self.model_name) or None
 
+    def _use_responses_api(self, payload: dict) -> bool:  # noqa: ARG002
+        return self.use_responses_api is not False
+
     def _get_request_payload(
         self,
         input_: LanguageModelInput,
@@ -601,6 +663,18 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
         stop: list[str] | None = None,
         **kwargs: Any,
     ) -> dict:
+        if self.use_previous_response_id and self._use_responses_api({}):
+            messages = self._convert_input(input_).to_messages()
+            for i in range(len(messages) - 1, -1, -1):
+                msg = messages[i]
+                if (
+                    isinstance(msg, AIMessage)
+                    and msg.response_metadata.get("object") == "response"
+                    and (response_id := msg.response_metadata.get("id"))
+                ):
+                    input_ = messages[i + 1 :]
+                    kwargs["previous_response_id"] = response_id
+                    break
         payload = super()._get_request_payload(input_, stop=stop, **kwargs)
         if payload.get("stop") is not None:
             # xAI rejects `stop` for reasoning models. The model profile is
@@ -827,3 +901,7 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
         return super().with_structured_output(
             schema, method=method, include_raw=include_raw, strict=strict, **kwargs
         )
+
+
+ChatGrok = ChatXAI
+"""Alias of `ChatXAI`."""
