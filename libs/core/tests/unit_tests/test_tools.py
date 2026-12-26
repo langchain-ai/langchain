@@ -3437,6 +3437,19 @@ def test_tool_mutate_input() -> None:
     assert my_input == {"x": "hi"}
 
 
+def test_structured_tool_schema_without_properties() -> None:
+    ping = StructuredTool(
+        name="ping",
+        description="Check server availability.",
+        args_schema={"type": "object", "additionalProperties": False},
+        func=lambda: "pong",
+    )
+
+    assert ping.args == {}
+    assert not ping.is_single_input
+    assert ping.args_schema == {"type": "object", "additionalProperties": False}
+
+
 def test_structured_tool_args_schema_dict(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG)
     args_schema = {
