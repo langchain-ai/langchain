@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self
 
 import httpx2
-from langchain_core.decisions import BaseDecisionModel
+from langchain_core.decisions import BaseDecisionModel, Box
 from langchain_core.utils import from_env, secret_from_env
 from pydantic import (
     ConfigDict,
@@ -66,6 +66,9 @@ class TypeSafeClassifier(BaseDecisionModel):
     or in question instructions and criteria, are sent as TypeSafe image assets. PNG
     and JPEG images are supported. Images are not downloaded from other URLs.
 
+    Images, `Box` questions, and long context are TypeSafe "danger zone" features.
+    Turn them on with `danger_zone_images` and `danger_zone_long_context`.
+
     `Choice` and `Score` confidence describes how concentrated the probability
     distribution is; it is not the selected label's probability.
 
@@ -83,6 +86,8 @@ class TypeSafeClassifier(BaseDecisionModel):
         timeout: Timeout, in seconds, applied to clients created by this class.
         client: Optional synchronous `httpx2.Client` used by `invoke`.
         async_client: Optional asynchronous `httpx2.AsyncClient` used by `ainvoke`.
+        danger_zone_images: Allow images and `Box` questions.
+        danger_zone_long_context: Allow TypeSafe's long context limits.
 
     Raises:
         ValueError: If credentials are unavailable or the timeout is not positive.
@@ -212,6 +217,28 @@ class TypeSafeClassifier(BaseDecisionModel):
     This setting is passed to both `httpx2.Client` and `httpx2.AsyncClient` when their
     respective fields are omitted. It does not modify an injected client's timeout;
     configure custom clients directly when different sync and async policies are needed.
+    """
+
+    danger_zone_images: bool = False
+    """Allow images and `Box` questions.
+
+    TypeSafe serves these only to requests that send the
+    `TypeSafe-Danger-Zone-Images: true` header. When `True`, every request sends it.
+    When `False`, a request containing an image or a `Box` question raises
+    `ValueError` before it is sent.
+
+    !!! warning
+
+        TypeSafe considers images and `Box` experimental: the request format, answers,
+        and accuracy can change between releases.
+    """
+
+    danger_zone_long_context: bool = False
+    """Allow TypeSafe's long context limits.
+
+    When `True`, every request sends the `TypeSafe-Danger-Zone-Long-Context: true`
+    header, which raises the per-request and per-question context limits. Accuracy
+    degrades on long contexts, so keep state small where possible.
     """
 
     client: httpx2.Client | None = Field(default=None, exclude=True, repr=False)
@@ -351,11 +378,16 @@ class TypeSafeClassifier(BaseDecisionModel):
             if isinstance(self.api_key, SecretStr)
             else self.api_key
         )
-        return {
+        headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "User-Agent": f"langchain-typesafe/{__version__}",
         }
+        if self.danger_zone_images:
+            headers["TypeSafe-Danger-Zone-Images"] = "true"
+        if self.danger_zone_long_context:
+            headers["TypeSafe-Danger-Zone-Long-Context"] = "true"
+        return headers
 
     def _payload(
         self, state: State, questions: dict[str, Question]
@@ -371,6 +403,15 @@ class TypeSafeClassifier(BaseDecisionModel):
                 for name, question in questions.items()
             },
         }
+        uses_images = bool(images.assets) or any(
+            isinstance(question, Box) for question in questions.values()
+        )
+        if uses_images and not self.danger_zone_images:
+            msg = (
+                "Images and `Box` questions are TypeSafe danger zone features. Set "
+                "`danger_zone_images=True` on `TypeSafeClassifier` to use them."
+            )
+            raise ValueError(msg)
         if images.assets:
             payload["assets"] = dict(images.assets)
         return payload
