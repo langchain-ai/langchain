@@ -79,16 +79,19 @@ mid_conversation_tools = true
 [overrides."gpt-6-astra"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+mid_conversation_reasoning_effort = true
 
 [overrides."gpt-6-sol"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+mid_conversation_reasoning_effort = true
 
 [overrides."gpt-6-luna"]
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+mid_conversation_reasoning_effort = true
 
 [overrides."gpt-4.1"]
 mid_conversation_system_messages = true
@@ -102,14 +105,21 @@ mid_conversation_tools = true
 reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+mid_conversation_reasoning_effort = true
 
 [overrides."gpt-6.2-astra"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+mid_conversation_reasoning_effort = true
 
 [overrides."gpt-6.2-sol"]
 mid_conversation_system_messages = true
 mid_conversation_tools = true
+mid_conversation_reasoning_effort = true
 
 [overrides."gpt-6.3-astra"]
 reasoning_effort_default = "medium"
+mid_conversation_reasoning_effort = true
+
+[overrides."gpt-6.1-terra"]
+mid_conversation_reasoning_effort = true
