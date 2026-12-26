@@ -1,5 +1,7 @@
 from typing import Any, cast
 
+import pytest
+
 from langchain_core.load import dumpd, load
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages import content as types
@@ -592,3 +594,118 @@ def test_content_blocks_reasoning_extraction() -> None:
     content_blocks = message.content_blocks
     assert len(content_blocks) == 1
     assert content_blocks[0]["type"] == "text"
+
+
+def test_normalized_finish_reason_prefers_integration_value() -> None:
+    message = AIMessage(
+        content="Hello",
+        response_metadata={
+            "model_provider": "anthropic",
+            "stop_reason": "end_turn",
+            "normalized_finish_reason": "length",
+        },
+    )
+    assert message.normalized_finish_reason == "length"
+
+
+def test_normalized_finish_reason_corrects_integration_value() -> None:
+    message = AIMessage(
+        content="",
+        tool_calls=[create_tool_call(name="f", args={}, id="call_1")],
+        response_metadata={"normalized_finish_reason": "stop"},
+    )
+    assert message.normalized_finish_reason == "tool_call"
+
+
+@pytest.mark.parametrize(
+    ("response_metadata", "expected"),
+    [
+        # OpenAI-compatible providers without a translator: Fireworks, xAI, Baseten
+        ({"model_provider": "fireworks", "finish_reason": "length"}, "length"),
+        ({"model_provider": "xai", "finish_reason": "tool_calls"}, "tool_call"),
+        ({"model_provider": "baseten", "finish_reason": "eos"}, "other"),
+        # Messages stored before integrations set `model_provider`
+        ({"finish_reason": "stop"}, "stop"),
+        ({"finish_reason": "function_call"}, "tool_call"),
+        ({"finish_reason": "STOP"}, "stop"),
+        ({"finish_reason": "MAX_TOKENS"}, "length"),
+        ({"finish_reason": "SAFETY"}, "refusal"),
+        ({"stop_reason": "max_tokens"}, "length"),
+        ({"stopReason": "guardrail_intervened"}, "content_filter"),
+        ({"done_reason": "length"}, "length"),
+        ({}, None),
+    ],
+)
+def test_normalized_finish_reason_without_translator(
+    response_metadata: dict[str, Any], expected: str | None
+) -> None:
+    message = AIMessage(content="Hello", response_metadata=response_metadata)
+    assert message.normalized_finish_reason == expected
+
+
+def test_normalized_finish_reason_js_provider_name() -> None:
+    message = AIMessage(
+        content="Hello",
+        response_metadata={
+            "model_provider": "bedrock-converse",
+            "stopReason": "tool_use",
+        },
+    )
+    assert message.normalized_finish_reason == "tool_call"
+
+
+def test_normalized_finish_reason_streamed() -> None:
+    chunks = [
+        AIMessageChunk(
+            content="",
+            tool_call_chunks=[
+                create_tool_call_chunk(name="f", args="{}", id="call_1", index=0)
+            ],
+            response_metadata={"model_provider": "google_genai"},
+        ),
+        AIMessageChunk(
+            content="",
+            response_metadata={"finish_reason": "STOP"},
+            chunk_position="last",
+        ),
+    ]
+    assert chunks[0].normalized_finish_reason is None
+    full = chunks[0] + chunks[1]
+    assert full.normalized_finish_reason == "tool_call"
+
+
+def test_normalized_finish_reason_not_serialized() -> None:
+    message = AIMessage(
+        content="Hello",
+        response_metadata={"model_provider": "anthropic", "stop_reason": "end_turn"},
+    )
+    assert "normalized_finish_reason" not in message.model_dump()
+    assert "normalized_finish_reason" not in dumpd(message)["kwargs"]
+
+
+@pytest.mark.parametrize(
+    "response_metadata",
+    [
+        {"model_provider": "groq", "finish_reason": {"type": "stop"}},
+        {"model_provider": "openai", "status": ["completed"]},
+        {"model_provider": "anthropic", "stop_reason": 1},
+        {"finish_reason": ["stop"]},
+    ],
+)
+def test_normalized_finish_reason_ignores_non_string_values(
+    response_metadata: dict[str, Any],
+) -> None:
+    message = AIMessage(content="Hello", response_metadata=response_metadata)
+    assert message.normalized_finish_reason is None
+
+
+def test_normalized_finish_reason_derives_over_invalid_integration_value() -> None:
+    message = AIMessage(
+        content="Hello",
+        response_metadata={
+            "model_provider": "anthropic",
+            "stop_reason": "max_tokens",
+            "normalized_finish_reason": {"bad": "value"},
+        },
+    )
+    assert message.normalized_finish_reason == "length"

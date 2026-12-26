@@ -5,7 +5,7 @@ import json
 import logging
 import operator
 from collections.abc import Sequence
-from typing import Any, Literal, NotRequired, Self, cast, overload
+from typing import TYPE_CHECKING, Any, Literal, NotRequired, Self, cast, overload
 
 from pydantic import Field, model_validator
 from typing_extensions import TypedDict, override
@@ -31,6 +31,9 @@ from langchain_core.utils._merge import merge_dicts, merge_lists
 from langchain_core.utils.json import parse_partial_json
 from langchain_core.utils.usage import _dict_int_op
 from langchain_core.utils.utils import LC_AUTO_PREFIX, LC_ID_PREFIX
+
+if TYPE_CHECKING:
+    from langchain_protocol.protocol import FinishReason
 
 logger = logging.getLogger(__name__)
 
@@ -304,6 +307,37 @@ class AIMessage(BaseMessage):
             blocks.insert(0, reasoning_block)
 
         return blocks
+
+    @property
+    def normalized_finish_reason(self) -> "FinishReason | None":
+        """Why the model stopped, as a standard `FinishReason`.
+
+        Uses the `normalized_finish_reason` the integration set in
+        `response_metadata`. Otherwise derives it from the provider's raw finish or
+        stop reason with the translator for `model_provider`, so messages stored
+        before integrations set it get one too. Without a translator, each known
+        provider's raw shape is tried. `message-finish` stream events carry the
+        same value.
+
+        A `'stop'` on a message with tool calls is `'tool_call'`, and any reason on
+        a message whose `content_blocks` hold a refusal is `'refusal'`.
+
+        Returns:
+            The finish reason, or `None` when the provider gave none, as on a
+                stream chunk before the last.
+        """
+        from langchain_core.language_models._finish_reason import (  # noqa: PLC0415
+            _finish_fields,
+        )
+
+        fields = _finish_fields(
+            self.response_metadata,
+            has_tool_calls=bool(self.tool_calls),
+            has_refusal=any(
+                block["type"] == "refusal" for block in self.content_blocks
+            ),
+        )
+        return fields.get("normalized_finish_reason")
 
     # TODO: remove this logic if possible, reducing breaking nature of changes
     @model_validator(mode="before")
