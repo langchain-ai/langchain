@@ -6,7 +6,7 @@ import logging
 import threading
 import weakref
 from concurrent.futures import Future, ThreadPoolExecutor, wait
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import langsmith
@@ -101,11 +101,9 @@ class EvaluatorCallbackHandler(BaseTracer):
         if max_concurrency is None:
             self.executor = _get_executor()
         elif max_concurrency > 0:
-            self.executor = ThreadPoolExecutor(max_workers=max_concurrency)
-            weakref.finalize(
-                self,
-                lambda: cast("ThreadPoolExecutor", self.executor).shutdown(wait=True),
-            )
+            executor = ThreadPoolExecutor(max_workers=max_concurrency)
+            self.executor = executor
+            weakref.finalize(self, executor.shutdown, wait=True)
         else:
             self.executor = None
         self.futures = weakref.WeakSet[Future[None]]()
