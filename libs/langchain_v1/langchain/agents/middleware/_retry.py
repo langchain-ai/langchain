@@ -6,6 +6,7 @@ model and tool retry middleware implementations.
 
 from __future__ import annotations
 
+import math
 import random
 from collections.abc import Callable
 from typing import Literal
@@ -122,7 +123,17 @@ def calculate_delay(
     if backoff_factor == 0.0:
         delay = initial_delay
     else:
-        delay = initial_delay * (backoff_factor**retry_number)
+        try:
+            delay = initial_delay * (backoff_factor**retry_number)
+        except OverflowError:
+            if initial_delay == 0.0:
+                delay = initial_delay
+            else:
+                exponent = math.log2(initial_delay) + retry_number * math.log2(backoff_factor)
+                try:
+                    delay = math.exp2(exponent)
+                except OverflowError:
+                    delay = math.inf
 
     # Cap at max_delay
     delay = min(delay, max_delay)

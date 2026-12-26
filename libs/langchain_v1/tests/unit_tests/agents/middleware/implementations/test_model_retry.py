@@ -599,6 +599,23 @@ def test_model_retry_max_delay_cap() -> None:
     assert delay_2 == 2.0
 
 
+@pytest.mark.parametrize(
+    ("backoff_factor", "initial_delay", "expected"),
+    [(2.0, 1.0, 60.0), (2, 1.0, 60.0), (2.0, 0.0, 0.0), (2.0, 2.0**-1023, 2.0)],
+)
+def test_model_retry_delay_when_power_overflows(
+    backoff_factor: float, initial_delay: float, expected: float
+) -> None:
+    """Cap the scaled delay even when the unscaled power cannot fit in a float."""
+    assert calculate_delay(
+        1024,
+        backoff_factor=backoff_factor,
+        initial_delay=initial_delay,
+        max_delay=60.0,
+        jitter=False,
+    ) == pytest.approx(expected)
+
+
 def test_model_retry_jitter_variation() -> None:
     """Test calculate_delay adds jitter to delays."""
     # Generate multiple delays and ensure they vary
