@@ -768,8 +768,20 @@ class SummarizationMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
         if target_token_count <= 0:
             target_token_count = 1
 
-        if self.token_counter(messages) <= target_token_count:
+        scaled_total = self.token_counter(messages)
+        if scaled_total <= target_token_count:
             return 0
+
+        # The partial counter disables usage-metadata scaling, so translate the
+        # retention target into unscaled units using the observed scaling ratio.
+        # Comparing unscaled suffix counts against the scaled target can settle
+        # on cutoff 0 (silently skipping summarization) even though the scaled
+        # total already exceeds the target.
+        unscaled_total = self._partial_token_counter(messages)
+        if 0 < unscaled_total < scaled_total:
+            partial_target = int(target_token_count * unscaled_total / scaled_total)
+        else:
+            partial_target = target_token_count
 
         # Use binary search to identify the earliest message index that keeps the
         # suffix within the token budget.
@@ -781,7 +793,7 @@ class SummarizationMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
                 break
 
             mid = (left + right) // 2
-            if self._partial_token_counter(messages[mid:]) <= target_token_count:
+            if self._partial_token_counter(messages[mid:]) <= partial_target:
                 cutoff_candidate = mid
                 right = mid
             else:

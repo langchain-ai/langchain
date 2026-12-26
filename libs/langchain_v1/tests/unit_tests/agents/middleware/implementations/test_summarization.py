@@ -2338,6 +2338,36 @@ def test_reported_tokens_trigger_for_aliased_provider(
     assert not middleware._should_summarize(messages_other_provider, 0)
 
 
+def test_reported_tokens_cutoff_uses_scaled_budget() -> None:
+    """Cutoff search must not return 0 when only the scaled count exceeds `keep`.
+
+    Regression test: summarization triggered on provider-reported tokens, the
+    scaled count exceeded the retention target, but the unscaled count fit, so
+    the cutoff search settled on 0 and `before_model` silently returned `None`.
+    """
+    middleware = SummarizationMiddleware(
+        model=ProfileProviderChatModel(),
+        trigger=("fraction", 0.8),
+        keep=("fraction", 0.3),
+    )
+    messages: list[AnyMessage] = [
+        HumanMessage(content="a" * 260),
+        AIMessage(content="b" * 260, response_metadata={"model_provider": "mock"}),
+        HumanMessage(content="c" * 260),
+        AIMessage(
+            content="d" * 260,
+            response_metadata={"model_provider": "mock"},
+            usage_metadata={"input_tokens": 800, "output_tokens": 50, "total_tokens": 850},
+        ),
+    ]
+
+    # Unscaled history fits the 300-token retention target; scaled does not.
+    assert middleware._partial_token_counter(messages) <= 300
+    assert middleware.token_counter(messages) > 300
+    assert middleware._determine_cutoff_index(messages) > 0
+    assert middleware.before_model(AgentState[Any](messages=messages), Runtime()) is not None
+
+
 def test_reported_tokens_trigger_for_fraction() -> None:
     """Fraction triggers should account for provider-reported token usage."""
     middleware = SummarizationMiddleware(
