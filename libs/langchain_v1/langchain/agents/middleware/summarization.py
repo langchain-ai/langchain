@@ -828,7 +828,7 @@ class SummarizationMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
                 msg = f"{parameter_name} thresholds must be greater than 0, got {value}."
                 raise ValueError(msg)
         else:
-            msg = f"Unsupported context size type {kind} for {parameter_name}."
+            msg = f"Unsupported context size type {kind} for {parameter_name}."  # type: ignore[unreachable]
             raise ValueError(msg)
         return context
 
