@@ -4,3 +4,25 @@ provider = "fireworks-ai"
 tool_call_streaming = true
 pdf_inputs = false
 pdf_tool_message = false
+
+# models.dev no longer lists Kimi K2.6; keep its profile for existing users.
+[custom_models."accounts/fireworks/models/kimi-k2p6"]
+name = "Kimi K2.6"
+release_date = "2026-04-17"
+last_updated = "2026-04-17"
+open_weights = true
+max_input_tokens = 262000
+max_output_tokens = 262000
+text_inputs = true
+image_inputs = true
+audio_inputs = false
+video_inputs = false
+text_outputs = true
+image_outputs = false
+audio_outputs = false
+video_outputs = false
+reasoning_output = true
+tool_calling = true
+attachment = true
+temperature = true
+reasoning_effort_levels = ["low", "medium", "high"]

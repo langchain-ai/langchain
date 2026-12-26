@@ -120,6 +120,14 @@ def test_model_profile_rejects_native_pdf_input(model_name: str) -> None:
     assert profile["pdf_tool_message"] is False
 
 
+def test_kimi_k2p6_keeps_its_profile() -> None:
+    profile = _make_model(model="accounts/fireworks/models/kimi-k2p6").profile
+
+    assert profile is not None
+    assert profile["image_inputs"] is True
+    assert profile["max_input_tokens"] == 262000
+
+
 @pytest.mark.parametrize("model_name", [*_PROFILES, MODEL_NAME])
 def test_max_tokens_from_model_profile(model_name: str) -> None:
     model = _make_model(model=model_name)
