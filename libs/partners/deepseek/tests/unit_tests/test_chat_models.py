@@ -164,6 +164,36 @@ class TestChatDeepSeekCustomUnit:
             == "This is the reasoning"
         )
 
+    def test_create_chat_result_reasoning_content_all_generations(self) -> None:
+        """reasoning_content is set on every generation when n > 1."""
+        chat_model = ChatDeepSeek(model=MODEL_NAME, api_key=SecretStr("api_key"))
+
+        def _make_mock_message(content: str, reasoning: str) -> MagicMock:
+            msg = MagicMock()
+            msg.content = content
+            msg.reasoning_content = reasoning
+            msg.role = "assistant"
+            return msg
+
+        mock_response = MockOpenAIResponse(
+            choices=[
+                MagicMock(message=_make_mock_message("Answer A", "Reason A")),
+                MagicMock(message=_make_mock_message("Answer B", "Reason B")),
+            ],
+            error=None,
+        )
+
+        result = chat_model._create_chat_result(mock_response)
+        assert len(result.generations) == 2
+        assert (
+            result.generations[0].message.additional_kwargs.get("reasoning_content")
+            == "Reason A"
+        )
+        assert (
+            result.generations[1].message.additional_kwargs.get("reasoning_content")
+            == "Reason B"
+        )
+
     def test_convert_chunk_with_reasoning_content(self) -> None:
         """Test that reasoning_content is properly extracted from streaming chunk."""
         chat_model = ChatDeepSeek(model=MODEL_NAME, api_key=SecretStr("api_key"))

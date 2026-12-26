@@ -658,10 +658,11 @@ class ChatXAI(BaseChatOpenAI):  # type: ignore[override]
         if not isinstance(response, openai.BaseModel):
             return rtn
 
-        if hasattr(response.choices[0].message, "reasoning_content"):  # type: ignore[attr-defined]
-            rtn.generations[0].message.additional_kwargs["reasoning_content"] = (
-                response.choices[0].message.reasoning_content  # type: ignore[attr-defined]
-            )
+        for choice, generation in zip(response.choices, rtn.generations):
+            if hasattr(choice.message, "reasoning_content"):  # type: ignore[attr-defined]
+                generation.message.additional_kwargs["reasoning_content"] = (
+                    choice.message.reasoning_content  # type: ignore[attr-defined]
+                )
 
         if hasattr(response, "citations"):
             rtn.generations[0].message.additional_kwargs["citations"] = (

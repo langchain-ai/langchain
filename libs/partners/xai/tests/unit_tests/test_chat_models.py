@@ -335,6 +335,46 @@ def test_create_chat_result_recomputes_total_tokens_for_reasoning() -> None:
     assert usage_metadata["output_token_details"]["reasoning"] == 5
 
 
+def test_create_chat_result_reasoning_content_all_generations() -> None:
+    """reasoning_content is set on every generation when n > 1."""
+    from unittest.mock import MagicMock, patch
+
+    import openai
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatGeneration, ChatResult
+
+    llm = ChatXAI(model=MODEL_NAME)
+
+    gen_a = ChatGeneration(message=AIMessage(content="Answer A"))
+    gen_b = ChatGeneration(message=AIMessage(content="Answer B"))
+    mock_result = ChatResult(generations=[gen_a, gen_b])
+
+    def _make_choice(reasoning: str) -> MagicMock:
+        msg = MagicMock()
+        msg.reasoning_content = reasoning
+        choice = MagicMock()
+        choice.message = msg
+        return choice
+
+    # Pass an openai.BaseModel instance so the isinstance check passes.
+    response = MagicMock(spec=openai.BaseModel)
+    response.choices = [_make_choice("Reason A"), _make_choice("Reason B")]
+
+    base_cls = type(llm).__mro__[1]
+    with patch.object(base_cls, "_create_chat_result", return_value=mock_result):
+        result = llm._create_chat_result(response)
+
+    assert len(result.generations) == 2
+    assert (
+        result.generations[0].message.additional_kwargs.get("reasoning_content")
+        == "Reason A"
+    )
+    assert (
+        result.generations[1].message.additional_kwargs.get("reasoning_content")
+        == "Reason B"
+    )
+
+
 def test_convert_chunk_recomputes_total_tokens_for_reasoning() -> None:
     """Streaming chunks must keep the total_tokens invariant as well (gh #39634)."""
     llm = ChatXAI(model=MODEL_NAME)

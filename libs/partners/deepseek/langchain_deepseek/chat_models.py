@@ -433,19 +433,20 @@ class ChatDeepSeek(BaseChatOpenAI):
             generation.message.response_metadata["model_provider"] = "deepseek"
 
         choices = getattr(response, "choices", None)
-        if choices and hasattr(choices[0].message, "reasoning_content"):
-            rtn.generations[0].message.additional_kwargs["reasoning_content"] = choices[
-                0
-            ].message.reasoning_content
-        # Handle use via OpenRouter
-        elif choices and hasattr(choices[0].message, "model_extra"):
-            model_extra = choices[0].message.model_extra
-            if isinstance(model_extra, dict) and (
-                reasoning := model_extra.get("reasoning")
-            ):
-                rtn.generations[0].message.additional_kwargs["reasoning_content"] = (
-                    reasoning
+        for choice, generation in zip(choices or [], rtn.generations):
+            if hasattr(choice.message, "reasoning_content"):
+                generation.message.additional_kwargs["reasoning_content"] = (
+                    choice.message.reasoning_content
                 )
+            # Handle use via OpenRouter
+            elif hasattr(choice.message, "model_extra"):
+                model_extra = choice.message.model_extra
+                if isinstance(model_extra, dict) and (
+                    reasoning := model_extra.get("reasoning")
+                ):
+                    generation.message.additional_kwargs["reasoning_content"] = (
+                        reasoning
+                    )
 
         return rtn
 
