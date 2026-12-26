@@ -384,8 +384,11 @@ class ChatDeepSeek(BaseChatOpenAI):
         stop: list[str] | None = None,
         **kwargs: Any,
     ) -> dict:
-        payload = super()._get_request_payload(input_, stop=stop, **kwargs)
-        for message in payload["messages"]:
+        prompt = self._convert_input(input_)
+        payload = super()._get_request_payload(prompt, stop=stop, **kwargs)
+        for message, original in zip(
+            payload["messages"], prompt.to_messages(), strict=True
+        ):
             if message["role"] == "tool" and isinstance(message["content"], list):
                 message["content"] = json.dumps(message["content"])
             elif message["role"] == "assistant" and isinstance(
@@ -399,6 +402,17 @@ class ChatDeepSeek(BaseChatOpenAI):
                     if isinstance(block, dict) and block.get("type") == "text"
                 ]
                 message["content"] = "".join(text_parts) if text_parts else ""
+
+            if (
+                isinstance(original, AIMessage)
+                and original.response_metadata.get("model_provider")
+                in (None, "deepseek")
+                and isinstance(
+                    reasoning := original.additional_kwargs.get("reasoning_content"),
+                    str,
+                )
+            ):
+                message["reasoning_content"] = reasoning
 
         # Azure-hosted DeepSeek does not support the dict/object form of
         # tool_choice (e.g. {"type": "function", "function": {"name": "..."}}).
@@ -418,6 +432,8 @@ class ChatDeepSeek(BaseChatOpenAI):
         generation_info: dict | None = None,
     ) -> ChatResult:
         rtn = super()._create_chat_result(response, generation_info)
+        if rtn.llm_output is not None:
+            rtn.llm_output["model_provider"] = "deepseek"
 
         cache_hit_tokens = _get_prompt_cache_hit_tokens(response)
         if cache_hit_tokens is not None:
@@ -467,13 +483,11 @@ class ChatDeepSeek(BaseChatOpenAI):
             if cache_hit_tokens is not None:
                 _add_cache_read_tokens(generation_chunk.message, cache_hit_tokens)
 
-        if (choices := chunk.get("choices")) and generation_chunk:
-            top = choices[0]
-            if isinstance(generation_chunk.message, AIMessageChunk):
-                generation_chunk.message.response_metadata = {
-                    **generation_chunk.message.response_metadata,
-                    "model_provider": "deepseek",
-                }
+        if generation_chunk and isinstance(generation_chunk.message, AIMessageChunk):
+            generation_chunk.message.response_metadata["model_provider"] = "deepseek"
+            # The SDK's wrapped stream supplies reasoning in the final completion.
+            if choices := chunk.get("choices"):
+                top = choices[0]
                 if (
                     reasoning_content := top.get("delta", {}).get("reasoning_content")
                 ) is not None:
