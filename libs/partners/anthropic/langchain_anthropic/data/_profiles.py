@@ -277,7 +277,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
             "max",
         ],
         "tool_calling": True,
-        "structured_output": False,
+        "structured_output": True,
         "attachment": True,
         "temperature": False,
         "image_url_inputs": True,
