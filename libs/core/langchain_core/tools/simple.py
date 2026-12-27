@@ -57,6 +57,7 @@ class Tool(BaseTool):
     # --- Tool ---
 
     @property
+    @override
     def args(self) -> dict[str, Any]:
         """The tool's input arguments.
 
@@ -69,6 +70,7 @@ class Tool(BaseTool):
         # assume it takes a single string input.
         return {"tool_input": {"type": "string"}}
 
+    @override
     def _to_args_and_kwargs(
         self, tool_input: str | dict[str, Any], tool_call_id: str | None
     ) -> tuple[tuple[str, ...], dict[str, Any]]:
@@ -96,6 +98,7 @@ class Tool(BaseTool):
             raise ToolException(msg)
         return tuple(all_args), {}
 
+    @override
     def _run(
         self,
         *args: Any,
@@ -123,6 +126,7 @@ class Tool(BaseTool):
         msg = "Tool does not support sync invocation."
         raise NotImplementedError(msg)
 
+    @override
     async def _arun(
         self,
         *args: Any,

@@ -171,6 +171,7 @@ async def test_callback_handlers() -> None:
         def __init__(self, store: list[str]) -> None:
             self.store = store
 
+        @override
         async def on_chat_model_start(
             self,
             serialized: dict[str, Any],

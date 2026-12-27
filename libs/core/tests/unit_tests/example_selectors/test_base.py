@@ -7,6 +7,7 @@ class DummyExampleSelector(BaseExampleSelector):
     def __init__(self) -> None:
         self.example: dict[str, str] | None = None
 
+    @override
     def add_example(self, example: dict[str, str]) -> None:
         self.example = example
 

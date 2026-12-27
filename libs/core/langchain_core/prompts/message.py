@@ -5,6 +5,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
+from typing_extensions import override
+
 from langchain_core.load import Serializable
 from langchain_core.utils.interactive_env import is_interactive_env
 
@@ -17,11 +19,13 @@ class BaseMessagePromptTemplate(Serializable, ABC):
     """Base class for message prompt templates."""
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         """Return `True` as this class is serializable."""
         return True
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 

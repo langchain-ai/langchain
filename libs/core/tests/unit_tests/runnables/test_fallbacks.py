@@ -357,6 +357,7 @@ class FakeStructuredOutputModel(BaseChatModel):
         return RunnableLambda(lambda _: {"foo": self.foo})
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "fake1"
 
@@ -386,6 +387,7 @@ class FakeModel(BaseChatModel):
         return self.bind(tools=tools)
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "fake2"
 

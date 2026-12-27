@@ -19,6 +19,7 @@ from langchain_core.outputs import ChatGeneration, Generation
 
 def test_asdict_replaces_deprecated_dict() -> None:
     class StrInvertCase(BaseTransformOutputParser[str]):
+        @override
         def parse(self, text: str) -> str:
             return text.swapcase()
 
@@ -77,6 +78,7 @@ def test_base_transform_output_parser() -> None:
     class StrInvertCase(BaseTransformOutputParser[str]):
         """An example parser that inverts the case of the characters in the message."""
 
+        @override
         def parse(self, text: str) -> str:
             """Parse a single string into a specific format."""
             raise NotImplementedError

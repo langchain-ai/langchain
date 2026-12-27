@@ -198,6 +198,7 @@ class InMemoryCache(BaseCache):
             raise ValueError(msg)
         self._maxsize = maxsize
 
+    @override
     def lookup(self, prompt: str, llm_string: str) -> RETURN_VAL_TYPE | None:
         """Look up based on `prompt` and `llm_string`.
 
@@ -213,6 +214,7 @@ class InMemoryCache(BaseCache):
         """
         return self._cache.get((prompt, llm_string), None)
 
+    @override
     def update(self, prompt: str, llm_string: str, return_val: RETURN_VAL_TYPE) -> None:
         """Update cache based on `prompt` and `llm_string`.
 
@@ -235,6 +237,7 @@ class InMemoryCache(BaseCache):
         """Clear cache."""
         self._cache = {}
 
+    @override
     async def alookup(self, prompt: str, llm_string: str) -> RETURN_VAL_TYPE | None:
         """Async look up based on `prompt` and `llm_string`.
 
@@ -250,6 +253,7 @@ class InMemoryCache(BaseCache):
         """
         return self.lookup(prompt, llm_string)
 
+    @override
     async def aupdate(
         self, prompt: str, llm_string: str, return_val: RETURN_VAL_TYPE
     ) -> None:

@@ -70,6 +70,7 @@ class JsonOutputFunctionsParser(BaseCumulativeTransformOutputParser[Any]):
     """Whether to only return the arguments to the function call."""
 
     @property
+    @override
     def _type(self) -> str:
         return "json_functions"
 
@@ -77,6 +78,7 @@ class JsonOutputFunctionsParser(BaseCumulativeTransformOutputParser[Any]):
     def _diff(self, prev: Any | None, next: Any) -> Any:
         return jsonpatch.make_patch(prev, next).patch
 
+    @override
     def parse_result(self, result: list[Generation], *, partial: bool = False) -> Any:
         """Parse the result of an LLM call to a JSON object.
 
@@ -142,6 +144,7 @@ class JsonOutputFunctionsParser(BaseCumulativeTransformOutputParser[Any]):
 
     # This method would be called by the default implementation of `parse_result`
     # but we're overriding that method so it's not needed.
+    @override
     def parse(self, text: str) -> Any:
         """Parse the output of an LLM call to a JSON object.
 
@@ -160,6 +163,7 @@ class JsonKeyOutputFunctionsParser(JsonOutputFunctionsParser):
     key_name: str
     """The name of the key to return."""
 
+    @override
     def parse_result(self, result: list[Generation], *, partial: bool = False) -> Any:
         """Parse the result of an LLM call to a JSON object.
 

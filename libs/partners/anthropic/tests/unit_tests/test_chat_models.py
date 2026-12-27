@@ -7,6 +7,7 @@ import json
 import os
 import warnings
 from collections.abc import Callable
+from contextlib import nullcontext
 from types import SimpleNamespace
 from typing import Any, Literal, cast
 from unittest.mock import MagicMock, patch
@@ -27,6 +28,7 @@ from langchain_core.exceptions import (
     ModelRateLimitError,
     ModelRefusalError,
     ModelTimeoutError,
+    OutputParserException,
 )
 from langchain_core.load import dumpd, load
 from langchain_core.messages import (
@@ -3378,6 +3380,8 @@ _ANTHROPIC_TOOL_SCHEMA = {
     "model",
     [
         "claude-opus-5-5",
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
         "claude-fable-5-1",
         "claude-fable-5-2",
         "claude-mythos-5-2",
@@ -5594,6 +5598,70 @@ def test_opus_5_rejects_manual_thinking_at_all_effort_levels(effort: str) -> Non
         model._get_request_payload("Test query")
 
 
+_CLAUDE_5_6_MODELS = ["claude-opus-5-6", "claude-sonnet-5-6"]
+
+
+@pytest.mark.parametrize("model", _CLAUDE_5_6_MODELS)
+@pytest.mark.parametrize("effort", ["low", "medium", "high", "xhigh", "max"])
+def test_claude_5_6_rejects_disabled_thinking_at_all_effort_levels(
+    model: str, effort: str
+) -> None:
+    """Opus 5.6 and Sonnet 5.6 can't turn thinking off at any effort level."""
+    llm = ChatAnthropic(
+        model=model,
+        thinking={"type": "disabled"},
+        output_config={"effort": effort},
+    )
+
+    with pytest.raises(ValueError, match=rf"not supported for {model}"):
+        llm._get_request_payload("Test query")
+
+
+@pytest.mark.parametrize("model", _CLAUDE_5_6_MODELS)
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"thinking": {"type": "enabled", "budget_tokens": 1_024}}, "adaptive"),
+        ({"top_k": 1}, r"`top_k` is not supported"),
+        ({"top_p": 0.9}, r"`top_p` is not supported"),
+        ({"temperature": 0.1}, r"`temperature` is not supported"),
+    ],
+)
+def test_claude_5_6_rejects_unsupported_parameters(
+    model: str, kwargs: dict[str, object], match: str
+) -> None:
+    """Opus 5.6 and Sonnet 5.6 take adaptive thinking and default sampling only."""
+    llm = ChatAnthropic(model=model, **kwargs)
+
+    with pytest.raises(ValueError, match=match):
+        llm._get_request_payload("Test query")
+
+
+@pytest.mark.parametrize("model", _CLAUDE_5_6_MODELS)
+def test_claude_5_6_strips_default_sampling_params(model: str) -> None:
+    """Default sampling values are dropped, since the API rejects the fields."""
+    llm = ChatAnthropic(model=model, temperature=1, top_p=1)
+
+    payload = llm._get_request_payload("Test query")
+
+    assert "temperature" not in payload
+    assert "top_p" not in payload
+    assert "thinking" not in payload
+
+
+@pytest.mark.parametrize("model", _CLAUDE_5_6_MODELS)
+def test_claude_5_6_profile(model: str) -> None:
+    """Profiles give the 128K output default and the `medium` effort default."""
+    llm = ChatAnthropic(model=model)
+
+    assert llm.max_tokens == 128_000
+    assert llm.profile
+    assert llm.profile["max_input_tokens"] == 1_000_000
+    assert llm.profile["structured_output"] is True
+    assert llm.profile["tool_choice"] is False
+    assert llm.profile["reasoning_effort_default"] == "medium"
+
+
 def test_effort_also_defaults_adaptive_thinking() -> None:
     """Test that `effort` composes with the adaptive-thinking default too.
 
@@ -6952,6 +7020,272 @@ def test_with_structured_output_still_streams_partial_json() -> None:
 
     assert len(outputs) > 1
     assert outputs[-1] == {"answer": "42"}
+
+
+def _schema_failure_message() -> Message:
+    # The installed SDK's `Message` type predates this stop reason; the SDK
+    # builds real responses without validation, so set it after validating.
+    return Message.model_validate(
+        {
+            "id": "msg_schema_failure",
+            "content": [{"type": "text", "text": '{"answer": "4'}],
+            "model": "claude-opus-5-6",
+            "role": "assistant",
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 10, "output_tokens": 5},
+            "type": "message",
+        }
+    ).model_copy(update={"stop_reason": "schema_enforcement_failed"})
+
+
+def _schema_failure_tool_call_message() -> Message:
+    """A response whose tool call parses but failed schema enforcement."""
+    return Message.model_validate(
+        {
+            "id": "msg_schema_failure_tool",
+            "content": [
+                {
+                    "type": "tool_use",
+                    "id": "toolu_1",
+                    "name": "_RefusalSchema",
+                    "input": {"answer": "42"},
+                }
+            ],
+            "model": "claude-opus-5-6",
+            "role": "assistant",
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 10, "output_tokens": 5},
+            "type": "message",
+        }
+    ).model_copy(update={"stop_reason": "schema_enforcement_failed"})
+
+
+def _server_tool_json_message() -> Message:
+    """Stale JSON before a server tool call, then the final JSON."""
+    return Message.model_validate(
+        {
+            "id": "msg_server_tool_json",
+            "content": [
+                {"type": "text", "text": '{"answer": "stale"}'},
+                {
+                    "type": "server_tool_use",
+                    "id": "srvtoolu_1",
+                    "name": "web_search",
+                    "input": {"query": "6 x 7"},
+                },
+                {
+                    "type": "web_search_tool_result",
+                    "tool_use_id": "srvtoolu_1",
+                    "content": [],
+                },
+                {"type": "text", "text": '{"answer": "42"}'},
+                {"type": "text", "text": ""},
+            ],
+            "model": "claude-sonnet-5-6",
+            "role": "assistant",
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 10, "output_tokens": 5},
+            "type": "message",
+        }
+    )
+
+
+@pytest.mark.parametrize("schema", [_RefusalSchema, _RefusalSchema.model_json_schema()])
+def test_with_structured_output_json_schema_parses_last_text_block(
+    schema: type[_RefusalSchema] | dict,
+) -> None:
+    """Text written before a server tool call isn't the structured output."""
+    llm = ChatAnthropic(model="claude-sonnet-5-6")
+    structured = llm.with_structured_output(schema, method="json_schema")
+    raw_response = MagicMock()
+    raw_response.parse.return_value = _server_tool_json_message()
+
+    with patch.object(ChatAnthropic, "_create", return_value=raw_response):
+        result = structured.invoke("What is 6 x 7?")
+
+    if isinstance(result, _RefusalSchema):
+        result = result.model_dump()
+    assert result == {"answer": "42"}
+
+
+def test_with_structured_output_json_schema_streams_last_text_block() -> None:
+    llm = ChatAnthropic(model="claude-sonnet-5-6")
+    structured = llm.with_structured_output(
+        _RefusalSchema.model_json_schema(), method="json_schema"
+    )
+    provider = {"model_provider": "anthropic"}
+    blocks = [
+        {"type": "text", "text": '{"answer": "stale"}', "index": 0},
+        {"type": "text", "text": '{"answer": "4', "index": 1},
+        {"type": "text", "text": '2"}', "index": 1},
+    ]
+    chunks = [
+        ChatGenerationChunk(
+            message=AIMessageChunk(content=[block], response_metadata=dict(provider))
+        )
+        for block in blocks
+    ]
+    chunks.append(
+        ChatGenerationChunk(
+            message=AIMessageChunk(
+                content="",
+                response_metadata={
+                    **provider,
+                    "stop_reason": "end_turn",
+                    **_finish_reason_fields("end_turn"),
+                },
+                chunk_position="last",
+            )
+        )
+    )
+
+    with patch.object(ChatAnthropic, "_stream", return_value=iter(chunks)):
+        outputs = list(structured.stream("What is 6 x 7?"))
+
+    assert outputs[-1] == {"answer": "42"}
+
+
+@pytest.mark.parametrize(
+    ("method", "message"),
+    [
+        ("json_schema", _schema_failure_message),
+        ("function_calling", _schema_failure_tool_call_message),
+    ],
+)
+def test_with_structured_output_raises_on_schema_enforcement_failure(
+    method: Literal["function_calling", "json_schema"],
+    message: Callable[[], Message],
+) -> None:
+    """A schema enforcement failure raises even when the output would parse."""
+    llm = ChatAnthropic(model="claude-opus-5-6")
+    raw_response = MagicMock()
+    raw_response.parse.return_value = message()
+
+    expect_warning = (
+        pytest.warns(UserWarning, match="method='json_schema'")
+        if method == "function_calling"
+        else nullcontext()
+    )
+    with expect_warning:
+        structured = llm.with_structured_output(_RefusalSchema, method=method)
+
+    with (
+        patch.object(ChatAnthropic, "_create", return_value=raw_response),
+        pytest.raises(OutputParserException, match="schema_enforcement_failed"),
+    ):
+        structured.invoke("What is 6 x 7?")
+
+
+@pytest.mark.parametrize("include_raw", [False, True])
+def test_with_structured_output_schema_failure_without_tool_call(
+    include_raw: bool,  # noqa: FBT001
+) -> None:
+    """A failed response with no tool call reports the schema failure.
+
+    Without this, the missing tool call fails first with the thinking warning,
+    and `include_raw` raises instead of returning the raw message.
+    """
+    llm = ChatAnthropic(model="claude-sonnet-5-6")
+    raw_response = MagicMock()
+    raw_response.parse.return_value = _schema_failure_message()
+    with pytest.warns(UserWarning, match="method='json_schema'"):
+        structured = llm.with_structured_output(
+            _RefusalSchema, method="function_calling", include_raw=include_raw
+        )
+
+    with patch.object(ChatAnthropic, "_create", return_value=raw_response):
+        if include_raw:
+            result = structured.invoke("What is 6 x 7?")
+            assert isinstance(result, dict)
+            assert result["parsed"] is None
+            assert "schema_enforcement_failed" in str(result["parsing_error"])
+        else:
+            with pytest.raises(
+                OutputParserException, match="schema_enforcement_failed"
+            ):
+                structured.invoke("What is 6 x 7?")
+
+
+def test_with_structured_output_include_raw_reports_schema_enforcement_failure() -> (
+    None
+):
+    llm = ChatAnthropic(model="claude-opus-5-6")
+    structured = llm.with_structured_output(
+        _RefusalSchema, method="json_schema", include_raw=True
+    )
+    raw_response = MagicMock()
+    raw_response.parse.return_value = _schema_failure_message()
+
+    with patch.object(ChatAnthropic, "_create", return_value=raw_response):
+        result = structured.invoke("What is 6 x 7?")
+
+    assert isinstance(result, dict)
+    assert result["parsed"] is None
+    assert isinstance(result["parsing_error"], OutputParserException)
+    assert result["raw"].response_metadata["finish_reason"] == (
+        "schema_enforcement_failed"
+    )
+
+
+async def test_with_structured_output_raises_on_schema_enforcement_failure_async() -> (
+    None
+):
+    llm = ChatAnthropic(model="claude-opus-5-6")
+    structured = llm.with_structured_output(_RefusalSchema, method="json_schema")
+    raw_response = MagicMock()
+    raw_response.parse.return_value = _schema_failure_message()
+
+    async def _acreate(*_: Any, **__: Any) -> Any:
+        return raw_response
+
+    with (
+        patch.object(ChatAnthropic, "_acreate", side_effect=_acreate),
+        pytest.raises(OutputParserException, match="schema_enforcement_failed"),
+    ):
+        await structured.ainvoke("What is 6 x 7?")
+
+
+def test_with_structured_output_stream_raises_on_schema_enforcement_failure() -> None:
+    llm = ChatAnthropic(model="claude-opus-5-6")
+    structured = llm.with_structured_output(
+        _RefusalSchema.model_json_schema(), method="json_schema"
+    )
+    provider = {"model_provider": "anthropic"}
+    chunks = [
+        ChatGenerationChunk(
+            message=AIMessageChunk(content=t, response_metadata=dict(provider))
+        )
+        for t in ['{"ans', 'wer": "4', '2"}']
+    ]
+    chunks.append(
+        ChatGenerationChunk(
+            message=AIMessageChunk(
+                content="",
+                response_metadata={
+                    **provider,
+                    "stop_reason": "schema_enforcement_failed",
+                    **_finish_reason_fields("schema_enforcement_failed"),
+                },
+                chunk_position="last",
+            )
+        )
+    )
+
+    yielded: list[Any] = []
+    with (
+        patch.object(ChatAnthropic, "_stream", return_value=iter(chunks)),
+        pytest.raises(OutputParserException, match="schema_enforcement_failed"),
+    ):
+        # `extend` keeps the items it consumed before the stream raised.
+        yielded.extend(structured.stream("What is 6 x 7?"))
+
+    # Partial output streams before the final chunk carries the stop reason,
+    # so streamed values are unverified until the stream ends.
+    assert yielded
+    assert yielded[-1] == {"answer": "42"}
 
 
 def test_langsmith_gateway_context_headers() -> None:

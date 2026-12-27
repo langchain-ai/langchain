@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 from pydantic import BaseModel
+from typing_extensions import override
 
 from langchain_core.exceptions import ModelRefusalError
 from langchain_core.language_models import GenericFakeChatModel, LanguageModelInput
@@ -54,10 +55,11 @@ def test_parser_raises_on_refusal(
 
 
 class _ToolFakeChatModel(GenericFakeChatModel):
+    @override
     def bind_tools(
         self,
-        tools: Any,  # noqa: ARG002
-        **kwargs: Any,  # noqa: ARG002
+        tools: Any,
+        **kwargs: Any,
     ) -> Runnable[LanguageModelInput, AIMessage]:
         return self
 

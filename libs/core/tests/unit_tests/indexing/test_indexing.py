@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import pytest_asyncio
 from pytest_mock import MockerFixture
+from typing_extensions import override
 
 from langchain_core.document_loaders.base import BaseLoader
 from langchain_core.documents import Document
@@ -30,11 +31,13 @@ class ToyLoader(BaseLoader):
         """Initialize with the documents to return."""
         self.documents = documents
 
+    @override
     def lazy_load(
         self,
     ) -> Iterator[Document]:
         yield from self.documents
 
+    @override
     async def alazy_load(
         self,
     ) -> AsyncIterator[Document]:

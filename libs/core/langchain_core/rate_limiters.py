@@ -7,6 +7,8 @@ import asyncio
 import threading
 import time
 
+from typing_extensions import override
+
 
 class BaseRateLimiter(abc.ABC):
     """Base class for rate limiters.
@@ -192,6 +194,7 @@ class InMemoryRateLimiter(BaseRateLimiter):
 
             return False
 
+    @override
     def acquire(self, *, blocking: bool = True) -> bool:
         """Attempt to acquire a token from the rate limiter.
 
@@ -217,6 +220,7 @@ class InMemoryRateLimiter(BaseRateLimiter):
 
         return True
 
+    @override
     async def aacquire(self, *, blocking: bool = True) -> bool:
         """Attempt to acquire a token from the rate limiter. Async version.
 

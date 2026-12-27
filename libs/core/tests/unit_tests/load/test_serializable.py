@@ -7,6 +7,7 @@ import pytest
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefined
+from typing_extensions import override
 
 from langchain_core._api import LangChainDeprecationWarning
 from langchain_core._api.deprecation import LangChainPendingDeprecationWarning
@@ -36,13 +37,16 @@ class NonBoolObj:
         msg = "Truthiness can't be determined"
         raise ValueError(msg)
 
+    @override
     def __eq__(self, other: object) -> bool:
         msg = "Equality can't be determined"
         raise ValueError(msg)
 
+    @override
     def __str__(self) -> str:
         return self.__class__.__name__
 
+    @override
     def __repr__(self) -> str:
         return self.__class__.__name__
 
@@ -69,6 +73,7 @@ def test_simple_serialization_is_serializable() -> None:
         baz: str
 
         @classmethod
+        @override
         def is_lc_serializable(cls) -> bool:
             return True
 
@@ -92,10 +97,12 @@ def test_simple_serialization_secret() -> None:
         secret_2: str
 
         @classmethod
+        @override
         def is_lc_serializable(cls) -> bool:
             return True
 
         @property
+        @override
         def lc_secrets(self) -> dict[str, str]:
             return {"secret": "MASKED_SECRET", "secret_2": "MASKED_SECRET_2"}
 
@@ -121,6 +128,7 @@ def test__is_field_useful() -> None:
             msg = "Truthiness can't be determined"
             raise ValueError(msg)
 
+        @override
         def __eq__(self, other: object) -> bool:
             return self  # type: ignore[return-value]
 
@@ -209,6 +217,7 @@ class Foo(Serializable):
     baz: str
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         return True
 
@@ -239,6 +248,7 @@ class Foo2(Serializable):
     baz: str
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         return True
 
@@ -277,6 +287,7 @@ class Foo3(Serializable):
     non_bool: NonBoolObj
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         return True
 

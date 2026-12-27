@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from langchain_tests.integration_tests.vectorstores import VectorStoreIntegrationTests
+from typing_extensions import override
 
 from langchain_core.documents import Document
 from langchain_core.embeddings.fake import DeterministicFakeEmbedding
@@ -12,6 +13,7 @@ from tests.unit_tests.stubs import _any_id_document
 
 class TestInMemoryStandard(VectorStoreIntegrationTests):
     @pytest.fixture
+    @override
     def vectorstore(self) -> InMemoryVectorStore:
         return InMemoryVectorStore(embedding=self.get_embeddings())
 

@@ -20,6 +20,7 @@ class DummyVectorStore(VectorStore):
         self.init_arg = init_arg
 
     @property
+    @override
     def embeddings(self) -> Embeddings | None:
         return self._embeddings
 
@@ -62,6 +63,7 @@ class DummyVectorStore(VectorStore):
         ] * k
 
     @classmethod
+    @override
     def from_texts(
         cls,
         texts: list[str],

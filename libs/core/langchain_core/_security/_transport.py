@@ -9,6 +9,7 @@ from typing import TypeVar
 import certifi
 import httpx
 import httpx2
+from typing_extensions import override
 
 from langchain_core._security._exceptions import SSRFBlockedError
 from langchain_core._security._policy import (
@@ -56,6 +57,7 @@ class SSRFSafeTransport(httpx.AsyncBaseTransport):
         self._policy = policy
         self._inner = httpx.AsyncHTTPTransport(**transport_kwargs)  # type: ignore[arg-type]
 
+    @override
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         request = await _pin_async_request(request, self._policy)
         return await self._inner.handle_async_request(request)
@@ -64,6 +66,7 @@ class SSRFSafeTransport(httpx.AsyncBaseTransport):
     # Lifecycle
     # ------------------------------------------------------------------ #
 
+    @override
     async def aclose(self) -> None:
         await self._inner.aclose()
 
@@ -82,9 +85,11 @@ class SSRFSafeSyncTransport(httpx.BaseTransport):
         self._policy = policy
         self._inner = httpx.HTTPTransport(**transport_kwargs)  # type: ignore[arg-type]
 
+    @override
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         return self._inner.handle_request(_pin_request(request, self._policy))
 
+    @override
     def close(self) -> None:
         self._inner.close()
 
@@ -161,6 +166,7 @@ class _HTTPX2SafeTransport(httpx2.HTTPTransport):
         super().__init__(**kwargs)  # type: ignore[arg-type]
         self._policy = policy
 
+    @override
     def handle_request(self, request: httpx2.Request) -> httpx2.Response:
         return super().handle_request(_pin_request(request, self._policy))
 
@@ -170,6 +176,7 @@ class _HTTPX2SafeAsyncTransport(httpx2.AsyncHTTPTransport):
         super().__init__(**kwargs)  # type: ignore[arg-type]
         self._policy = policy
 
+    @override
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         return await super().handle_async_request(
             await _pin_async_request(request, self._policy)

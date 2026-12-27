@@ -11,6 +11,7 @@ import pytest
 from pydantic import BaseModel, Field, SecretStr
 from pydantic.v1 import BaseModel as PydanticV1BaseModel
 from pydantic.v1 import Field as PydanticV1Field
+from typing_extensions import override
 
 from langchain_core import utils
 from langchain_core.outputs import GenerationChunk
@@ -622,6 +623,7 @@ def test_merge_lists_unhashable_index() -> None:
 
 def test_merge_lists_unhashable_int_index() -> None:
     class UnhashableInt(int):
+        @override
         def __hash__(self) -> int:
             msg = "Unhashable index"
             raise TypeError(msg)

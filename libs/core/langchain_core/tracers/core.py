@@ -484,7 +484,7 @@ class _TracerCore(ABC):
             return {
                 "input": inputs,
             }
-        msg = f"Invalid format: {self._schema_format}"
+        msg = f"Invalid format: {self._schema_format}"  # type:ignore[unreachable]
         raise ValueError(msg)
 
     def _get_chain_outputs(self, outputs: Any) -> Any:
@@ -495,7 +495,7 @@ class _TracerCore(ABC):
             return {
                 "output": outputs,
             }
-        msg = f"Invalid format: {self._schema_format}"
+        msg = f"Invalid format: {self._schema_format}"  # type: ignore[unreachable]
         raise ValueError(msg)
 
     def _complete_chain_run(
@@ -554,7 +554,7 @@ class _TracerCore(ABC):
         elif self._schema_format == "streaming_events":
             inputs = {"input": inputs}
         else:
-            msg = f"Invalid format: {self._schema_format}"
+            msg = f"Invalid format: {self._schema_format}"  # type: ignore[unreachable]
             raise AssertionError(msg)
 
         return Run(

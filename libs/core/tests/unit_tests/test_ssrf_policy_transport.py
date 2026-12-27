@@ -7,6 +7,7 @@ import certifi
 import httpx
 import httpx2
 import pytest
+from typing_extensions import override
 
 from langchain_core._security import (
     SSRFBlockedError,
@@ -109,10 +110,12 @@ class _RecordingAsyncTransport(httpx.AsyncBaseTransport):
     def __init__(self) -> None:
         self.requests: list[httpx.Request] = []
 
+    @override
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         return httpx.Response(200, request=request, text="ok")
 
+    @override
     async def aclose(self) -> None:
         return None
 

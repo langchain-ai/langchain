@@ -118,7 +118,7 @@ import importlib
 import json
 import os
 from collections.abc import Callable, Iterable
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 from langchain_core._api import beta
 from langchain_core._api.deprecation import warn_deprecated
@@ -452,7 +452,7 @@ class Reviver:
                     self.allowed_class_paths.add(value)
         else:
             self.allowed_class_paths = _compute_allowed_class_paths(
-                cast("Iterable[AllowedObject]", allowed_objects), self.import_mappings
+                allowed_objects, self.import_mappings
             )
         self.ignore_unserializable_fields = ignore_unserializable_fields
         self.init_validator = init_validator

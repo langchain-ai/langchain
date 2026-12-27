@@ -53,12 +53,6 @@ from langchain_core.messages.ai import (
     UsageMetadata,
 )
 from langchain_core.messages.tool import tool_call_chunk as create_tool_call_chunk
-from langchain_core.output_parsers import (
-    JsonOutputKeyToolsParser,
-    JsonOutputParser,
-    PydanticOutputParser,
-    PydanticToolsParser,
-)
 from langchain_core.output_parsers.base import OutputParserLike
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from langchain_core.runnables import Runnable, RunnableMap, RunnablePassthrough
@@ -111,7 +105,13 @@ from langchain_anthropic._stream_timeout import (
     _validate_stream_chunk_timeout,
 )
 from langchain_anthropic.data._profiles import _PROFILES
-from langchain_anthropic.output_parsers import extract_tool_calls
+from langchain_anthropic.output_parsers import (
+    _JsonOutputKeyToolsParser,
+    _JsonOutputParser,
+    _PydanticOutputParser,
+    _PydanticToolsParser,
+    extract_tool_calls,
+)
 
 _message_type_lookups = {
     "human": "user",
@@ -1196,7 +1196,25 @@ def _supports_forced_tool_choice(model: str) -> bool:
             "claude-fable-5-2",
             "claude-mythos-5-2",
             "claude-opus-5-5",
+            "claude-opus-5-6",
             "claude-sonnet-5-5",
+            "claude-sonnet-5-6",
+        )
+    )
+
+
+def _has_always_on_thinking(model: str) -> bool:
+    """Return whether the model always thinks and rejects sampling parameters.
+
+    These models reject `thinking={"type": "disabled"}` at every effort level and
+    return thinking blocks on every response, even when `thinking` is omitted.
+    """
+    return model.startswith(
+        (
+            "claude-fable-5",
+            "claude-mythos-5-2",
+            "claude-opus-5-6",
+            "claude-sonnet-5-6",
         )
     )
 
@@ -2131,9 +2149,9 @@ class ChatAnthropic(BaseChatModel):
         if effort:
             output_config["effort"] = effort
 
-        is_fable_model = self.model.startswith(("claude-fable-5", "claude-mythos-5-2"))
+        is_always_thinking = _has_always_on_thinking(self.model)
         is_sonnet_55 = self.model.startswith("claude-sonnet-5-5")
-        if is_fable_model or is_sonnet_55:
+        if is_always_thinking or is_sonnet_55:
             top_k = request_config.get("top_k", self.top_k)
             top_p = request_config.get("top_p", self.top_p)
             temperature = request_config.get("temperature", self.temperature)
@@ -2159,7 +2177,11 @@ class ChatAnthropic(BaseChatModel):
                 raise ValueError(msg)
 
         if (
-            (self.model.startswith("claude-opus-5") or is_fable_model or is_sonnet_55)
+            (
+                self.model.startswith("claude-opus-5")
+                or is_always_thinking
+                or is_sonnet_55
+            )
             and isinstance(thinking, Mapping)
             and thinking.get("type") == "enabled"
         ):
@@ -2284,7 +2306,7 @@ class ChatAnthropic(BaseChatModel):
             payload["thinking"] = self.thinking
         if self.inference_geo is not None:
             payload["inference_geo"] = self.inference_geo
-        if self.model.startswith(("claude-fable-5", "claude-mythos-5-2")):
+        if _has_always_on_thinking(self.model):
             payload.pop("temperature", None)
             payload.pop("top_k", None)
             payload.pop("top_p", None)
@@ -2551,7 +2573,7 @@ class ChatAnthropic(BaseChatModel):
                 not _tools_in_params(payload)
                 and not _documents_in_params(payload)
                 and not _thinking_in_params(payload)
-                and not self.model.startswith(("claude-fable-5", "claude-mythos-5-2"))
+                and not _has_always_on_thinking(self.model)
                 and not _compact_in_params(payload)
             )
             block_start_event = None
@@ -2613,7 +2635,7 @@ class ChatAnthropic(BaseChatModel):
                 not _tools_in_params(payload)
                 and not _documents_in_params(payload)
                 and not _thinking_in_params(payload)
-                and not self.model.startswith(("claude-fable-5", "claude-mythos-5-2"))
+                and not _has_always_on_thinking(self.model)
                 and not _compact_in_params(payload)
             )
             block_start_event = None
@@ -3017,8 +3039,13 @@ class ChatAnthropic(BaseChatModel):
         )
 
         def _raise_if_no_tool_calls(message: AIMessage) -> AIMessage:
-            refused = message.response_metadata.get("stop_reason") == "refusal"
-            if not message.tool_calls and not refused:
+            # Refusals and schema enforcement failures are reported by the
+            # parser step, which also keeps `include_raw` from raising.
+            stop_reason = message.response_metadata.get("stop_reason")
+            if not message.tool_calls and stop_reason not in (
+                "refusal",
+                "schema_enforcement_failed",
+            ):
                 raise OutputParserException(thinking_admonition)
             return message
 
@@ -3275,12 +3302,24 @@ class ChatAnthropic(BaseChatModel):
 
                 If the model refuses, `ModelRefusalError` is raised, or returned as
                 `'parsing_error'` when `include_raw` is `True`.
+
+                If the API stops with `stop_reason='schema_enforcement_failed'`,
+                `OutputParserException` is raised, or returned as
+                `'parsing_error'` when `include_raw` is `True`. Retrying the
+                request can succeed.
+
+                !!! warning "Streamed values are unverified until the stream ends"
+
+                    The stop reason arrives on the last chunk, so `stream` and
+                    `astream` can yield partial or complete objects before
+                    raising. Wait for the stream to finish before acting on what
+                    it yielded, or use `invoke` / `ainvoke`.
             method: The structured output method to use. Options are:
 
                 - `'function_calling'` (default): Use forced tool calling to get
                     structured output. When `thinking` is enabled, or on models
-                    that don't support forced tool use (Claude Opus 5.5, Claude
-                    Fable 5.1, Claude Sonnet 5.5), the tool call isn't forced,
+                    that don't support forced tool use (such as Claude Opus 5.6,
+                    Claude Sonnet 5.6 and Claude Fable 5.2), the tool call isn't forced,
                     and a missing tool call raises `OutputParserException`
                     (`ModelRefusalError` if the model refused).
                 - `'json_schema'`: Use Claude's dedicated
@@ -3357,12 +3396,12 @@ class ChatAnthropic(BaseChatModel):
                 )
 
             if isinstance(schema, type) and is_basemodel_subclass(schema):
-                output_parser: OutputParserLike = PydanticToolsParser(
+                output_parser: OutputParserLike = _PydanticToolsParser(
                     tools=[schema],
                     first_tool_only=True,
                 )
             else:
-                output_parser = JsonOutputKeyToolsParser(
+                output_parser = _JsonOutputKeyToolsParser(
                     key_name=tool_name,
                     first_tool_only=True,
                 )
@@ -3377,9 +3416,9 @@ class ChatAnthropic(BaseChatModel):
                 },
             )
             if isinstance(schema, type) and is_basemodel_subclass(schema):
-                output_parser = PydanticOutputParser(pydantic_object=schema)
+                output_parser = _PydanticOutputParser(pydantic_object=schema)
             else:
-                output_parser = JsonOutputParser()
+                output_parser = _JsonOutputParser()
         else:
             error_message = (
                 f"Unrecognized structured output method '{method}'. "

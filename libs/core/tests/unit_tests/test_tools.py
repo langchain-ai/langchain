@@ -147,6 +147,7 @@ class _MockStructuredTool(BaseTool):
     def _run(self, *, arg1: int, arg2: bool, arg3: dict[str, Any] | None = None) -> str:
         return f"{arg1} {arg2} {arg3}"
 
+    @override
     async def _arun(
         self, *, arg1: int, arg2: bool, arg3: dict[str, Any] | None = None
     ) -> str:
@@ -159,12 +160,15 @@ class _FakeOutput(ToolOutputMixin):
     def __init__(self, value: int) -> None:
         self.value = value
 
+    @override
     def __eq__(self, other: object) -> bool:
         return isinstance(other, _FakeOutput) and self.value == other.value
 
+    @override
     def __hash__(self) -> int:
         return hash(self.value)
 
+    @override
     def __repr__(self) -> str:
         return f"_FakeOutput({self.value})"
 
@@ -195,6 +199,7 @@ def test_misannotated_base_tool_raises_error() -> None:
             ) -> str:
                 return f"{arg1} {arg2} {arg3}"
 
+            @override
             async def _arun(
                 self, *, arg1: int, arg2: bool, arg3: dict[str, Any] | None = None
             ) -> str:
@@ -215,6 +220,7 @@ def test_forward_ref_annotated_base_tool_accepted() -> None:
         ) -> str:
             return f"{arg1} {arg2} {arg3}"
 
+        @override
         async def _arun(
             self, *, arg1: int, arg2: bool, arg3: dict[str, Any] | None = None
         ) -> str:
@@ -235,6 +241,7 @@ def test_subclass_annotated_base_tool_accepted() -> None:
         ) -> str:
             return f"{arg1} {arg2} {arg3}"
 
+        @override
         async def _arun(
             self, *, arg1: int, arg2: bool, arg3: dict[str, Any] | None = None
         ) -> str:
@@ -313,6 +320,7 @@ def test_args_kwargs_filtered() -> None:
         ) -> str:
             return "foo"
 
+        @override
         async def _arun(
             self,
             some_arg: str,
@@ -337,6 +345,7 @@ def test_args_kwargs_filtered() -> None:
         ) -> str:
             return "foo"
 
+        @override
         async def _arun(
             self,
             *args: Any,
@@ -851,9 +860,11 @@ class _FakeExceptionTool(BaseTool):
     description: str = "an exception-throwing tool"
     exception: Exception = ToolException()
 
+    @override
     def _run(self) -> str:
         raise self.exception
 
+    @override
     async def _arun(self) -> str:
         raise self.exception
 
@@ -1112,6 +1123,7 @@ def test_validation_error_handling_non_validation_error(
         name: str = "raise_non_validation_error_tool"
         description: str = "A tool that raises a non-validation error"
 
+        @override
         def _parse_input(
             self,
             tool_input: str | dict[str, Any],
@@ -1202,6 +1214,7 @@ async def test_async_validation_error_handling_non_validation_error(
         name: str = "raise_non_validation_error_tool"
         description: str = "A tool that raises a non-validation error"
 
+        @override
         def _parse_input(
             self,
             tool_input: str | dict[str, Any],
@@ -3158,6 +3171,7 @@ def test_base_tool_unresolvable_sibling_annotation_does_not_disable_injection() 
         description: str = "Multiply."
         args_schema: type[BaseModel] = MultiplyInput
 
+        @override
         def _run(
             self,
             a: "NotDefinedAnywhere123",  # type: ignore[name-defined]  # noqa: F821
@@ -3277,6 +3291,7 @@ def test_tool_class_callable_uses_metaclass_call_annotations() -> None:
     captured: dict[str, Any] = {}
 
     class _Meta(type):
+        @override
         def __call__(cls, query: str, runtime: _PostponedRuntime) -> str:
             captured["runtime"] = runtime
             return query
@@ -3381,9 +3396,11 @@ def test_tool_return_output_mixin() -> None:
         def __init__(self, x: int) -> None:
             self.x = x
 
+        @override
         def __eq__(self, other: object) -> bool:
             return isinstance(other, self.__class__) and self.x == other.x
 
+        @override
         def __hash__(self) -> int:
             return hash(self.x)
 
@@ -3749,6 +3766,36 @@ def test_tool_invoke_does_not_mutate_inputs() -> None:
     }
 
 
+@pytest.mark.parametrize(
+    "schema",
+    [
+        {},
+        {"type": "object"},
+        {"type": "object", "additionalProperties": False},
+    ],
+)
+def test_tool_args_dict_schema_without_properties(schema: dict[str, Any]) -> None:
+    """`args` defaults to `{}` when a dict schema omits `properties`.
+
+    `properties` is optional in JSON Schema, and a tool that takes no arguments
+    may leave it out. Schemas authored outside LangChain do this in practice --
+    an MCP server's advertised `inputSchema`, or an OpenAPI import. Pydantic
+    always emits the key, so this only arises on the dict `args_schema` path.
+    """
+
+    def no_op() -> str:
+        return "good"
+
+    tool = StructuredTool(
+        name="sample_tool",
+        description="",
+        args_schema=schema,
+        func=no_op,
+    )
+
+    assert tool.args == {}
+
+
 def test_tool_args_schema_with_annotated_type() -> None:
     @tool
     def test_tool(
@@ -3775,6 +3822,7 @@ class CallbackHandlerWithInputCapture(FakeCallbackHandler):
 
     captured_inputs: list[dict[str, Any] | None] = Field(default_factory=list)
 
+    @override
     def on_tool_start(
         self,
         serialized: dict[str, Any],
@@ -4142,6 +4190,7 @@ def test_base_tool_subclass_injects_directly_injected_runtime() -> None:
         description: str = "Multiply two numbers."
         args_schema: type[BaseModel] = MultiplyInput
 
+        @override
         def _run(self, a: int, b: int, runtime: _CustomRuntime) -> int:
             captured["runtime"] = runtime
             return a * b
@@ -4176,9 +4225,11 @@ async def test_base_tool_subclass_injects_runtime_async_only() -> None:
         description: str = "Multiply two numbers."
         args_schema: type[BaseModel] = MultiplyInput
 
+        @override
         def _run(self, *args: Any, **kwargs: Any) -> int:
             raise NotImplementedError
 
+        @override
         async def _arun(self, a: int, b: int, runtime: _CustomRuntime) -> int:
             captured["runtime"] = runtime
             return a * b
@@ -4215,6 +4266,7 @@ def test_base_tool_subclass_injects_postponed_annotation_runtime() -> None:
         args_schema: type[BaseModel] = MultiplyInput
 
         # Quoted forward reference -> raw string annotation "_CustomRuntime".
+        @override
         def _run(self, a: int, b: int, runtime: "_CustomRuntime") -> int:
             captured["runtime"] = runtime
             return a * b
@@ -4247,6 +4299,7 @@ def test_base_tool_subclass_injects_postponed_annotated_arg() -> None:
         args_schema: type[BaseModel] = QueryInput
 
         # Quoted forward reference to a postponed `Annotated` injected arg.
+        @override
         def _run(self, query: str, injected: "Annotated[str, InjectedToolArg]") -> str:
             captured["injected"] = injected
             return query
@@ -4268,6 +4321,7 @@ class CallbackHandlerWithToolCallIdCapture(FakeCallbackHandler):
 
     captured_tool_call_ids: list[str | None] = Field(default_factory=list)
 
+    @override
     def on_tool_start(
         self,
         serialized: dict[str, Any],
@@ -4702,6 +4756,7 @@ class _MemoSchemaTool(BaseTool):
     description: str = "Tool for tool_call_schema memoization tests."
     args_schema: type[BaseModel] = _MemoSchemaInput
 
+    @override
     def _run(self, query: str) -> str:
         return query
 

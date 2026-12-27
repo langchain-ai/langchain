@@ -34,6 +34,7 @@ class FakeStructuredChatModel(FakeListChatModel):
         return RunnableLambda(partial(_fake_runnable, schema=schema, **kwargs))
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "fake-messages-list-chat-model"
 
@@ -131,7 +132,7 @@ def test_structured_prompt_template_format() -> None:
         schema={"type": "object", "properties": {}, "title": "foo"},
         template_format="mustache",
     )
-    assert prompt.messages[0].prompt.template_format == "mustache"  # type: ignore[union-attr, union-attr]
+    assert prompt.messages[0].prompt.template_format == "mustache"  # type: ignore[union-attr]
     assert prompt.input_variables == ["person"]
     assert prompt.invoke({"person": {"name": "foo"}}).to_messages() == [
         HumanMessage("hi foo")

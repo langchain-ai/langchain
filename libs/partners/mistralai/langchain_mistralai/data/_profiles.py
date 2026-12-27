@@ -764,7 +764,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "name": "GLM-5.4",
         "release_date": "2026-11-23",
         "last_updated": "2026-11-23",
-        "open_weights": False,
+        "open_weights": True,
         "max_input_tokens": 1048576,
         "max_output_tokens": 128000,
         "text_inputs": True,

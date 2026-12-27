@@ -21,6 +21,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
     !!! warning "Only works with LLMs that support streaming."
     """
 
+    @override
     def on_llm_start(
         self, serialized: dict[str, Any], prompts: list[str], **kwargs: Any
     ) -> None:
@@ -32,6 +33,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     def on_chat_model_start(
         self,
         serialized: dict[str, Any],
@@ -59,6 +61,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
         sys.stdout.write(str(token))
         sys.stdout.flush()
 
+    @override
     def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
         """Run when LLM ends running.
 
@@ -67,6 +70,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     def on_llm_error(self, error: BaseException, **kwargs: Any) -> None:
         """Run when LLM errors.
 
@@ -75,6 +79,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     def on_chain_start(
         self, serialized: dict[str, Any], inputs: dict[str, Any], **kwargs: Any
     ) -> None:
@@ -86,6 +91,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     def on_chain_end(self, outputs: dict[str, Any], **kwargs: Any) -> None:
         """Run when a chain ends running.
 
@@ -94,6 +100,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     def on_chain_error(self, error: BaseException, **kwargs: Any) -> None:
         """Run when chain errors.
 
@@ -102,6 +109,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     def on_tool_start(
         self, serialized: dict[str, Any], input_str: str, **kwargs: Any
     ) -> None:
@@ -113,6 +121,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     def on_agent_action(self, action: AgentAction, **kwargs: Any) -> Any:
         """Run on agent action.
 
@@ -121,6 +130,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     def on_tool_end(self, output: Any, **kwargs: Any) -> None:
         """Run when tool ends running.
 
@@ -129,6 +139,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     def on_tool_error(self, error: BaseException, **kwargs: Any) -> None:
         """Run when tool errors.
 
@@ -137,6 +148,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     def on_text(self, text: str, **kwargs: Any) -> None:
         """Run on an arbitrary text.
 
@@ -145,6 +157,7 @@ class StreamingStdOutCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     def on_agent_finish(self, finish: AgentFinish, **kwargs: Any) -> None:
         """Run on the agent end.
 

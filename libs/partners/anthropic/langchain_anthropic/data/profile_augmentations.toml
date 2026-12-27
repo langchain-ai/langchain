@@ -48,6 +48,20 @@ reasoning_effort_default = "medium"
 mid_conversation_system_messages = true
 mid_conversation_tools = true
 
+[overrides."claude-opus-5-6"]
+structured_output = true
+tool_choice = false
+reasoning_effort_default = "medium"
+mid_conversation_system_messages = true
+mid_conversation_tools = true
+
+[overrides."claude-sonnet-5-6"]
+structured_output = true
+tool_choice = false
+reasoning_effort_default = "medium"
+mid_conversation_system_messages = true
+mid_conversation_tools = true
+
 [overrides."claude-sonnet-5-5"]
 structured_output = true
 tool_choice = false

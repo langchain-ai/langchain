@@ -533,6 +533,7 @@ class BaseRunManager(RunManagerMixin):
 class RunManager(BaseRunManager):
     """Synchronous run manager."""
 
+    @override
     def on_text(
         self,
         text: str,
@@ -557,6 +558,7 @@ class RunManager(BaseRunManager):
             **kwargs,
         )
 
+    @override
     def on_retry(
         self,
         retry_state: RetryCallState,
@@ -617,6 +619,7 @@ class AsyncRunManager(BaseRunManager, ABC):
 
         """
 
+    @override
     async def on_text(
         self,
         text: str,
@@ -641,6 +644,7 @@ class AsyncRunManager(BaseRunManager, ABC):
             **kwargs,
         )
 
+    @override
     async def on_retry(
         self,
         retry_state: RetryCallState,
@@ -692,6 +696,7 @@ class AsyncParentRunManager(AsyncRunManager):
 class CallbackManagerForLLMRun(RunManager, LLMManagerMixin):
     """Callback manager for LLM run."""
 
+    @override
     def on_llm_new_token(
         self,
         token: str | list[str | dict[str, Any]],
@@ -721,6 +726,7 @@ class CallbackManagerForLLMRun(RunManager, LLMManagerMixin):
             **kwargs,
         )
 
+    @override
     def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
         """Run when LLM ends running.
 
@@ -742,6 +748,7 @@ class CallbackManagerForLLMRun(RunManager, LLMManagerMixin):
             **kwargs,
         )
 
+    @override
     def on_llm_error(
         self,
         error: BaseException,
@@ -769,6 +776,7 @@ class CallbackManagerForLLMRun(RunManager, LLMManagerMixin):
             **kwargs,
         )
 
+    @override
     def on_stream_event(self, event: MessagesData, **kwargs: Any) -> None:
         """Run on each protocol event from `stream_events(version="v3")`.
 
@@ -793,6 +801,7 @@ class CallbackManagerForLLMRun(RunManager, LLMManagerMixin):
 class AsyncCallbackManagerForLLMRun(AsyncRunManager, LLMManagerMixin):
     """Async callback manager for LLM run."""
 
+    @override
     def get_sync(self) -> CallbackManagerForLLMRun:
         """Get the equivalent sync `RunManager`.
 
@@ -811,6 +820,7 @@ class AsyncCallbackManagerForLLMRun(AsyncRunManager, LLMManagerMixin):
             inheritable_metadata=self.inheritable_metadata,
         )
 
+    @override
     async def on_llm_new_token(
         self,
         token: str | list[str | dict[str, Any]],
@@ -841,6 +851,7 @@ class AsyncCallbackManagerForLLMRun(AsyncRunManager, LLMManagerMixin):
         )
 
     @shielded
+    @override
     async def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
         """Run when LLM ends running.
 
@@ -863,6 +874,7 @@ class AsyncCallbackManagerForLLMRun(AsyncRunManager, LLMManagerMixin):
         )
 
     @shielded
+    @override
     async def on_llm_error(
         self,
         error: BaseException,
@@ -891,6 +903,7 @@ class AsyncCallbackManagerForLLMRun(AsyncRunManager, LLMManagerMixin):
             **kwargs,
         )
 
+    @override
     async def on_stream_event(self, event: MessagesData, **kwargs: Any) -> None:
         """Run on each protocol event from `astream_events(version="v3")`.
 
@@ -915,6 +928,7 @@ class AsyncCallbackManagerForLLMRun(AsyncRunManager, LLMManagerMixin):
 class CallbackManagerForChainRun(ParentRunManager, ChainManagerMixin):
     """Callback manager for chain run."""
 
+    @override
     def on_chain_end(self, outputs: dict[str, Any] | Any, **kwargs: Any) -> None:
         """Run when chain ends running.
 
@@ -936,6 +950,7 @@ class CallbackManagerForChainRun(ParentRunManager, ChainManagerMixin):
             **kwargs,
         )
 
+    @override
     def on_chain_error(
         self,
         error: BaseException,
@@ -961,6 +976,7 @@ class CallbackManagerForChainRun(ParentRunManager, ChainManagerMixin):
             **kwargs,
         )
 
+    @override
     def on_agent_action(self, action: AgentAction, **kwargs: Any) -> None:
         """Run when agent action is received.
 
@@ -981,6 +997,7 @@ class CallbackManagerForChainRun(ParentRunManager, ChainManagerMixin):
             **kwargs,
         )
 
+    @override
     def on_agent_finish(self, finish: AgentFinish, **kwargs: Any) -> None:
         """Run when agent finish is received.
 
@@ -1005,6 +1022,7 @@ class CallbackManagerForChainRun(ParentRunManager, ChainManagerMixin):
 class AsyncCallbackManagerForChainRun(AsyncParentRunManager, ChainManagerMixin):
     """Async callback manager for chain run."""
 
+    @override
     def get_sync(self) -> CallbackManagerForChainRun:
         """Get the equivalent sync `RunManager`.
 
@@ -1023,6 +1041,7 @@ class AsyncCallbackManagerForChainRun(AsyncParentRunManager, ChainManagerMixin):
         )
 
     @shielded
+    @override
     async def on_chain_end(self, outputs: dict[str, Any] | Any, **kwargs: Any) -> None:
         """Run when a chain ends running.
 
@@ -1045,6 +1064,7 @@ class AsyncCallbackManagerForChainRun(AsyncParentRunManager, ChainManagerMixin):
         )
 
     @shielded
+    @override
     async def on_chain_error(
         self,
         error: BaseException,
@@ -1070,6 +1090,7 @@ class AsyncCallbackManagerForChainRun(AsyncParentRunManager, ChainManagerMixin):
             **kwargs,
         )
 
+    @override
     async def on_agent_action(self, action: AgentAction, **kwargs: Any) -> None:
         """Run when agent action is received.
 
@@ -1090,6 +1111,7 @@ class AsyncCallbackManagerForChainRun(AsyncParentRunManager, ChainManagerMixin):
             **kwargs,
         )
 
+    @override
     async def on_agent_finish(self, finish: AgentFinish, **kwargs: Any) -> None:
         """Run when agent finish is received.
 
@@ -1114,6 +1136,7 @@ class AsyncCallbackManagerForChainRun(AsyncParentRunManager, ChainManagerMixin):
 class CallbackManagerForToolRun(ParentRunManager, ToolManagerMixin):
     """Callback manager for tool run."""
 
+    @override
     def on_tool_end(
         self,
         output: Any,
@@ -1139,6 +1162,7 @@ class CallbackManagerForToolRun(ParentRunManager, ToolManagerMixin):
             **kwargs,
         )
 
+    @override
     def on_tool_error(
         self,
         error: BaseException,
@@ -1168,6 +1192,7 @@ class CallbackManagerForToolRun(ParentRunManager, ToolManagerMixin):
 class AsyncCallbackManagerForToolRun(AsyncParentRunManager, ToolManagerMixin):
     """Async callback manager for tool run."""
 
+    @override
     def get_sync(self) -> CallbackManagerForToolRun:
         """Get the equivalent sync `RunManager`.
 
@@ -1185,6 +1210,7 @@ class AsyncCallbackManagerForToolRun(AsyncParentRunManager, ToolManagerMixin):
             inheritable_metadata=self.inheritable_metadata,
         )
 
+    @override
     async def on_tool_end(self, output: Any, **kwargs: Any) -> None:
         """Async run when the tool ends running.
 
@@ -1206,6 +1232,7 @@ class AsyncCallbackManagerForToolRun(AsyncParentRunManager, ToolManagerMixin):
             **kwargs,
         )
 
+    @override
     async def on_tool_error(
         self,
         error: BaseException,
@@ -1235,6 +1262,7 @@ class AsyncCallbackManagerForToolRun(AsyncParentRunManager, ToolManagerMixin):
 class CallbackManagerForRetrieverRun(ParentRunManager, RetrieverManagerMixin):
     """Callback manager for retriever run."""
 
+    @override
     def on_retriever_end(
         self,
         documents: Sequence[Document],
@@ -1260,6 +1288,7 @@ class CallbackManagerForRetrieverRun(ParentRunManager, RetrieverManagerMixin):
             **kwargs,
         )
 
+    @override
     def on_retriever_error(
         self,
         error: BaseException,
@@ -1292,6 +1321,7 @@ class AsyncCallbackManagerForRetrieverRun(
 ):
     """Async callback manager for retriever run."""
 
+    @override
     def get_sync(self) -> CallbackManagerForRetrieverRun:
         """Get the equivalent sync `RunManager`.
 
@@ -1311,6 +1341,7 @@ class AsyncCallbackManagerForRetrieverRun(
         )
 
     @shielded
+    @override
     async def on_retriever_end(
         self, documents: Sequence[Document], **kwargs: Any
     ) -> None:
@@ -1335,6 +1366,7 @@ class AsyncCallbackManagerForRetrieverRun(
         )
 
     @shielded
+    @override
     async def on_retriever_error(
         self,
         error: BaseException,
@@ -1364,6 +1396,7 @@ class AsyncCallbackManagerForRetrieverRun(
 class CallbackManager(BaseCallbackManager):
     """Callback manager for LangChain."""
 
+    @override
     def on_llm_start(
         self,
         serialized: dict[str, Any],
@@ -1415,6 +1448,7 @@ class CallbackManager(BaseCallbackManager):
 
         return managers
 
+    @override
     def on_chat_model_start(
         self,
         serialized: dict[str, Any],
@@ -1469,6 +1503,7 @@ class CallbackManager(BaseCallbackManager):
 
         return managers
 
+    @override
     def on_chain_start(
         self,
         serialized: dict[str, Any] | None,
@@ -1756,6 +1791,7 @@ class CallbackManagerForChainGroup(CallbackManager):
             parent_run_manager=self.parent_run_manager,
         )
 
+    @override
     def merge(
         self: CallbackManagerForChainGroup, other: BaseCallbackManager
     ) -> CallbackManagerForChainGroup:
@@ -1847,10 +1883,12 @@ class AsyncCallbackManager(BaseCallbackManager):
     """Async callback manager that handles callbacks from LangChain."""
 
     @property
+    @override
     def is_async(self) -> bool:
         """Return whether the handler is async."""
         return True
 
+    @override
     async def on_llm_start(
         self,
         serialized: dict[str, Any],
@@ -1939,6 +1977,7 @@ class AsyncCallbackManager(BaseCallbackManager):
 
         return managers
 
+    @override
     async def on_chat_model_start(
         self,
         serialized: dict[str, Any],
@@ -2010,6 +2049,7 @@ class AsyncCallbackManager(BaseCallbackManager):
 
         return managers
 
+    @override
     async def on_chain_start(
         self,
         serialized: dict[str, Any] | None,
@@ -2271,6 +2311,7 @@ class AsyncCallbackManagerForChainGroup(AsyncCallbackManager):
         self.parent_run_manager = parent_run_manager
         self.ended = False
 
+    @override
     def copy(self) -> AsyncCallbackManagerForChainGroup:
         """Return a copy the async callback manager."""
         return self.__class__(
@@ -2284,6 +2325,7 @@ class AsyncCallbackManagerForChainGroup(AsyncCallbackManager):
             parent_run_manager=self.parent_run_manager,
         )
 
+    @override
     def merge(
         self: AsyncCallbackManagerForChainGroup, other: BaseCallbackManager
     ) -> AsyncCallbackManagerForChainGroup:

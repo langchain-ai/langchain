@@ -1942,10 +1942,12 @@ async def test_runnable_with_message_history() -> None:
         # Using Any type here rather than list[BaseMessage] due to pydantic issue!
         messages: Any
 
+        @override
         def add_message(self, message: BaseMessage) -> None:
             """Add a self-created message to the store."""
             self.messages.append(message)
 
+        @override
         def clear(self) -> None:
             self.messages = []
 

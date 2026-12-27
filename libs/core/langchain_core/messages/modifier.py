@@ -2,6 +2,8 @@
 
 from typing import Any, Literal
 
+from typing_extensions import override
+
 from langchain_core.messages.base import BaseMessage
 
 
@@ -32,6 +34,7 @@ class RemoveMessage(BaseMessage):
 
         super().__init__("", id=id, **kwargs)
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Compare field by field, including a target `id` that looks auto-generated.
 
@@ -44,6 +47,7 @@ class RemoveMessage(BaseMessage):
     __hash__ = None
 
     @classmethod
+    @override
     def _lc_load_kwargs(cls, kwargs: dict[str, Any]) -> dict[str, Any]:
         """Leave a missing id missing: `RemoveMessage` requires one."""
         return kwargs

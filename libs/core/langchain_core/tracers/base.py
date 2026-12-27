@@ -34,14 +34,17 @@ class BaseTracer(_TracerCore, BaseCallbackHandler, ABC):
     """Base interface for tracers."""
 
     @abstractmethod
+    @override
     def _persist_run(self, run: Run) -> None:
         """Persist a run."""
 
+    @override
     def _start_trace(self, run: Run) -> None:
         """Start a trace for a run."""
         super()._start_trace(run)
         self._on_run_create(run)
 
+    @override
     def _end_trace(self, run: Run) -> None:
         """End a trace for a run."""
         if not run.parent_run_id:
@@ -58,6 +61,7 @@ class BaseTracer(_TracerCore, BaseCallbackHandler, ABC):
                 del self._external_run_ids[parent_id]
         self._on_run_update(run)
 
+    @override
     def on_chat_model_start(
         self,
         serialized: dict[str, Any],
@@ -105,6 +109,7 @@ class BaseTracer(_TracerCore, BaseCallbackHandler, ABC):
         self._on_chat_model_start(chat_model_run)
         return chat_model_run
 
+    @override
     def on_llm_start(
         self,
         serialized: dict[str, Any],
@@ -231,6 +236,7 @@ class BaseTracer(_TracerCore, BaseCallbackHandler, ABC):
         self._on_llm_end(llm_run)
         return llm_run
 
+    @override
     def on_llm_error(
         self,
         error: BaseException,
@@ -360,6 +366,7 @@ class BaseTracer(_TracerCore, BaseCallbackHandler, ABC):
         self._on_chain_error(chain_run)
         return chain_run
 
+    @override
     def on_tool_start(
         self,
         serialized: dict[str, Any],
@@ -450,6 +457,7 @@ class BaseTracer(_TracerCore, BaseCallbackHandler, ABC):
         self._on_tool_error(tool_run)
         return tool_run
 
+    @override
     def on_retriever_start(
         self,
         serialized: dict[str, Any],
@@ -539,10 +547,12 @@ class BaseTracer(_TracerCore, BaseCallbackHandler, ABC):
         self._on_retriever_end(retrieval_run)
         return retrieval_run
 
+    @override
     def __deepcopy__(self, memo: dict[int, Any] | None = None) -> BaseTracer:
         """Return self."""
         return self
 
+    @override
     def __copy__(self) -> BaseTracer:
         """Return self."""
         return self
@@ -901,21 +911,27 @@ class AsyncBaseTracer(_TracerCore, AsyncCallbackHandler, ABC):
         tasks = [self._end_trace(retrieval_run), self._on_retriever_end(retrieval_run)]
         await asyncio.gather(*tasks)
 
+    @override
     async def _on_run_create(self, run: Run) -> None:
         """Process a run upon creation."""
 
+    @override
     async def _on_run_update(self, run: Run) -> None:
         """Process a run upon update."""
 
+    @override
     async def _on_llm_start(self, run: Run) -> None:
         """Process the LLM Run upon start."""
 
+    @override
     async def _on_llm_end(self, run: Run) -> None:
         """Process LLM/chat model run completion."""
 
+    @override
     async def _on_llm_error(self, run: Run) -> None:
         """Process the LLM Run upon error."""
 
+    @override
     async def _on_llm_new_token(
         self,
         run: Run,
@@ -924,32 +940,42 @@ class AsyncBaseTracer(_TracerCore, AsyncCallbackHandler, ABC):
     ) -> None:
         """Process new LLM token."""
 
+    @override
     async def _on_chain_start(self, run: Run) -> None:
         """Process the Chain Run upon start."""
 
+    @override
     async def _on_chain_end(self, run: Run) -> None:
         """Process the Chain Run."""
 
+    @override
     async def _on_chain_error(self, run: Run) -> None:
         """Process the Chain Run upon error."""
 
+    @override
     async def _on_tool_start(self, run: Run) -> None:
         """Process the Tool Run upon start."""
 
+    @override
     async def _on_tool_end(self, run: Run) -> None:
         """Process the Tool Run."""
 
+    @override
     async def _on_tool_error(self, run: Run) -> None:
         """Process the Tool Run upon error."""
 
+    @override
     async def _on_chat_model_start(self, run: Run) -> None:
         """Process the Chat Model Run upon start."""
 
+    @override
     async def _on_retriever_start(self, run: Run) -> None:
         """Process the Retriever Run upon start."""
 
+    @override
     async def _on_retriever_end(self, run: Run) -> None:
         """Process the Retriever Run."""
 
+    @override
     async def _on_retriever_error(self, run: Run) -> None:
         """Process the Retriever Run upon error."""
