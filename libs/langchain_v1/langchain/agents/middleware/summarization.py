@@ -504,8 +504,8 @@ class SummarizationMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
             return None
 
         messages_to_summarize, preserved_messages = self._partition_messages(messages, cutoff_index)
-
-        summary = self._create_summary(messages_to_summarize)
+        if self._is_summary_only(messages_to_summarize):
+            return None
         new_messages = self._build_new_messages(summary)
 
         return {
@@ -545,6 +545,8 @@ class SummarizationMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
             return None
 
         messages_to_summarize, preserved_messages = self._partition_messages(messages, cutoff_index)
+        if self._is_summary_only(messages_to_summarize):
+            return None
 
         summary = await self._acreate_summary(messages_to_summarize)
         new_messages = self._build_new_messages(summary)
@@ -831,6 +833,12 @@ class SummarizationMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, R
             msg = f"Unsupported context size type {kind} for {parameter_name}."
             raise ValueError(msg)
         return context
+
+    @staticmethod
+    def _is_summary_only(messages: list[AnyMessage]) -> bool:
+        return bool(messages) and all(
+            msg.additional_kwargs.get("lc_source") == "summarization" for msg in messages
+        )
 
     @staticmethod
     def _build_new_messages(summary: str) -> list[HumanMessage]:
