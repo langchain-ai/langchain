@@ -12,6 +12,7 @@ if TYPE_CHECKING:
         InputTokenDetails,
         OutputTokenDetails,
         UsageMetadata,
+        get_cache_token_details,
     )
     from langchain_core.messages.base import (
         BaseMessage,
@@ -129,6 +130,7 @@ __all__ = (
     "ensure_id",
     "filter_messages",
     "get_buffer_string",
+    "get_cache_token_details",
     "get_notification_metadata",
     "is_data_content_block",
     "merge_content",
@@ -195,6 +197,7 @@ _dynamic_imports = {
     "convert_to_openai_messages": "utils",
     "filter_messages": "utils",
     "get_buffer_string": "utils",
+    "get_cache_token_details": "ai",
     "is_data_content_block": "content",
     "merge_message_runs": "utils",
     "message_chunk_to_message": "utils",

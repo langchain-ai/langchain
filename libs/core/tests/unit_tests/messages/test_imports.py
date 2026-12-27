@@ -47,6 +47,7 @@ EXPECTED_ALL = [
     "convert_to_messages",
     "ensure_id",
     "get_buffer_string",
+    "get_cache_token_details",
     "is_data_content_block",
     "merge_content",
     "message_chunk_to_message",
