@@ -2761,3 +2761,35 @@ def test_async_summarizer_on_sync_path_raises() -> None:
 
     with pytest.raises(TypeError, match="coroutine function synchronously"):
         middleware._create_summary([HumanMessage(content="hi")])
+
+
+def test_find_token_based_cutoff_preserves_usage_metadata_scaling() -> None:
+    """Suffix binary search must stay consistent with scaled token_counter (#42653)."""
+    middleware = SummarizationMiddleware(
+        model=ProfileProviderChatModel(),
+        trigger=("fraction", 0.8),
+        keep=("fraction", 0.3),
+    )
+    messages: list[AnyMessage] = [
+        HumanMessage(content="a" * 200),
+        AIMessage(content="b" * 200, response_metadata={"model_provider": "mock"}),
+        HumanMessage(content="c" * 200),
+        AIMessage(
+            content="d" * 400,
+            response_metadata={"model_provider": "mock"},
+            usage_metadata={
+                "input_tokens": 800,
+                "output_tokens": 50,
+                "total_tokens": 850,
+            },
+        ),
+    ]
+
+    scaled_total = middleware.token_counter(messages)
+    unscaled_total = middleware._partial_token_counter(messages)
+    assert unscaled_total <= 300 < scaled_total
+    assert middleware._should_summarize(messages, scaled_total)
+
+    cutoff = middleware._find_token_based_cutoff(messages)
+    assert cutoff is not None and cutoff > 0
+
