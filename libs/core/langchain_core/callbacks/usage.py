@@ -1,5 +1,6 @@
 """Callback Handler that tracks `AIMessage.usage_metadata`."""
 
+import copy
 import threading
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -70,7 +71,7 @@ class UsageMetadataCallbackHandler(BaseCallbackHandler):
         if usage_metadata and model_name:
             with self._lock:
                 if model_name not in self.usage_metadata:
-                    self.usage_metadata[model_name] = usage_metadata
+                    self.usage_metadata[model_name] = copy.deepcopy(usage_metadata)
                 else:
                     self.usage_metadata[model_name] = add_usage(
                         self.usage_metadata[model_name], usage_metadata
