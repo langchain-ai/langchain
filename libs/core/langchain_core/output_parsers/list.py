@@ -74,15 +74,20 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
     @override
     def _transform(self, input: Iterator[str | BaseMessage]) -> Iterator[list[str]]:
         buffer = ""
+        trailing_empty = False
         for chunk in input:
             if isinstance(chunk, BaseMessage):
                 # Extract text
                 chunk_content = chunk.content
                 if not isinstance(chunk_content, str):
                     continue
+                if chunk_content:
+                    trailing_empty = False
                 buffer += chunk_content
             else:
                 # Add current chunk to buffer
+                if chunk:
+                    trailing_empty = False
                 buffer += chunk
             # Parse buffer into a list of parts
             try:
@@ -99,24 +104,33 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
                     for part in parts[:-1]:
                         yield [part]
                     buffer = parts[-1]
+                    trailing_empty = buffer == ""
         # Yield the last part
-        for part in self.parse(buffer):
-            yield [part]
+        if buffer == "" and trailing_empty:
+            yield [""]
+        else:
+            for part in self.parse(buffer):
+                yield [part]
 
     @override
     async def _atransform(
         self, input: AsyncIterator[str | BaseMessage]
     ) -> AsyncIterator[list[str]]:
         buffer = ""
+        trailing_empty = False
         async for chunk in input:
             if isinstance(chunk, BaseMessage):
                 # Extract text
                 chunk_content = chunk.content
                 if not isinstance(chunk_content, str):
                     continue
+                if chunk_content:
+                    trailing_empty = False
                 buffer += chunk_content
             else:
                 # Add current chunk to buffer
+                if chunk:
+                    trailing_empty = False
                 buffer += chunk
             # Parse buffer into a list of parts
             try:
@@ -133,9 +147,13 @@ class ListOutputParser(BaseTransformOutputParser[list[str]]):
                     for part in parts[:-1]:
                         yield [part]
                     buffer = parts[-1]
+                    trailing_empty = buffer == ""
         # Yield the last part
-        for part in self.parse(buffer):
-            yield [part]
+        if buffer == "" and trailing_empty:
+            yield [""]
+        else:
+            for part in self.parse(buffer):
+                yield [part]
 
 
 class CommaSeparatedListOutputParser(ListOutputParser):
