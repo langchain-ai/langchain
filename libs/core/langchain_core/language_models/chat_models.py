@@ -6,6 +6,7 @@ import asyncio
 import builtins  # noqa: TC003  # runtime-evaluated; subclass `dict()` shadows the builtin
 import contextlib
 import json
+import uuid
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from functools import cached_property
@@ -1588,13 +1589,14 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
             else:
                 # Already a ChatGeneration or other expected type
                 if hasattr(gen, "message") and isinstance(gen.message, AIMessage):
-                    # We zero out cost on cache hits
+                    # We zero out cost and assign a fresh message id on cache hits
                     gen.message = gen.message.model_copy(
                         update={
+                            "id": f"lc_run--{uuid.uuid4()}",
                             "usage_metadata": {
                                 **(gen.message.usage_metadata or {}),
                                 "total_cost": 0,
-                            }
+                            },
                         }
                     )
                 converted_generations.append(gen)
