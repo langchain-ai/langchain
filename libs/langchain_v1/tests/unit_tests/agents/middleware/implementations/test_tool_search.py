@@ -32,6 +32,7 @@ from langchain.agents.middleware.tool_search import (
     SearchHit,
     ToolSearchMiddleware,
     _format_tool_search_results,
+    _tokens,
 )
 from langchain.agents.middleware.types import (
     AgentMiddleware,
@@ -285,6 +286,39 @@ def test_bm25_reindexes_when_a_description_changes() -> None:
 
     assert retriever.retrieve("refund", [make("Refund an order.")], None)  # type: ignore[arg-type]
     assert not retriever.retrieve("refund", [make("Weather forecast.")], None)  # type: ignore[arg-type]
+
+
+def test_bm25_retrieves_tools_for_arabic_chinese_and_japanese_queries() -> None:
+    arabic = StructuredTool.from_function(
+        lambda: "ok", name="get_weather_ar", description="حالة الطقس في أي مدينة"
+    )
+    chinese = StructuredTool.from_function(
+        lambda: "ok", name="book_hotel_zh", description="预订酒店"
+    )
+    japanese = StructuredTool.from_function(
+        lambda: "ok", name="get_weather_ja", description="天気予報を確認する"
+    )
+    retriever = BM25ToolRetriever()
+    catalog = [arabic, chinese, japanese]
+
+    assert retriever.retrieve("حالة الطقس", catalog, None)[0].tool is arabic
+    assert retriever.retrieve("预订酒店", catalog, None)[0].tool is chinese
+    assert retriever.retrieve("天気予報", catalog, None)[0].tool is japanese
+
+
+def test_tokens_preserve_unicode_words_and_ascii_camel_case() -> None:
+    assert _tokens("GetWeather حالة الطقس 预订酒店 天気予報") == [
+        "get",
+        "weather",
+        "حالة",
+        "الطقس",
+        "预订",
+        "订酒",
+        "酒店",
+        "天気",
+        "気予",
+        "予報",
+    ]
 
 
 def test_bm25_ranks_exact_name_then_best_match() -> None:

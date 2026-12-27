@@ -9,6 +9,7 @@ import inspect
 import json
 import math
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -77,6 +78,23 @@ _SEARCH_AGAIN = (
 )
 
 _WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
+_CJK_RANGES = (
+    (0x2E80, 0x2EFF),
+    (0x2F00, 0x2FDF),
+    (0x3000, 0x30FF),
+    (0x31F0, 0x31FF),
+    (0x3400, 0x4DBF),
+    (0x4E00, 0x9FFF),
+    (0xF900, 0xFAFF),
+    (0x20000, 0x2FA1F),
+    (0x30000, 0x323AF),
+)
+
+
+def _is_cjk(char: str) -> bool:
+    codepoint = ord(char)
+    return any(start <= codepoint <= end for start, end in _CJK_RANGES)
+
 
 _INDEXES_KEPT = 64
 """Tool sets `BM25ToolRetriever` keeps indexed, such as one per user."""
@@ -135,7 +153,37 @@ class ToolSearchState(AgentState[ResponseT]):
 
 
 def _tokens(text: str) -> list[str]:
-    return [word.casefold() for word in _WORD.findall(text)]
+    """Tokenize ASCII words and preserve useful terms from other scripts.
+
+    CJK text commonly has no spaces between words, so adjacent character
+    bigrams provide a lightweight lexical signal without an external segmenter.
+    """
+    runs: list[str] = []
+    current: list[str] = []
+    for char in text:
+        category = unicodedata.category(char)
+        if category[0] in {"L", "M", "N"}:
+            current.append(char)
+        elif current:
+            runs.append("".join(current))
+            current = []
+    if current:
+        runs.append("".join(current))
+
+    tokens: list[str] = []
+    for run in runs:
+        if run.isascii():
+            tokens.extend(word.casefold() for word in _WORD.findall(run))
+        else:
+            folded = run.casefold()
+            if any(_is_cjk(char) for char in folded):
+                if len(folded) == 1:
+                    tokens.append(folded)
+                else:
+                    tokens.extend(folded[index : index + 2] for index in range(len(folded) - 1))
+            else:
+                tokens.append(folded)
+    return tokens
 
 
 def _index_fields(tool: BaseTool) -> tuple[str, ...]:
