@@ -1925,6 +1925,30 @@ def test_experimental_markdown_syntax_text_splitter(
     assert output == expected_output
 
 
+def test_experimental_markdown_syntax_text_splitter_inline_code_span() -> None:
+    """Test that a one-line triple-backtick code span is not treated as a fence."""
+    ticks = "`" * 3
+    text = (
+        f"# Install\n\n{ticks}pip install x{ticks}\n\n"
+        "This text is kept.\n\n## Usage\n\nMore text.\n"
+    )
+
+    output = ExperimentalMarkdownSyntaxTextSplitter().split_text(text)
+
+    expected_output = [
+        Document(
+            page_content=f"\n{ticks}pip install x{ticks}\n\nThis text is kept.\n\n",
+            metadata={"Header 1": "Install"},
+        ),
+        Document(
+            page_content="\nMore text.\n",
+            metadata={"Header 1": "Install", "Header 2": "Usage"},
+        ),
+    ]
+
+    assert output == expected_output
+
+
 def test_experimental_markdown_syntax_text_splitter_header_configuration() -> None:
     """Test experimental markdown syntax splitter."""
     headers_to_split_on = [("#", "Encabezamiento 1")]
