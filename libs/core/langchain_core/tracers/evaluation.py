@@ -104,7 +104,8 @@ class EvaluatorCallbackHandler(BaseTracer):
             self.executor = ThreadPoolExecutor(max_workers=max_concurrency)
             weakref.finalize(
                 self,
-                lambda: cast("ThreadPoolExecutor", self.executor).shutdown(wait=True),
+                self.executor.shutdown,
+                wait=True,
             )
         else:
             self.executor = None
