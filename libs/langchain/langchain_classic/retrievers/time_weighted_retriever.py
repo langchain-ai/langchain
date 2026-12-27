@@ -80,12 +80,15 @@ class TimeWeightedVectorStoreRetriever(BaseRetriever):
             score += vector_relevance
         return score
 
-    def get_salient_docs(self, query: str) -> dict[int, tuple[Document, float]]:
+    def get_salient_docs(
+        self, query: str, **kwargs: Any
+    ) -> dict[int, tuple[Document, float]]:
         """Return documents that are salient to the query."""
+        search_kwargs = self.search_kwargs | kwargs
         docs_and_scores: list[tuple[Document, float]]
         docs_and_scores = self.vectorstore.similarity_search_with_relevance_scores(
             query,
-            **self.search_kwargs,
+            **search_kwargs,
         )
         results = {}
         for fetched_doc, relevance in docs_and_scores:
@@ -95,13 +98,16 @@ class TimeWeightedVectorStoreRetriever(BaseRetriever):
                 results[buffer_idx] = (doc, relevance)
         return results
 
-    async def aget_salient_docs(self, query: str) -> dict[int, tuple[Document, float]]:
+    async def aget_salient_docs(
+        self, query: str, **kwargs: Any
+    ) -> dict[int, tuple[Document, float]]:
         """Return documents that are salient to the query."""
+        search_kwargs = self.search_kwargs | kwargs
         docs_and_scores: list[tuple[Document, float]]
         docs_and_scores = (
             await self.vectorstore.asimilarity_search_with_relevance_scores(
                 query,
-                **self.search_kwargs,
+                **search_kwargs,
             )
         )
         results = {}
@@ -137,13 +143,17 @@ class TimeWeightedVectorStoreRetriever(BaseRetriever):
         query: str,
         *,
         run_manager: CallbackManagerForRetrieverRun,
+        **kwargs: Any,
     ) -> list[Document]:
-        docs_and_scores = {
-            doc.metadata["buffer_idx"]: (doc, self.default_salience)
-            for doc in self.memory_stream[-self.k :]
-        }
+        search_kwargs = self.search_kwargs | kwargs
+        docs_and_scores: dict[int, tuple[Document, float | None]] = {}
+        if search_kwargs.get("filter") is None:
+            docs_and_scores = {
+                doc.metadata["buffer_idx"]: (doc, self.default_salience)
+                for doc in self.memory_stream[-self.k :]
+            }
         # If a doc is considered salient, update the salience score
-        docs_and_scores.update(self.get_salient_docs(query))
+        docs_and_scores.update(self.get_salient_docs(query, **kwargs))
         return self._get_rescored_docs(docs_and_scores)
 
     @override
@@ -152,13 +162,17 @@ class TimeWeightedVectorStoreRetriever(BaseRetriever):
         query: str,
         *,
         run_manager: AsyncCallbackManagerForRetrieverRun,
+        **kwargs: Any,
     ) -> list[Document]:
-        docs_and_scores = {
-            doc.metadata["buffer_idx"]: (doc, self.default_salience)
-            for doc in self.memory_stream[-self.k :]
-        }
+        search_kwargs = self.search_kwargs | kwargs
+        docs_and_scores: dict[int, tuple[Document, float | None]] = {}
+        if search_kwargs.get("filter") is None:
+            docs_and_scores = {
+                doc.metadata["buffer_idx"]: (doc, self.default_salience)
+                for doc in self.memory_stream[-self.k :]
+            }
         # If a doc is considered salient, update the salience score
-        docs_and_scores.update(await self.aget_salient_docs(query))
+        docs_and_scores.update(await self.aget_salient_docs(query, **kwargs))
         return self._get_rescored_docs(docs_and_scores)
 
     def add_documents(self, documents: list[Document], **kwargs: Any) -> list[str]:
