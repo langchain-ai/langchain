@@ -215,8 +215,13 @@ class InMemoryRateLimiter(BaseRateLimiter):
         if not blocking:
             return self._consume()
 
+        sleep_interval = (
+            min(self.check_every_n_seconds, 1.0 / self.requests_per_second)
+            if self.requests_per_second > 0
+            else self.check_every_n_seconds
+        )
         while not self._consume():
-            time.sleep(self.check_every_n_seconds)
+            time.sleep(sleep_interval)
 
         return True
 
@@ -241,6 +246,11 @@ class InMemoryRateLimiter(BaseRateLimiter):
         if not blocking:
             return self._consume()
 
+        sleep_interval = (
+            min(self.check_every_n_seconds, 1.0 / self.requests_per_second)
+            if self.requests_per_second > 0
+            else self.check_every_n_seconds
+        )
         while not self._consume():  # noqa: ASYNC110
             # This code ignores the ASYNC110 warning which is a false positive in this
             # case.
@@ -248,7 +258,7 @@ class InMemoryRateLimiter(BaseRateLimiter):
             # since the tokens are managed by the rate limiter itself.
             # It needs to wake up to re-fill the tokens.
             # https://docs.astral.sh/ruff/rules/async-busy-wait/
-            await asyncio.sleep(self.check_every_n_seconds)
+            await asyncio.sleep(sleep_interval)
         return True
 
 
