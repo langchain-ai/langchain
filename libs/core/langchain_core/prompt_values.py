@@ -10,7 +10,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from typing import Any, Literal, cast
 
-from typing_extensions import TypedDict
+from typing_extensions import TypedDict, override
 
 from langchain_core.load.serializable import Serializable
 from langchain_core.messages import (
@@ -29,11 +29,13 @@ class PromptValue(Serializable, ABC):
     """
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         """Return `True` as this class is serializable."""
         return True
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 
@@ -60,6 +62,7 @@ class StringPromptValue(PromptValue):
     type: Literal["StringPromptValue"] = "StringPromptValue"
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 
@@ -68,10 +71,12 @@ class StringPromptValue(PromptValue):
         """
         return ["langchain", "prompts", "base"]
 
+    @override
     def to_string(self) -> str:
         """Return prompt as string."""
         return self.text
 
+    @override
     def to_messages(self) -> list[BaseMessage]:
         """Return prompt as messages."""
         return [HumanMessage(content=self.text)]
@@ -86,15 +91,18 @@ class ChatPromptValue(PromptValue):
     messages: Sequence[BaseMessage]
     """List of messages."""
 
+    @override
     def to_string(self) -> str:
         """Return prompt as string."""
         return get_buffer_string(self.messages)
 
+    @override
     def to_messages(self) -> list[BaseMessage]:
         """Return prompt as a list of messages."""
         return list(self.messages)
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 
@@ -140,10 +148,12 @@ class ImagePromptValue(PromptValue):
 
     type: Literal["ImagePromptValue"] = "ImagePromptValue"
 
+    @override
     def to_string(self) -> str:
         """Return prompt (image URL) as string."""
         return self.image_url.get("url", "")
 
+    @override
     def to_messages(self) -> list[BaseMessage]:
         """Return prompt (image URL) as messages."""
         return [HumanMessage(content=[cast("dict[str, Any]", self.image_url)])]

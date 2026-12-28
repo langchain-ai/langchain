@@ -50,7 +50,7 @@ class TestChatOpenRouter(ChatModelIntegrationTests):
         return "openai/gpt-4.1-mini"
 
 
-AUDIO_MODEL = "google/gemini-2.5-flash"
+AUDIO_MODEL = "google/gemini-3.5-flash-lite"
 REASONING_MODEL = "openai/gpt-5-nano"
 
 

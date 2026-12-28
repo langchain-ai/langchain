@@ -55,6 +55,7 @@ from langchain_core.utils._gateway import (
     langsmith_gateway,
 )
 from langchain_core.utils.pydantic import PYDANTIC_VERSION
+from openai._models import construct_type
 from openai.types.responses import (
     ResponseApplyPatchToolCall,
     ResponseApplyPatchToolCallOutput,
@@ -77,6 +78,7 @@ from openai.types.responses.response_function_web_search import (
 from openai.types.responses.response_output_refusal import ResponseOutputRefusal
 from openai.types.responses.response_output_text import ResponseOutputText
 from openai.types.responses.response_reasoning_item import Summary
+from openai.types.responses.response_stream_event import ResponseStreamEvent
 from openai.types.responses.response_usage import (
     InputTokensDetails,
     OutputTokensDetails,
@@ -164,7 +166,7 @@ def test_profile() -> None:
     assert model.profile
     assert not model.profile["structured_output"]
 
-    model = ChatOpenAI(model="gpt-5")
+    model = ChatOpenAI(model="gpt-5.4")
     assert model.profile
     assert model.profile["structured_output"]
     assert model.profile["tool_calling"]
@@ -174,31 +176,22 @@ def test_profile() -> None:
     assert not model.profile["tool_calling"]
 
     # Test we didn't mutate
-    model = ChatOpenAI(model="gpt-5")
+    model = ChatOpenAI(model="gpt-5.4")
     assert model.profile
     assert model.profile["tool_calling"]
 
     # Test passing in profile
-    model = ChatOpenAI(model="gpt-5", profile={"tool_calling": False})
+    model = ChatOpenAI(model="gpt-5.4", profile={"tool_calling": False})
     assert model.profile == {"tool_calling": False}
 
-    # Test overrides for gpt-5 input tokens
-    model = ChatOpenAI(model="gpt-5")
+    # Test overrides for gpt-5.2 input tokens
+    model = ChatOpenAI(model="gpt-5.2")
+    assert model.profile
     assert model.profile["max_input_tokens"] == 272_000
 
 
-def test_gpt_5_reasoning_effort_levels() -> None:
-    """GPT-5 and GPT-5.1 predate `xhigh`, and GPT-5 supports `minimal`."""
-    for model_name in ("gpt-5", "gpt-5-mini", "gpt-5-nano"):
-        model = ChatOpenAI(model=model_name)
-        assert model.profile
-        assert model.profile["reasoning_effort_levels"] == [
-            "minimal",
-            "low",
-            "medium",
-            "high",
-        ]
-
+def test_gpt_5_1_reasoning_effort_levels() -> None:
+    """GPT-5.1 predates `xhigh`."""
     model = ChatOpenAI(model="gpt-5.1")
     assert model.profile
     assert model.profile["reasoning_effort_levels"] == ["none", "low", "medium", "high"]
@@ -880,6 +873,8 @@ def test_openai_stream_surfaces_gateway_metadata(
         model=OPENAI_TEST_MODEL,
         api_key="lsv2_pt_example",  # type: ignore[arg-type]
         use_responses_api=use_responses_api,
+        # `_RESPONSES_API_STREAM` stops without `response.completed`.
+        require_finish_signal=False,
     )
     mock_client = MagicMock()
     mock_resp = MagicMock()
@@ -914,6 +909,8 @@ async def test_openai_astream_surfaces_gateway_metadata(
         model=OPENAI_TEST_MODEL,
         api_key="lsv2_pt_example",  # type: ignore[arg-type]
         use_responses_api=use_responses_api,
+        # `_RESPONSES_API_STREAM` stops without `response.completed`.
+        require_finish_signal=False,
     )
     mock_client = AsyncMock()
     mock_resp = MagicMock()
@@ -4696,6 +4693,130 @@ def test_gpt_6_tools_use_responses_api() -> None:
     assert "messages" not in payload
 
 
+def _list_pods(namespace: str, field_selector: str | None = None) -> str:
+    """List pods, optionally filtered by a field selector."""
+    return namespace
+
+
+def _function_tools(payload: dict) -> list[dict]:
+    return [tool for tool in payload["tools"] if tool["type"] == "function"]
+
+
+def test_responses_api_sends_unset_strict_as_false() -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+    bound = llm.bind_tools([_list_pods])
+    assert isinstance(bound, RunnableBinding)
+
+    payload = llm._get_request_payload([HumanMessage("hi")], **bound.kwargs)
+
+    assert [tool["strict"] for tool in _function_tools(payload)] == [False]
+
+
+@pytest.mark.parametrize("strict", [True, False])
+def test_responses_api_keeps_explicit_strict(strict: bool) -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+    bound = llm.bind_tools([_list_pods], strict=strict)
+    assert isinstance(bound, RunnableBinding)
+
+    payload = llm._get_request_payload([HumanMessage("hi")], **bound.kwargs)
+
+    assert [tool["strict"] for tool in _function_tools(payload)] == [strict]
+
+
+def test_responses_api_defaults_strict_on_responses_format_tools() -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+    tools = [
+        {"type": "function", "name": "a", "parameters": {"type": "object"}},
+        {
+            "type": "function",
+            "name": "b",
+            "parameters": {"type": "object"},
+            "strict": True,
+        },
+        {"type": "web_search"},
+    ]
+
+    payload = llm._get_request_payload([HumanMessage("hi")], tools=tools)
+
+    assert payload["tools"] == [
+        {
+            "type": "function",
+            "name": "a",
+            "parameters": {"type": "object"},
+            "strict": False,
+        },
+        tools[1],
+        {"type": "web_search"},
+    ]
+
+
+def test_responses_api_treats_strict_none_as_unset() -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+    tools = [
+        {
+            "type": "function",
+            "function": {"name": "a", "parameters": {"type": "object"}},
+            "strict": None,
+        },
+        {
+            "type": "function",
+            "name": "b",
+            "parameters": {"type": "object"},
+            "strict": None,
+        },
+    ]
+
+    payload = llm._get_request_payload([HumanMessage("hi")], tools=tools)
+
+    assert [tool["strict"] for tool in _function_tools(payload)] == [False, False]
+
+
+def _structured_output_payload(llm: ChatOpenAI, **kwargs: Any) -> dict:
+    structured = llm.with_structured_output(
+        GenerateUsername, method="function_calling", **kwargs
+    )
+    bound = structured.first  # type: ignore[attr-defined]
+    assert isinstance(bound, RunnableBinding)
+    return llm._get_request_payload([HumanMessage("hi")], **bound.kwargs)
+
+
+def test_responses_api_structured_output_leaves_unset_strict_out() -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+
+    payload = _structured_output_payload(llm)
+
+    assert "strict" not in _function_tools(payload)[0]
+    assert "_leave_strict_unset" not in payload
+
+
+@pytest.mark.parametrize("strict", [True, False])
+def test_responses_api_structured_output_keeps_explicit_strict(strict: bool) -> None:
+    llm = ChatOpenAI(model="gpt-6-astra", use_responses_api=True)
+
+    payload = _structured_output_payload(llm, strict=strict)
+
+    assert _function_tools(payload)[0]["strict"] is strict
+
+
+def test_chat_completions_structured_output_drops_private_kwarg() -> None:
+    llm = ChatOpenAI(model="gpt-4.1", use_responses_api=False)
+
+    payload = _structured_output_payload(llm)
+
+    assert "_leave_strict_unset" not in payload
+    assert "strict" not in payload["tools"][0]["function"]
+
+
+def test_chat_completions_leaves_unset_strict_out() -> None:
+    llm = ChatOpenAI(model="gpt-4.1", use_responses_api=False)
+    bound = llm.bind_tools([_list_pods])
+    assert isinstance(bound, RunnableBinding)
+
+    payload = llm._get_request_payload([HumanMessage("hi")], **bound.kwargs)
+
+    assert "strict" not in payload["tools"][0]["function"]
+
+
 @pytest.mark.parametrize("use_responses_api", [False, True])
 def test_gpt_5_1_temperature_with_reasoning_effort_none(
     use_responses_api: bool,
@@ -5959,6 +6080,153 @@ def test_configuration_update_block_without_text() -> None:
         "type": "configuration_update",
         "reasoning": {"effort": "low"},
     }
+
+
+_PERSISTENT_REASONING = {"experimental": {"persistent": {"deadline": "24h"}}}
+
+_PERSISTENT_REASONING_ITEMS: list[dict[str, Any]] = [
+    {
+        "type": "reasoning_deadline",
+        "id": "rd_1",
+        "deadline": "2026-12-08T14:00:00Z",
+        "reason": "activated",
+    },
+    {
+        "type": "current_time_reminder",
+        "id": "ctr_1",
+        "current_time": "2026-12-07T14:00:00Z",
+    },
+    {"type": "clock_call", "id": "cc_1", "call_id": "call_1"},
+    {
+        "type": "clock_call_output",
+        "id": "cco_1",
+        "call_id": "call_1",
+        "output": "2026-12-07T14:20:00Z",
+    },
+]
+
+
+def _persistent_reasoning_response() -> Response:
+    """Build a response the way the SDK does, without requiring its newest types."""
+    value = {
+        "id": "resp_123",
+        "object": "response",
+        "created_at": 1234567890,
+        "model": "gpt-6.3-astra",
+        "status": "completed",
+        "parallel_tool_calls": True,
+        "tool_choice": "auto",
+        "tools": [{"type": "clock"}],
+        "output": [
+            *copy.deepcopy(_PERSISTENT_REASONING_ITEMS),
+            {
+                "type": "message",
+                "id": "msg_1",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                    {"type": "output_text", "text": "Done.", "annotations": []}
+                ],
+            },
+        ],
+    }
+    return cast(Response, construct_type(type_=Response, value=value))
+
+
+def test_persistent_reasoning_items_replayed_with_store_false() -> None:
+    """Timing items are kept and sent back in order for stateless continuation."""
+    result = _construct_lc_result_from_responses_api(_persistent_reasoning_response())
+    ai_message = cast(AIMessage, result.generations[0].message)
+
+    assert ai_message.content[:4] == _PERSISTENT_REASONING_ITEMS
+    assert ai_message.tool_calls == []
+
+    llm = ChatOpenAI(
+        model="gpt-6.3-astra", store=False, reasoning=_PERSISTENT_REASONING
+    )
+    payload = llm._get_request_payload(
+        [HumanMessage("Plan the season."), ai_message, HumanMessage("Add a bye week.")],
+        tools=[{"type": "clock"}],
+    )
+
+    assert payload["reasoning"] == _PERSISTENT_REASONING
+    assert payload["tools"] == [{"type": "clock"}]
+    assert payload["input"][1:5] == _PERSISTENT_REASONING_ITEMS
+    assert payload["input"][5]["role"] == "assistant"
+
+
+def test_persistent_reasoning_items_v1_round_trip() -> None:
+    """With `output_version="v1"` the items survive as `non_standard` blocks."""
+    result = _construct_lc_result_from_responses_api(
+        _persistent_reasoning_response(), output_version="v1"
+    )
+    ai_message = cast(AIMessage, result.generations[0].message)
+
+    non_standard_values = [
+        cast(types.NonStandardContentBlock, block)["value"]
+        for block in ai_message.content_blocks
+        if block["type"] == "non_standard"
+    ]
+    assert non_standard_values == _PERSISTENT_REASONING_ITEMS
+
+    llm = ChatOpenAI(
+        model="gpt-6.3-astra",
+        store=False,
+        reasoning=_PERSISTENT_REASONING,
+        output_version="v1",
+    )
+    payload = llm._get_request_payload([HumanMessage("Plan the season."), ai_message])
+
+    assert payload["input"][1:5] == _PERSISTENT_REASONING_ITEMS
+
+
+@pytest.mark.parametrize("item", _PERSISTENT_REASONING_ITEMS)
+def test_persistent_reasoning_item_streamed(item: dict[str, Any]) -> None:
+    """Streamed timing items are emitted as content blocks rather than dropped."""
+    chunk = construct_type(
+        type_=ResponseStreamEvent,
+        value={
+            "type": "response.output_item.done",
+            "output_index": 0,
+            "sequence_number": 1,
+            "item": item,
+        },
+    )
+
+    _, _, _, generation_chunk = _convert_responses_chunk_to_generation_chunk(
+        chunk,
+        current_index=-1,
+        current_output_index=-1,
+        current_sub_index=-1,
+    )
+
+    assert generation_chunk is not None
+    assert generation_chunk.message.content == [{**item, "index": 0}]
+
+
+def test_persistent_reasoning_renewal_after_tool_result() -> None:
+    """A `configuration_update`-only message after a tool result adds just that item.
+
+    The API renews the deadline mid-turn only when the update follows the tool
+    result in the same input, without starting a new user turn.
+    """
+    renewal = {"type": "configuration_update", "reasoning": _PERSISTENT_REASONING}
+    llm = ChatOpenAI(model="gpt-6.3-astra", reasoning=_PERSISTENT_REASONING)
+    payload = llm._get_request_payload(
+        [
+            HumanMessage("Plan the season."),
+            AIMessage(
+                "",
+                tool_calls=[{"name": "check", "args": {}, "id": "call_9"}],
+                response_metadata={"id": "resp_123"},
+            ),
+            ToolMessage("ok", tool_call_id="call_9"),
+            HumanMessage([renewal]),
+        ]
+    )
+
+    assert payload["input"][-2]["type"] == "function_call_output"
+    assert payload["input"][-1] == renewal
 
 
 class _RefusalSchema(BaseModel):

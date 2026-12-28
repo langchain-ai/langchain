@@ -16,13 +16,14 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
-version = "1.8.0"
+version = "1.8.3"
 requires-python = ">=3.11.0,<4.0.0"
 dependencies = [
-    "langchain-core>=1.7.6,<2.0.0",
+    "langchain-core>=1.9.4,<2.0.0",
     "fireworks-ai>=1.2.0a71",
     "openai>=2.0.0",
     "requests>=2.0.0",
@@ -54,10 +55,10 @@ test = [
     "langchain>=1.4.3,<2.0.0",
 ]
 test_integration = []
-lint = ["ruff>=0.13.1,<0.14.0"]
+lint = ["ruff>=0.17.8,<0.18.0"]
 dev = []
 typing = [
-    "mypy>=2.1.0,<2.2.0",
+    "mypy>=2.5.0,<2.6.0",
     "types-requests>=2.0.0,<3.0.0",
 ]
 

@@ -12,6 +12,7 @@ from typing_extensions import override
 from langchain.agents.factory import _wrap_trace_kwargs, create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
+    ModelRequest,
     TracePolicy,
     configure_trace_policy,
     omit_payload,
@@ -122,6 +123,66 @@ def test_configure_none_clears_global() -> None:
     assert "messages" in recorded
 
 
+class _CaptureModelNode(BaseTracer):
+    """Tracer that records what the `model` node and the chat model inside it report."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.inputs: Any = None
+        self.outputs: Any = None
+        self.llm_inputs: Any = None
+
+    def _persist_run(self, run: Run) -> None:
+        pass
+
+    def _on_chain_start(self, run: Run) -> None:
+        if run.name == "model":
+            self.inputs = run.inputs
+
+    def _on_chain_end(self, run: Run) -> None:
+        if run.name == "model":
+            self.outputs = run.outputs
+
+    def _on_llm_start(self, run: Run) -> None:
+        self.llm_inputs = run.inputs
+
+
+def test_tracing_records_model_node_payload_by_default() -> None:
+    agent = create_agent(model=FakeToolCallingModel())
+    capture = _CaptureModelNode()
+
+    agent.invoke({"messages": [HumanMessage("hi")]}, {"callbacks": [capture]})
+
+    assert [m.content for m in capture.inputs["messages"]] == ["hi"]
+    assert capture.outputs
+
+
+def test_global_default_applies_to_model_node() -> None:
+    configure_trace_policy(TracePolicy(process_inputs=omit_payload, process_outputs=omit_payload))
+    agent = create_agent(model=FakeToolCallingModel())
+    capture = _CaptureModelNode()
+
+    result = agent.invoke({"messages": [HumanMessage("hi")]}, {"callbacks": [capture]})
+
+    assert capture.inputs == {}
+    assert capture.outputs == {}
+    # Only the node span's payload is shaped: the chat model run inside it still
+    # records the conversation, and the agent's result is unaffected.
+    assert capture.llm_inputs == {"prompts": ["Human: hi"]}
+    assert [m.content for m in result["messages"]] == ["hi", "hi"]
+
+
+def test_configure_after_create_agent_applies_to_model_node() -> None:
+    agent = create_agent(model=FakeToolCallingModel())
+    configure_trace_policy(TracePolicy(process_inputs=omit_payload))
+    capture = _CaptureModelNode()
+
+    agent.invoke({"messages": [HumanMessage("hi")]}, {"callbacks": [capture]})
+
+    assert capture.inputs == {}
+    assert capture.outputs
+
+
 def test_wrap_trace_kwargs_composes_scrub_baseline() -> None:
     seen: dict[str, Any] = {}
 
@@ -145,15 +206,22 @@ def test_wrap_trace_kwargs_omit_drops_everything() -> None:
         trace_policy = TracePolicy(process_inputs=omit_payload)
 
     process = _wrap_trace_kwargs(MW())["process_inputs"]
-    assert process({"request": {"x": 1}, "handler": lambda: None}) == {}
+    # An omitted request can be traced even when reading its fields would fail.
+    request = object.__new__(ModelRequest)
+    assert process({"request": request, "handler": lambda: None}) == {}
 
 
 def test_wrap_trace_kwargs_inherits_global() -> None:
-    configure_trace_policy(TracePolicy(process_inputs=omit_payload))
-
     class MW(AgentMiddleware):
         pass
 
-    # no middleware policy -> wrap hook inherits the global, still after the baseline
     process = _wrap_trace_kwargs(MW())["process_inputs"]
-    assert process({"request": {"x": 1}, "handler": lambda: None}) == {}
+    request = ModelRequest(model=FakeToolCallingModel(), messages=[])
+    inputs = {"request": request, "handler": lambda: None}
+    configure_trace_policy(TracePolicy(process_inputs=omit_payload))
+    assert process(inputs) == {}
+    configure_trace_policy(None)
+    restored = process(inputs)
+    assert "handler" not in restored
+    assert "runtime" not in restored["request"]
+    assert restored["request"]["messages"] == []

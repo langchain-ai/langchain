@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
+from typing_extensions import override
 
 from langchain_core.messages import AIMessage
 from langchain_core.messages.tool import ToolCall
@@ -20,6 +21,7 @@ class MockTracerCore(_TracerCore):
     def __init__(self) -> None:
         super().__init__()
 
+    @override
     def _persist_run(self, run: Run) -> None:
         """Mock implementation of _persist_run."""
 

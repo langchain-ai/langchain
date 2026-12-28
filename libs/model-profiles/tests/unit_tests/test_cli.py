@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 import pytest
 from langchain_core.language_models.model_profile import ModelProfile
 
+from langchain_model_profiles._summary import extract_profiles
 from langchain_model_profiles.cli import (
     _model_data_to_profile,
     _warn_undeclared_profile_keys,
@@ -176,10 +177,10 @@ def test_refresh_aborts_when_user_declines_external_directory(
     assert not profiles_file.exists()
 
 
-def test_refresh_includes_models_defined_only_in_augmentations(
+def test_refresh_includes_custom_models(
     tmp_path: Path, mock_models_dev_response: dict[str, Any]
 ) -> None:
-    """Ensure models that only exist in augmentations are emitted."""
+    """Ensure `custom_models` entries are emitted without models.dev data."""
     data_dir = tmp_path / "data"
     data_dir.mkdir()
 
@@ -187,7 +188,7 @@ def test_refresh_includes_models_defined_only_in_augmentations(
     aug_file.write_text("""
 provider = "anthropic"
 
-[overrides."custom-offline-model"]
+[custom_models."custom-offline-model"]
 structured_output = true
 pdf_inputs = true
 max_input_tokens = 123
@@ -217,6 +218,51 @@ max_input_tokens = 123
     assert "custom-offline-model" in module._PROFILES
     assert module._PROFILES["custom-offline-model"]["structured_output"] is True
     assert module._PROFILES["custom-offline-model"]["max_input_tokens"] == 123
+
+
+def test_refresh_skips_overrides_for_models_missing_upstream(
+    tmp_path: Path,
+    mock_models_dev_response: dict[str, Any],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Overrides for models models.dev no longer lists are dropped, not stubbed."""
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+
+    (data_dir / "profile_augmentations.toml").write_text("""
+provider = "anthropic"
+
+[overrides]
+pdf_inputs = true
+
+[overrides."claude-3-opus"]
+structured_output = true
+
+[overrides."retired-model"]
+max_input_tokens = 123
+""")
+
+    mock_response = Mock()
+    mock_response.json.return_value = mock_models_dev_response
+    mock_response.raise_for_status = Mock()
+
+    with (
+        patch("langchain_model_profiles.cli.httpx.get", return_value=mock_response),
+        patch("builtins.input", return_value="y"),
+    ):
+        refresh("anthropic", data_dir)
+
+    spec = importlib.util.spec_from_file_location(
+        "generated_profiles_orphaned", data_dir / "_profiles.py"
+    )
+    assert spec
+    assert spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    assert "retired-model" not in module._PROFILES
+    assert module._PROFILES["claude-3-opus"]["structured_output"] is True
+    assert "retired-model" in capsys.readouterr().err
 
 
 def test_refresh_generates_sorted_profiles(
@@ -285,6 +331,10 @@ def test_model_data_to_profile_captures_all_models_dev_fields() -> None:
         "last_updated": "2025-07-01",
         "open_weights": False,
         "reasoning": True,
+        "reasoning_options": [
+            {"type": "toggle"},
+            {"type": "effort", "values": [None, "low", "default", "ultra"]},
+        ],
         "tool_call": True,
         "tool_choice": True,
         "structured_output": True,
@@ -311,6 +361,8 @@ def test_model_data_to_profile_captures_all_models_dev_fields() -> None:
 
     # Capabilities
     assert profile["reasoning_output"] is True
+    assert profile["reasoning_effort_levels"] == ["low", "default", "ultra"]
+    assert "reasoning_effort_default" not in profile
     assert profile["tool_calling"] is True
     assert profile["tool_choice"] is True
     assert profile["structured_output"] is True
@@ -336,7 +388,26 @@ def test_model_data_to_profile_omits_absent_fields() -> None:
     assert "knowledge_cutoff" not in profile
     assert "cost_input" not in profile
     assert "interleaved" not in profile
+    assert "reasoning_effort_levels" not in profile
     assert None not in profile.values()
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"type": "effort", "values": ["low"]},
+        [None, {"type": "effort"}],
+        [{"type": "effort", "values": "low"}],
+        [{"type": "effort", "values": [None]}],
+        [{"type": "effort", "values": ["low", 1]}],
+        [{"type": "effort", "values": ["low", ""]}],
+        [{"type": "toggle"}, {"type": "budget_tokens", "max": 4096}],
+    ],
+)
+def test_ignores_unusable_reasoning_options(options: object) -> None:
+    """Ignore malformed or non-effort options."""
+    profile = _model_data_to_profile({"reasoning_options": options})
+    assert "reasoning_effort_levels" not in profile
 
 
 def test_model_data_to_profile_text_modalities() -> None:
@@ -390,6 +461,7 @@ def test_model_data_to_profile_keys_subset_of_model_profile() -> None:
         "image_tool_message": True,
         "pdf_tool_message": True,
         "pdf_inputs": True,
+        "reasoning_options": [{"type": "effort", "values": ["high"]}],
         "limit": {"context": 100000, "output": 4096},
         "modalities": {
             "input": ["text", "image", "audio", "video", "pdf"],
@@ -468,3 +540,181 @@ class TestWarnUndeclaredProfileKeys:
             side_effect=TypeError("broken"),
         ):
             _warn_undeclared_profile_keys(profiles)
+
+
+@pytest.mark.parametrize(
+    "cache",
+    [
+        None,
+        False,
+        {"implicit": True},
+        {
+            "explicit": {
+                "ttl": ["5m", "1h"],
+                "min_tokens": 4096,
+                "max_breakpoints": 4,
+                "targets": ["messages"],
+            }
+        },
+    ],
+)
+def test_refresh_supplements_v1_with_v2_cache(
+    tmp_path: Path, mock_models_dev_response: dict[str, Any], cache: object
+) -> None:
+    """Only cache metadata is taken from v2, preserving false and unknown."""
+    v1 = Mock()
+    v1.json.return_value = mock_models_dev_response
+    v2 = Mock()
+    v2.json.return_value = {
+        "anthropic": {
+            "models": {
+                "claude-3-opus": {
+                    "name": "Not the v1 name",
+                    "capabilities": {"cache": cache},
+                },
+                "v2-only": {"capabilities": {"cache": {"implicit": True}}},
+            }
+        }
+    }
+    with (
+        patch("langchain_model_profiles.cli.httpx.get", side_effect=[v1, v2]),
+        patch("builtins.input", return_value="y"),
+    ):
+        refresh("anthropic", tmp_path)
+    spec = importlib.util.spec_from_file_location(
+        "cache_profiles", tmp_path / "_profiles.py"
+    )
+    assert spec
+    assert spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    profile = module._PROFILES["claude-3-opus"]
+    assert profile["name"] == "Claude 3 Opus"
+    if cache is None:
+        assert "cache" not in profile
+    else:
+        assert profile["cache"] == cache
+    assert "cache" not in module._PROFILES["claude-3-sonnet"]
+    assert "v2-only" not in module._PROFILES
+
+
+def test_refresh_cache_override_precedence(
+    tmp_path: Path, mock_models_dev_response: dict[str, Any]
+) -> None:
+    """Provider/model overrides win, including models absent from v1."""
+    (tmp_path / "profile_augmentations.toml").write_text("""
+[overrides.cache.explicit]
+ttl = ["1h"]
+[overrides."claude-3-opus"]
+cache = false
+[custom_models."v2-only"]
+name = "Local model"
+""")
+    v1 = Mock()
+    v1.json.return_value = mock_models_dev_response
+    v2 = Mock()
+    v2.json.return_value = {
+        "anthropic": {
+            "models": {
+                model: {"capabilities": {"cache": {"implicit": True}}}
+                for model in ("claude-3-opus", "v2-only")
+            }
+        }
+    }
+    with (
+        patch("langchain_model_profiles.cli.httpx.get", side_effect=[v1, v2]),
+        patch("builtins.input", return_value="y"),
+    ):
+        refresh("anthropic", tmp_path)
+    spec = importlib.util.spec_from_file_location(
+        "cache_overrides", tmp_path / "_profiles.py"
+    )
+    assert spec
+    assert spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module._PROFILES["claude-3-opus"]["cache"] is False
+    assert module._PROFILES["claude-3-sonnet"]["cache"] == {"explicit": {"ttl": ["1h"]}}
+    assert module._PROFILES["v2-only"] == {
+        "cache": {"explicit": {"ttl": ["1h"]}},
+        "name": "Local model",
+    }
+
+
+def test_refresh_effort_override_precedence(tmp_path: Path) -> None:
+    """Warn when a model clears provider levels but retains a default."""
+    (tmp_path / "profile_augmentations.toml").write_text("""
+[overrides]
+reasoning_effort_levels = ["high"]
+[overrides.a]
+reasoning_effort_levels = []
+reasoning_effort_default = "medium"
+""")
+    model = {"reasoning_options": [{"type": "effort", "values": ["low"]}]}
+    data = {"test": {"models": {"a": model, "b": model}}}
+    with (
+        patch("langchain_model_profiles.cli._download_data", side_effect=[data, {}]),
+        patch("builtins.input", return_value="y"),
+        pytest.warns(UserWarning, match="a: reasoning_effort_default.*levels"),
+    ):
+        refresh("test", tmp_path)
+
+    profiles = extract_profiles((tmp_path / "_profiles.py").read_text())
+    assert profiles["a"]["reasoning_effort_levels"] == []
+    assert profiles["a"]["reasoning_effort_default"] == "medium"
+    assert profiles["b"]["reasoning_effort_levels"] == ["high"]
+
+
+def test_refresh_preserves_output_on_v2_failure(
+    tmp_path: Path, mock_models_dev_response: dict[str, Any]
+) -> None:
+    """A failed supplemental download must not erase existing cache metadata."""
+    import httpx
+
+    output = tmp_path / "_profiles.py"
+    output.write_text("original")
+    v1 = Mock()
+    v1.json.return_value = mock_models_dev_response
+    with (
+        patch(
+            "langchain_model_profiles.cli.httpx.get",
+            side_effect=[v1, httpx.TimeoutException("timeout")],
+        ),
+        patch("builtins.input", return_value="y"),
+        pytest.raises(SystemExit),
+    ):
+        refresh("anthropic", tmp_path)
+    assert output.read_text() == "original"
+
+
+def test_refresh_normalizes_cache_after_overrides(
+    tmp_path: Path, mock_models_dev_response: dict[str, Any]
+) -> None:
+    """Malformed local overrides are sanitized before the module is written."""
+    (tmp_path / "profile_augmentations.toml").write_text("""
+[overrides."claude-3-opus".cache.explicit]
+ttl = ["forever"]
+min_tokens = true
+targets = ["tool_results"]
+""")
+    response = Mock()
+    response.json.return_value = mock_models_dev_response
+    with (
+        patch("langchain_model_profiles.cli.httpx.get", return_value=response),
+        patch("builtins.input", return_value="y"),
+        pytest.warns(
+            UserWarning,
+            match=r"claude-3-opus: cache.explicit.ttl, cache.explicit.min_tokens",
+        ),
+    ):
+        refresh("anthropic", tmp_path)
+    spec = importlib.util.spec_from_file_location(
+        "normalized_cache", tmp_path / "_profiles.py"
+    )
+    assert spec
+    assert spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module._PROFILES["claude-3-opus"]["cache"] == {
+        "explicit": {"targets": ["tool_results"]}
+    }

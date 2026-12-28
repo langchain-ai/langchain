@@ -3,6 +3,12 @@
 Tag internal calls with `internal_call_metadata()` and declare
 `transformers = (InternalCallTransformer,)` on the middleware class to keep
 them out of `run.messages`. Both APIs are public for third-party middleware.
+
+!!! warning "Deprecated"
+    Both APIs only affect event streaming (`stream_events(version="v3")`). They
+    were deprecated in langchain 1.7.0 and will be removed in 1.8.0. To keep a
+    model call out of the stream, tag its config with
+    `langgraph.constants.TAG_NOSTREAM` instead.
 """
 
 from __future__ import annotations
@@ -10,6 +16,7 @@ from __future__ import annotations
 import secrets
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from langchain_core._api import warn_deprecated
 from langchain_core.messages import BaseMessage
 from langgraph.stream import StreamTransformer
 
@@ -31,13 +38,38 @@ from `run.messages`.
 """
 
 
+_TAG_NOSTREAM_ADVICE = (
+    "To keep a model call out of the stream, tag its config with "
+    "`langgraph.constants.TAG_NOSTREAM` instead. Migration guide: "
+    "https://docs.langchain.com/oss/python/migrate/event-streaming"
+)
+
+
+def _internal_call_metadata() -> dict[str, Any]:
+    """Same as `internal_call_metadata()`, for langchain's own middleware, without the warning."""
+    return {INTERNAL_CALL_METADATA_KEY: _INTERNAL_CALL_TOKEN}
+
+
 def internal_call_metadata() -> dict[str, Any]:
     """Return metadata that marks a model call as internal to middleware.
+
+    !!! warning "Deprecated"
+        Deprecated since langchain 1.7.0 and will be removed in 1.8.0. Tag the
+        model call's config with `langgraph.constants.TAG_NOSTREAM` instead.
 
     Returns:
         A mapping to merge into a model call's `config["metadata"]`.
     """
-    return {INTERNAL_CALL_METADATA_KEY: _INTERNAL_CALL_TOKEN}
+    warn_deprecated(
+        since="1.7.0",
+        removal="1.8.0",
+        message=(
+            "`internal_call_metadata()` was deprecated in langchain 1.7.0 and will be "
+            f"removed in 1.8.0. {_TAG_NOSTREAM_ADVICE}"
+        ),
+        stacklevel=3,
+    )
+    return _internal_call_metadata()
 
 
 class InternalCallTransformer(StreamTransformer):
@@ -51,6 +83,10 @@ class InternalCallTransformer(StreamTransformer):
     The mutated events are then dropped from the raw log.
 
     Only events within this transformer's scope are modified.
+
+    !!! warning "Deprecated"
+        Deprecated since langchain 1.7.0 and will be removed in 1.8.0. Tag the
+        model call's config with `langgraph.constants.TAG_NOSTREAM` instead.
     """
 
     before_builtins: ClassVar[bool] = True
@@ -62,6 +98,15 @@ class InternalCallTransformer(StreamTransformer):
         Args:
             scope: The namespace tuple the owning mux is scoped to.
         """
+        warn_deprecated(
+            since="1.7.0",
+            removal="1.8.0",
+            message=(
+                "`InternalCallTransformer` was deprecated in langchain 1.7.0 and will be "
+                f"removed in 1.8.0. {_TAG_NOSTREAM_ADVICE}"
+            ),
+            stacklevel=3,
+        )
         super().__init__(scope)
         self._scope_list: list[str] = list(scope)
 

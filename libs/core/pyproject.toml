@@ -16,19 +16,21 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 
-version = "1.8.4"
+version = "1.9.7"
 requires-python = ">=3.11.0,<4.0.0"
 dependencies = [
-    "langsmith>=0.14.9,<1.0.0",
+    "langsmith>=0.16.12,<1.0.0",
     "httpx>=0.23.0",
     # Remove once our minimum httpx version requires certifi>=2026.10.19.
     "certifi>=2026.10.19",
     "tenacity!=8.4.0,>=8.1.0",
     "jsonpatch>=1.33.0",
+    "jsonpointer>=1.9",
     "PyYAML>=5.3.0",
     "typing-extensions>=4.7.0",
     "packaging>=23.2.0",
@@ -48,9 +50,9 @@ Slack = "https://www.langchain.com/join-community"
 Reddit = "https://www.reddit.com/r/LangChain/"
 
 [dependency-groups]
-lint = ["ruff>=0.15.0,<0.18.0"]
+lint = ["ruff>=0.17.6,<0.18.0"]
 typing = [
-    "mypy>=2.1.0,<2.5.0",
+    "mypy>=2.5.0,<2.6.0",
     "types-pyyaml>=6.0.12.2,<7.0.0.0",
     "types-requests>=2.28.11.5,<3.0.0.0",
     "langchain-text-splitters>=1.0.0,<2.0.0",

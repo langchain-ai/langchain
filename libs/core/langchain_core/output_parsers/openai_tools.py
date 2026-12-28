@@ -8,6 +8,7 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, SkipValidation, ValidationError
 from pydantic.v1 import BaseModel as BaseModelV1
+from typing_extensions import override
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import AIMessage, InvalidToolCall
@@ -163,6 +164,7 @@ class JsonOutputToolsParser(BaseCumulativeTransformOutputParser[Any]):
     If no tool calls are found, `None` will be returned.
     """
 
+    @override
     def parse_result(self, result: list[Generation], *, partial: bool = False) -> Any:
         """Parse the result of an LLM call to a list of tool calls.
 
@@ -212,6 +214,7 @@ class JsonOutputToolsParser(BaseCumulativeTransformOutputParser[Any]):
             return tool_calls[0] if tool_calls else None
         return tool_calls
 
+    @override
     def parse(self, text: str) -> Any:
         """Parse the output of an LLM call to a list of tool calls.
 
@@ -230,6 +233,7 @@ class JsonOutputKeyToolsParser(JsonOutputToolsParser):
     key_name: str
     """The type of tools to return."""
 
+    @override
     def parse_result(self, result: list[Generation], *, partial: bool = False) -> Any:
         """Parse the result of an LLM call to a list of tool calls.
 
@@ -315,6 +319,7 @@ class PydanticToolsParser(JsonOutputToolsParser):
 
     # TODO: Support more granular streaming of objects.
     # Currently only streams once all Pydantic object fields are present.
+    @override
     def parse_result(self, result: list[Generation], *, partial: bool = False) -> Any:
         """Parse the result of an LLM call to a list of Pydantic objects.
 

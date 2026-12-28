@@ -11,13 +11,13 @@ import langsmith
 import pytest
 from freezegun import freeze_time
 from langsmith import Client, traceable
+from typing_extensions import override
 
 from langchain_core.callbacks import CallbackManager
 from langchain_core.exceptions import TracerException
 from langchain_core.messages import HumanMessage
 from langchain_core.outputs import LLMResult
 from langchain_core.runnables import chain as as_runnable
-from langchain_core.tracers._compat import pydantic_to_dict
 from langchain_core.tracers.base import BaseTracer
 from langchain_core.tracers.schemas import Run
 
@@ -33,6 +33,7 @@ class FakeTracer(BaseTracer):
         super().__init__()
         self.runs: list[Run] = []
 
+    @override
     def _persist_run(self, run: Run) -> None:
         """Persist a run."""
         self.runs.append(run)
@@ -45,9 +46,9 @@ def _compare_run_with_error(run: Any, expected_run: Any) -> None:
             run.child_runs, expected_run.child_runs, strict=False
         ):
             _compare_run_with_error(received, expected)
-    received = pydantic_to_dict(run, exclude={"child_runs"})
+    received = run.model_dump(exclude={"child_runs"})
     received_err = received.pop("error")
-    expected = pydantic_to_dict(expected_run, exclude={"child_runs"})
+    expected = expected_run.model_dump(exclude={"child_runs"})
     expected_err = expected.pop("error")
 
     assert received == expected
@@ -430,6 +431,7 @@ def test_tracer_llm_run_on_error_callback() -> None:
     class FakeTracerWithLlmErrorCallback(FakeTracer):
         error_run = None
 
+        @override
         def _on_llm_error(self, run: Run) -> None:
             self.error_run = run
 

@@ -20,6 +20,7 @@ import ssl
 import sys
 import urllib.request
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from functools import lru_cache
 from typing import Any, TypeVar, cast
 
@@ -576,27 +577,14 @@ def _resolve_sync_and_async_api_keys(
 
 T = TypeVar("T")
 
-# On Python ≤3.10, asyncio.TimeoutError and builtins.TimeoutError are distinct
-# hierarchies, so subclassing only asyncio.TimeoutError would not be caught by
-# `except TimeoutError:`. On Python ≥3.11 they are the same object, so listing
-# both bases would raise TypeError: duplicate base class. We resolve this at
-# class-definition time.
-_StreamChunkTimeoutBases: tuple[type, ...] = (
-    (asyncio.TimeoutError,)
-    if issubclass(asyncio.TimeoutError, TimeoutError)
-    else (asyncio.TimeoutError, TimeoutError)
-)
 
-
-class StreamChunkTimeoutError(*_StreamChunkTimeoutBases):  # type: ignore[misc]
+class StreamChunkTimeoutError(TimeoutError):
     """Raised when no streaming chunk arrives within `stream_chunk_timeout`.
 
     `issubclass(StreamChunkTimeoutError, asyncio.TimeoutError)` and
     `issubclass(StreamChunkTimeoutError, TimeoutError)` both hold on all
     supported Python versions, so existing `except asyncio.TimeoutError:`
-    and `except TimeoutError:` handlers keep catching the exception. On
-    Python 3.11+ the two exceptions are the same object, so only
-    `asyncio.TimeoutError` appears in `__bases__`.
+    and `except TimeoutError:` handlers keep catching the exception.
 
     Structured attributes (`timeout_s`, `model_name`, `chunks_received`)
     mirror the WARNING log's `extra=` payload so diagnostic code doesn't
@@ -627,6 +615,66 @@ class StreamChunkTimeoutError(*_StreamChunkTimeoutBases):  # type: ignore[misc]
             f"`http_socket_options` for the kernel-level TCP timeout that "
             f"catches dead TCP peers."
         )
+
+
+def _stream_chunk_timeout_error(
+    timeout: float,
+    *,
+    model_name: str | None,
+    chunks_received: int,
+) -> StreamChunkTimeoutError:
+    """Emit the structured WARNING log and build the error to raise."""
+    logger.warning(
+        "langchain_openai.stream_chunk_timeout fired",
+        extra={
+            "source": "stream_chunk_timeout",
+            "timeout_s": timeout,
+            "model_name": model_name,
+            "chunks_received": chunks_received,
+        },
+    )
+    return StreamChunkTimeoutError(
+        timeout,
+        model_name=model_name,
+        chunks_received=chunks_received,
+    )
+
+
+async def _await_stream_open(
+    awaitable: Awaitable[T],
+    timeout: float | None,
+    *,
+    model_name: str | None = None,
+) -> T:
+    """Bound stream opening, including SDK retries and backoff."""
+    if not timeout or timeout <= 0:
+        return await awaitable
+    try:
+        return await asyncio.wait_for(awaitable, timeout=timeout)
+    except TimeoutError as e:
+        raise _stream_chunk_timeout_error(
+            timeout, model_name=model_name, chunks_received=0
+        ) from e
+
+
+def _aenter_stream_with_open_timeout(
+    manager: AbstractAsyncContextManager[T],
+    timeout: float | None,
+    *,
+    model_name: str | None = None,
+) -> AbstractAsyncContextManager[T]:
+    """Bound context entry without changing cleanup semantics."""
+    if not timeout or timeout <= 0:
+        return manager
+
+    @asynccontextmanager
+    async def _bounded() -> AsyncIterator[T]:
+        async with AsyncExitStack() as stack:
+            yield await _await_stream_open(
+                stack.enter_async_context(manager), timeout, model_name=model_name
+            )
+
+    return _bounded()
 
 
 async def _astream_with_chunk_timeout(
@@ -666,16 +714,7 @@ async def _astream_with_chunk_timeout(
             except StopAsyncIteration:
                 return
             except TimeoutError as e:
-                logger.warning(
-                    "langchain_openai.stream_chunk_timeout fired",
-                    extra={
-                        "source": "stream_chunk_timeout",
-                        "timeout_s": timeout,
-                        "model_name": model_name,
-                        "chunks_received": chunks_received,
-                    },
-                )
-                raise StreamChunkTimeoutError(
+                raise _stream_chunk_timeout_error(
                     timeout,
                     model_name=model_name,
                     chunks_received=chunks_received,

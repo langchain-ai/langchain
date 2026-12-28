@@ -148,9 +148,12 @@ def _get_configs_for_single_dir(job: str, dir_: str) -> List[Dict[str, str]]:
             }
         ]
     if dir_ == "libs/core":
-        py_versions = ["3.11", "3.12", "3.13", "3.14"]
-    else:
+        py_versions = ["3.11", "3.12", "3.13", "3.14", "3.15"]
+    # langchain-chroma doesn't support Python 3.15 atm
+    elif dir_ == "libs/partners/chroma":
         py_versions = ["3.11", "3.14"]
+    else:
+        py_versions = ["3.11", "3.15"]
 
     return [{"working-directory": dir_, "python-version": py_v} for py_v in py_versions]
 
@@ -351,11 +354,8 @@ if __name__ == "__main__":
             ] != ["README.md"]:
                 dirs_to_run["test"].add(f"libs/partners/{partner_dir}")
                 # Only add to codspeed if the partner has benchmarks and is not ignored
-                if (
-                    partner_dir not in IGNORED_PARTNERS
-                    and os.path.isdir(
-                        f"libs/partners/{partner_dir}/tests/benchmarks"
-                    )
+                if partner_dir not in IGNORED_PARTNERS and os.path.isdir(
+                    f"libs/partners/{partner_dir}/tests/benchmarks"
                 ):
                     dirs_to_run["codspeed"].add(f"libs/partners/{partner_dir}")
             # Skip if the directory was deleted or is just a tombstone readme

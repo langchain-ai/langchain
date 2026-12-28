@@ -186,8 +186,10 @@ def tool_mock() -> dict:
             [tool_mock()],
             {"type": "function", "function": {"name": "other_tool"}},
             ValueError,
-            "Tool choice {'type': 'function', 'function': {'name': 'other_tool'}} "
-            "was specified, but the only provided tool was test_tool.",
+            (
+                "Tool choice {'type': 'function', 'function': {'name': 'other_tool'}} "
+                "was specified, but the only provided tool was test_tool."
+            ),
         ),
     ],
 )
@@ -405,7 +407,7 @@ def test_profile() -> None:
     empty_llm.model = "test/model"
 
     model = ChatHuggingFace(
-        model_id="moonshotai/Kimi-K2-Instruct-0905",
+        model_id="meta-llama/Llama-3.3-70B-Instruct",
         llm=empty_llm,
     )
     assert model.profile

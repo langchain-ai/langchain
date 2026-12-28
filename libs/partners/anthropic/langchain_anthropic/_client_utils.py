@@ -44,19 +44,35 @@ class _AsyncHttpxClientWrapper(anthropic.DefaultAsyncHttpxClient):
             pass
 
 
-@lru_cache
 def _get_default_httpx_client(
     *,
     base_url: str | None,
     timeout: Any = _NOT_GIVEN,
     anthropic_proxy: str | None = None,
 ) -> _SyncHttpxClientWrapper:
+    # `anthropic.Timeout` is unhashable, so key the cache on its fields instead.
+    if isinstance(timeout, anthropic.Timeout):
+        timeout = tuple(timeout.as_dict().items())
+    return _get_cached_httpx_client(
+        base_url=base_url, timeout=timeout, anthropic_proxy=anthropic_proxy
+    )
+
+
+@lru_cache
+def _get_cached_httpx_client(
+    *,
+    base_url: str | None,
+    timeout: Any,
+    anthropic_proxy: str | None,
+) -> _SyncHttpxClientWrapper:
     kwargs: dict[str, Any] = {
         "base_url": base_url
         or os.environ.get("ANTHROPIC_BASE_URL")
         or "https://api.anthropic.com",
     }
-    if timeout is not _NOT_GIVEN:
+    if isinstance(timeout, tuple):
+        kwargs["timeout"] = anthropic.Timeout(**dict(timeout))
+    elif timeout is not _NOT_GIVEN:
         kwargs["timeout"] = timeout
     if anthropic_proxy is not None:
         kwargs["proxy"] = anthropic_proxy

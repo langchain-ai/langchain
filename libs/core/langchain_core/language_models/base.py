@@ -137,8 +137,13 @@ def _get_token_ids_default_method(text: str) -> list[int]:
     return cast("list[int]", tokenizer.encode(text, verbose=False))
 
 
-LanguageModelInput = PromptValue | str | Sequence[MessageLikeRepresentation]
-"""Input to a language model."""
+LanguageModelInput = (
+    PromptValue | str | BaseMessage | Sequence[MessageLikeRepresentation]
+)
+"""Input to a language model.
+
+A single `BaseMessage` is treated as a one-message conversation.
+"""
 
 LanguageModelOutput = BaseMessage | str
 """Output from a language model."""
@@ -219,6 +224,7 @@ class BaseLanguageModel(
         arbitrary_types_allowed=True,
     )
 
+    @override
     def model_post_init(self, _context: Any, /) -> None:
         """Pydantic V2 lifecycle hook called automatically after `__init__`.
 

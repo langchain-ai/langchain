@@ -7,6 +7,7 @@ import json
 import os
 import warnings
 from collections.abc import Callable
+from contextlib import nullcontext
 from types import SimpleNamespace
 from typing import Any, Literal, cast
 from unittest.mock import MagicMock, patch
@@ -27,8 +28,9 @@ from langchain_core.exceptions import (
     ModelRateLimitError,
     ModelRefusalError,
     ModelTimeoutError,
+    OutputParserException,
 )
-from langchain_core.load import dumpd
+from langchain_core.load import dumpd, load
 from langchain_core.messages import (
     AIMessage,
     AIMessageChunk,
@@ -58,6 +60,7 @@ from langchain_anthropic.chat_models import (
     _TOOL_CALL_ID_PATTERN,
     _create_usage_metadata,
     _drop_unsupported_root_composition_tools,
+    _finish_reason_fields,
     _format_image,
     _format_messages,
     _is_builtin_tool,
@@ -320,7 +323,7 @@ def test_initialization() -> None:
     with patch.dict(os.environ, {"ANTHROPIC_API_URL": "https://api.anthropic.com"}):
         for model in [
             ChatAnthropic(model_name=MODEL_NAME, api_key="xyz", timeout=2),  # type: ignore[arg-type, call-arg]
-            ChatAnthropic(  # type: ignore[call-arg, call-arg, call-arg]
+            ChatAnthropic(  # type: ignore[call-arg]
                 model=MODEL_NAME,
                 anthropic_api_key="xyz",
                 default_request_timeout=2,
@@ -344,6 +347,118 @@ def test_user_agent_header_in_client_params() -> None:
     assert params["default_headers"]["User-Agent"].startswith("langchain-anthropic/")
 
 
+def test_unset_api_key_is_omitted_from_client_params(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An unset key defers to the anthropic SDK's own credential resolution.
+
+    Passing ``api_key=""`` counts as an explicit credential to the SDK, which
+    disables its resolution chain (environment variables, profiles, workload
+    identity federation) and shadows a ``credentials`` provider.
+    """
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("LANGSMITH_GATEWAY", raising=False)
+    llm = ChatAnthropic(model=MODEL_NAME)
+    params = llm._client_params
+    assert "api_key" not in params
+    assert "auth_token" not in params
+    assert "credentials" not in params
+
+
+def test_explicit_and_env_api_keys_are_forwarded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    llm = ChatAnthropic(model=MODEL_NAME, api_key="explicit-key")  # type: ignore[arg-type]
+    assert llm._client_params["api_key"] == "explicit-key"
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "env-key")
+    llm = ChatAnthropic(model=MODEL_NAME)
+    assert llm._client_params["api_key"] == "env-key"
+
+
+def test_auth_token_is_forwarded(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("LANGSMITH_GATEWAY", raising=False)
+    llm = ChatAnthropic(model=MODEL_NAME, auth_token="bearer-token")  # type: ignore[call-arg]  # noqa: S106
+    params = llm._client_params
+    assert params["auth_token"] == "bearer-token"  # noqa: S105
+    assert "api_key" not in params
+    assert isinstance(llm.anthropic_auth_token, SecretStr)
+
+
+def test_credentials_provider_reaches_the_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("LANGSMITH_GATEWAY", raising=False)
+    captured: dict[str, Any] = {}
+
+    class FakeClient:
+        def __init__(self, **kwargs: Any) -> None:
+            captured.update(kwargs)
+
+    provider = object()
+    llm = ChatAnthropic(model=MODEL_NAME, credentials=provider)
+    monkeypatch.setattr(anthropic, "Client", FakeClient)
+    _ = llm._client
+    assert captured["credentials"] is provider
+    assert "api_key" not in captured
+    assert "auth_token" not in captured
+
+
+def test_explicit_empty_api_key_is_omitted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("LANGSMITH_GATEWAY", raising=False)
+    llm = ChatAnthropic(model=MODEL_NAME, api_key="")  # type: ignore[arg-type]
+    assert "api_key" not in llm._client_params
+
+
+def test_gateway_key_is_forwarded_without_a_provider_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The gateway validator still hands its own key through to the client."""
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_API_URL", "ANTHROPIC_BASE_URL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LANGSMITH_GATEWAY", "true")
+    monkeypatch.setenv("LANGSMITH_GATEWAY_API_KEY", "lsv2_gateway-key")
+    llm = ChatAnthropic(model=MODEL_NAME)
+    assert llm.anthropic_api_url == "https://gateway.smith.langchain.com/anthropic"
+    assert llm._client_params["api_key"] == "lsv2_gateway-key"
+
+
+def test_auth_token_round_trips_through_serialization(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """auth_token serializes as a secret reference; credentials are dropped."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("LANGSMITH_GATEWAY", raising=False)
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        auth_token="bearer-token",  # type: ignore[call-arg]  # noqa: S106
+        credentials=object(),
+    )
+
+    serialized = dumpd(llm)
+    assert serialized["kwargs"]["anthropic_auth_token"] == {
+        "lc": 1,
+        "type": "secret",
+        "id": ["ANTHROPIC_AUTH_TOKEN"],
+    }
+    assert "credentials" not in serialized["kwargs"]
+    assert "bearer-token" not in json.dumps(serialized)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        loaded = load(
+            serialized,
+            allowed_objects=[ChatAnthropic],
+            secrets_map={"ANTHROPIC_AUTH_TOKEN": "bearer-token"},
+        )
+    assert isinstance(loaded, ChatAnthropic)
+    assert loaded.credentials is None
+    assert loaded._client_params["auth_token"] == "bearer-token"  # noqa: S105
+
+
 @pytest.mark.parametrize("async_api", [True, False])
 def test_streaming_attribute_should_stream(async_api: bool) -> None:  # noqa: FBT001
     llm = ChatAnthropic(model=MODEL_NAME, streaming=True)
@@ -364,6 +479,110 @@ def test_anthropic_client_caching() -> None:
 
     llm5 = ChatAnthropic(model=MODEL_NAME, timeout=3)
     assert llm1._client._client is not llm5._client._client
+
+    llm6 = ChatAnthropic(model=MODEL_NAME, timeout=anthropic.Timeout(30, read=5))
+    llm7 = ChatAnthropic(model=MODEL_NAME, timeout=anthropic.Timeout(30, read=5))
+    assert llm6._client._client is llm7._client._client
+    assert llm1._client._client is not llm6._client._client
+
+
+def test_timeout_unset_means_no_timeout() -> None:
+    llm = ChatAnthropic(model=MODEL_NAME, api_key="test")  # type: ignore[arg-type]
+    assert llm._client.timeout is None
+    assert llm._async_client.timeout is None
+
+
+def test_timeout_unset_uses_custom_http_client_timeout() -> None:
+    timeout = httpx.Timeout(600, connect=5, read=60)
+    llm = ChatAnthropic(  # type: ignore[call-arg]
+        model=MODEL_NAME,
+        api_key="test",  # type: ignore[arg-type]
+        http_client=httpx.Client(timeout=timeout),
+        http_async_client=httpx.AsyncClient(timeout=timeout),
+    )
+    assert llm._client.timeout == timeout
+    assert llm._async_client.timeout == timeout
+
+
+@pytest.mark.parametrize(
+    "client_timeout", [httpx.Timeout(5.0), anthropic.DEFAULT_TIMEOUT]
+)
+def test_timeout_unset_with_default_custom_http_client_timeout(
+    client_timeout: Any,
+) -> None:
+    """Default client timeouts keep today's `None`, so the SDK guard stays off."""
+    llm = ChatAnthropic(  # type: ignore[call-arg]
+        model=MODEL_NAME,
+        api_key="test",  # type: ignore[arg-type]
+        http_client=httpx.Client(timeout=client_timeout),
+        http_async_client=httpx.AsyncClient(timeout=client_timeout),
+    )
+    assert llm._client.timeout is None
+    assert llm._async_client.timeout is None
+
+
+def test_timeout_custom_http_client_overridden_when_set() -> None:
+    llm = ChatAnthropic(  # type: ignore[call-arg]
+        model=MODEL_NAME,
+        api_key="test",  # type: ignore[arg-type]
+        timeout=30,
+        http_client=httpx.Client(timeout=httpx.Timeout(60)),
+        http_async_client=httpx.AsyncClient(timeout=httpx.Timeout(60)),
+    )
+    assert llm._client.timeout == 30
+    assert llm._async_client.timeout == 30
+
+
+@pytest.mark.parametrize(
+    ("timeout", "expected"),
+    [
+        (None, None),
+        (30, 30.0),
+        (anthropic.Timeout(30, read=5), anthropic.Timeout(30, read=5)),
+    ],
+)
+def test_timeout_explicit(timeout: Any, expected: Any) -> None:
+    llm = ChatAnthropic(model=MODEL_NAME, api_key="test", timeout=timeout)  # type: ignore[arg-type]
+    assert llm._client.timeout == expected
+    assert llm._async_client.timeout == expected
+
+
+def test_timeout_non_positive_is_ignored() -> None:
+    llm = ChatAnthropic(model=MODEL_NAME, api_key="test", timeout=0)  # type: ignore[arg-type]
+    assert "timeout" not in llm._client_params
+    assert llm._client.timeout == anthropic.DEFAULT_TIMEOUT
+    assert llm._async_client.timeout == anthropic.DEFAULT_TIMEOUT
+
+
+@pytest.mark.parametrize("client_timeout", [None, httpx.Timeout(5.0)])
+def test_default_max_tokens_skips_sdk_streaming_guard(client_timeout: Any) -> None:
+    """Large default `max_tokens` must not trip the SDK's non-streaming guard."""
+    kwargs: dict[str, Any] = {}
+    if client_timeout is not None:
+        kwargs["http_client"] = httpx.Client(timeout=client_timeout)
+    llm = ChatAnthropic(  # type: ignore[call-arg]
+        model="claude-sonnet-5-5",
+        api_key="test",  # type: ignore[arg-type]
+        base_url="http://127.0.0.1:9",
+        max_retries=0,
+        **kwargs,
+    )
+    assert llm.max_tokens is not None
+    assert llm.max_tokens > 21_333
+    with pytest.raises(anthropic.APIConnectionError):
+        llm._client.messages.create(
+            model=llm.model,
+            max_tokens=llm.max_tokens,
+            messages=[{"role": "user", "content": "hi"}],
+        )
+
+
+def test_timeout_object_in_identifying_params() -> None:
+    timeout = anthropic.Timeout(30, read=5)
+    llm = ChatAnthropic(model=MODEL_NAME, api_key="test", timeout=timeout)  # type: ignore[arg-type]
+    assert llm._identifying_params["default_request_timeout"] == timeout.as_dict()
+    json.dumps(llm._identifying_params)
+    dumpd(llm)
 
 
 def test_anthropic_proxy_support() -> None:
@@ -411,9 +630,8 @@ def test_anthropic_proxy_from_environment() -> None:
 
 def test_set_default_max_tokens() -> None:
     """Test the set_default_max_tokens function."""
-    # Test claude-sonnet-4-5 models
-    llm = ChatAnthropic(model="claude-sonnet-4-5-20250929", anthropic_api_key="test")
-    assert llm.max_tokens == 64000
+    llm = ChatAnthropic(model="claude-sonnet-5-5", anthropic_api_key="test")
+    assert llm.max_tokens == 128000
 
     # Test claude-haiku-4-5 models
     llm = ChatAnthropic(model="claude-haiku-4-5-20251001", anthropic_api_key="test")
@@ -438,7 +656,7 @@ def test_set_default_max_tokens() -> None:
 
 @pytest.mark.requires("anthropic")
 def test_anthropic_model_name_param() -> None:
-    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model_name=MODEL_NAME)  # type: ignore[call-arg]
     assert llm.model == MODEL_NAME
 
 
@@ -450,7 +668,7 @@ def test_anthropic_model_param() -> None:
 
 @pytest.mark.requires("anthropic")
 def test_anthropic_model_kwargs() -> None:
-    llm = ChatAnthropic(model_name=MODEL_NAME, model_kwargs={"foo": "bar"})  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model_name=MODEL_NAME, model_kwargs={"foo": "bar"})  # type: ignore[call-arg]
     assert llm.model_kwargs == {"foo": "bar"}
 
 
@@ -480,7 +698,7 @@ def test_anthropic_fields_in_model_kwargs() -> None:
 @pytest.mark.requires("anthropic")
 def test_anthropic_incorrect_field() -> None:
     with pytest.warns(match="not default parameter"):
-        llm = ChatAnthropic(model=MODEL_NAME, foo="bar")  # type: ignore[call-arg, call-arg]
+        llm = ChatAnthropic(model=MODEL_NAME, foo="bar")  # type: ignore[call-arg]
     assert llm.model_kwargs == {"foo": "bar"}
 
 
@@ -489,7 +707,7 @@ def test_anthropic_initialization() -> None:
     """Test anthropic initialization."""
     # Verify that chat anthropic can be initialized using a secret key provided
     # as a parameter rather than an environment variable.
-    ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg, call-arg]
+    ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg]
 
 
 def test__format_output() -> None:
@@ -513,7 +731,7 @@ def test__format_output() -> None:
         },
         response_metadata={"model_provider": "anthropic"},
     )
-    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg]
     actual = llm._format_output(anthropic_msg)
     assert actual.generations[0].message == expected
 
@@ -545,7 +763,7 @@ def test__format_output_cached() -> None:
         response_metadata={"model_provider": "anthropic"},
     )
 
-    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg]
     actual = llm._format_output(anthropic_msg)
     assert actual.generations[0].message == expected
 
@@ -2733,7 +2951,7 @@ def test__format_messages_requires_model() -> None:
 
 def test_anthropic_api_key_is_secret_string() -> None:
     """Test that the API key is stored as a SecretStr."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -2759,7 +2977,7 @@ def test_anthropic_api_key_masked_when_passed_via_constructor(
     capsys: CaptureFixture,
 ) -> None:
     """Test that the API key is masked when passed via the constructor."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -2771,7 +2989,7 @@ def test_anthropic_api_key_masked_when_passed_via_constructor(
 
 def test_anthropic_uses_actual_secret_value_from_secretstr() -> None:
     """Test that the actual secret value is correctly retrieved."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -2788,7 +3006,7 @@ class GetWeather(BaseModel):
 
 
 def test_anthropic_bind_tools_tool_choice() -> None:
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -2819,7 +3037,7 @@ def test_anthropic_bind_tools_tool_choice() -> None:
 
 
 def test_anthropic_bind_tools_does_not_mutate_tool_choice() -> None:
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -2844,7 +3062,7 @@ def test_bind_tools_drops_top_level_composition() -> None:
     level, failing the whole request. MCP servers can emit them. See
     https://github.com/langchain-ai/langchain/issues/39271.
     """
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -2885,7 +3103,7 @@ def test_bind_tools_drops_top_level_composition() -> None:
 
 def test_bind_tools_keeps_nested_composition_without_warning() -> None:
     """Combinators nested under `properties` are valid and left untouched."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -2939,7 +3157,7 @@ def _plain_tool(name: str) -> dict:
 @pytest.mark.parametrize("keyword", ["oneOf", "anyOf"])
 def test_bind_tools_drops_each_root_combinator(keyword: str) -> None:
     """Every combinator in the unsupported set is filtered and named in the warning."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -2956,7 +3174,7 @@ def test_bind_tools_drops_each_root_combinator(keyword: str) -> None:
 
 def test_bind_tools_keeps_root_all_of_without_warning() -> None:
     """A root `allOf` schema is supported and remains available to the model."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -2972,7 +3190,7 @@ def test_bind_tools_keeps_root_all_of_without_warning() -> None:
 
 def test_bind_tools_warning_names_every_offending_combinator() -> None:
     """A schema with several root combinators reports all of them."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -2984,7 +3202,7 @@ def test_bind_tools_warning_names_every_offending_combinator() -> None:
 
 def test_bind_tools_passes_builtin_tools_through_unfiltered() -> None:
     """Built-in server-side tools have no `input_schema` and are never dropped."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3014,7 +3232,7 @@ def test_drop_unsupported_tools_describes_unnamed_tool() -> None:
 
 def test_bind_tools_all_tools_dropped_raises() -> None:
     """No usable tool remains, so there is nothing to salvage by dropping."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3027,7 +3245,7 @@ def test_bind_tools_all_tools_dropped_raises() -> None:
 
 def test_bind_tools_no_tools_does_not_claim_tools_were_dropped() -> None:
     """An empty tool list is not a dropped tool list, and must not say so."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3040,7 +3258,7 @@ def test_bind_tools_dropped_tool_forced_by_tool_choice_raises(
     tool_choice: str | dict,
 ) -> None:
     """A dropped forced tool raises locally even when valid tools remain."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3063,7 +3281,7 @@ def test_bind_tools_partial_drop_under_forced_any_raises(
     Under `create_agent`'s `ToolStrategy`, `tool_choice='any'` plus a dropped
     structured-output tool would otherwise loop until `GraphRecursionError`.
     """
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3083,7 +3301,7 @@ def test_bind_tools_unknown_forced_tool_choice_is_left_to_the_api() -> None:
     `mcp_toolset` tools expose no per-tool `name` -- the names live on the MCP
     server -- so a forced choice naming one is only resolvable server-side.
     """
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3099,7 +3317,7 @@ def test_bind_tools_unknown_forced_tool_choice_is_left_to_the_api() -> None:
 
 def test_with_structured_output_root_combinator_raises_actionable_error() -> None:
     """A root-combinator schema fails at bind time, naming the real remedy."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3126,7 +3344,7 @@ def test_with_structured_output_root_combinator_raises_when_thinking_enabled() -
     Without the bind-time raise, this spends an API call and then reports the
     failure as a `thinking` limitation rather than a schema problem.
     """
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
         thinking={"type": "enabled", "budget_tokens": 1024},
@@ -3162,6 +3380,8 @@ _ANTHROPIC_TOOL_SCHEMA = {
     "model",
     [
         "claude-opus-5-5",
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
         "claude-fable-5-1",
         "claude-fable-5-2",
         "claude-mythos-5-2",
@@ -3175,7 +3395,7 @@ def test_with_structured_output_skips_forced_tool_choice_when_unsupported(
     thinking: dict[str, Any] | None,
 ) -> None:
     """Models that reject forced `tool_choice` bind the tool without forcing it."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=model,
         anthropic_api_key="secret-api-key",
         thinking=thinking,
@@ -3192,7 +3412,7 @@ def test_with_structured_output_skips_forced_tool_choice_when_unsupported(
 
 def test_with_structured_output_forces_tool_choice_when_supported() -> None:
     """Models that accept forced `tool_choice` keep `function_calling`."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model="claude-opus-5",
         anthropic_api_key="secret-api-key",
     )
@@ -3211,7 +3431,7 @@ def test_with_structured_output_forces_tool_choice_when_supported() -> None:
 
 def test_get_num_tokens_from_messages_filters_unsupported_tools() -> None:
     """Token counting and sending agree on which tools the API will accept."""
-    chat_model = ChatAnthropic(  # type: ignore[call-arg, call-arg]
+    chat_model = ChatAnthropic(  # type: ignore[call-arg]
         model=MODEL_NAME,
         anthropic_api_key="secret-api-key",
     )
@@ -3958,21 +4178,22 @@ def test_user_profile_id_absent_by_default() -> None:
 
 
 def test_anthropic_model_params() -> None:
-    llm = ChatAnthropic(model=MODEL_NAME)
+    model_name = "claude-sonnet-5-5"
+    llm = ChatAnthropic(model=model_name)
 
     ls_params = llm._get_ls_params()
     assert ls_params == {
         "ls_provider": "anthropic",
         "ls_model_type": "chat",
-        "ls_model_name": MODEL_NAME,
-        "ls_max_tokens": 64000,
+        "ls_model_name": model_name,
+        "ls_max_tokens": 128000,
         "ls_temperature": None,
     }
     assert llm.metadata is not None
     assert llm.metadata["lc_versions"]["langchain-anthropic"] == __version__
 
-    ls_params = llm._get_ls_params(model=MODEL_NAME)
-    assert ls_params.get("ls_model_name") == MODEL_NAME
+    ls_params = llm._get_ls_params(model=model_name)
+    assert ls_params.get("ls_model_name") == model_name
 
 
 def test_streaming_cache_token_reporting() -> None:
@@ -4994,11 +5215,11 @@ def test_claude_opus_5_profile_supports_structured_output() -> None:
 
 
 def test_profile() -> None:
-    model = ChatAnthropic(model="claude-sonnet-4-5-20250929")
+    model = ChatAnthropic(model="claude-haiku-4-5-20251001")
     assert model.profile
     assert not model.profile["structured_output"]
 
-    model = ChatAnthropic(model="claude-sonnet-4-5")
+    model = ChatAnthropic(model="claude-haiku-4-5")
     assert model.profile
     assert model.profile["structured_output"]
     assert model.profile["tool_calling"]
@@ -5008,35 +5229,33 @@ def test_profile() -> None:
     assert not model.profile["tool_calling"]
 
     # Test we didn't mutate
-    model = ChatAnthropic(model="claude-sonnet-4-5")
+    model = ChatAnthropic(model="claude-haiku-4-5")
     assert model.profile
     assert model.profile["tool_calling"]
 
     # Test passing in profile
-    model = ChatAnthropic(model="claude-sonnet-4-5", profile={"tool_calling": False})
+    model = ChatAnthropic(model="claude-haiku-4-5", profile={"tool_calling": False})
     assert model.profile == {"tool_calling": False}
 
 
-def test_profile_1m_context_beta() -> None:
-    model = ChatAnthropic(model="claude-sonnet-4-5")
-    assert model.profile
-    assert model.profile["max_input_tokens"] == 200000
+@pytest.mark.parametrize(
+    "model_name", ["claude-sonnet-4-5", "claude-sonnet-4-5-20250929"]
+)
+def test_retired_sonnet_45_has_no_profile(model_name: str) -> None:
+    model = ChatAnthropic(model=model_name)
+    assert model.profile is None
+    assert model.max_tokens == 4096
 
-    model = ChatAnthropic(model="claude-sonnet-4-5", betas=["context-1m-2025-08-07"])
-    assert model.profile
-    assert model.profile["max_input_tokens"] == 1000000
 
-    model = ChatAnthropic(
-        model="claude-sonnet-4-5",
-        betas=["token-efficient-tools-2025-02-19"],
-    )
+def test_retired_context_beta_does_not_change_profile() -> None:
+    model = ChatAnthropic(model="claude-haiku-4-5", betas=["context-1m-2025-08-07"])
     assert model.profile
-    assert model.profile["max_input_tokens"] == 200000
+    assert model.profile["max_input_tokens"] == 200_000
 
 
 async def test_model_profile_not_blocking() -> None:
     with blockbuster_ctx():
-        model = ChatAnthropic(model="claude-sonnet-4-5")
+        model = ChatAnthropic(model="claude-sonnet-5-5")
         _ = model.profile
 
 
@@ -5377,6 +5596,70 @@ def test_opus_5_rejects_manual_thinking_at_all_effort_levels(effort: str) -> Non
 
     with pytest.raises(ValueError, match=r"use adaptive thinking"):
         model._get_request_payload("Test query")
+
+
+_CLAUDE_5_6_MODELS = ["claude-opus-5-6", "claude-sonnet-5-6"]
+
+
+@pytest.mark.parametrize("model", _CLAUDE_5_6_MODELS)
+@pytest.mark.parametrize("effort", ["low", "medium", "high", "xhigh", "max"])
+def test_claude_5_6_rejects_disabled_thinking_at_all_effort_levels(
+    model: str, effort: str
+) -> None:
+    """Opus 5.6 and Sonnet 5.6 can't turn thinking off at any effort level."""
+    llm = ChatAnthropic(
+        model=model,
+        thinking={"type": "disabled"},
+        output_config={"effort": effort},
+    )
+
+    with pytest.raises(ValueError, match=rf"not supported for {model}"):
+        llm._get_request_payload("Test query")
+
+
+@pytest.mark.parametrize("model", _CLAUDE_5_6_MODELS)
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"thinking": {"type": "enabled", "budget_tokens": 1_024}}, "adaptive"),
+        ({"top_k": 1}, r"`top_k` is not supported"),
+        ({"top_p": 0.9}, r"`top_p` is not supported"),
+        ({"temperature": 0.1}, r"`temperature` is not supported"),
+    ],
+)
+def test_claude_5_6_rejects_unsupported_parameters(
+    model: str, kwargs: dict[str, object], match: str
+) -> None:
+    """Opus 5.6 and Sonnet 5.6 take adaptive thinking and default sampling only."""
+    llm = ChatAnthropic(model=model, **kwargs)
+
+    with pytest.raises(ValueError, match=match):
+        llm._get_request_payload("Test query")
+
+
+@pytest.mark.parametrize("model", _CLAUDE_5_6_MODELS)
+def test_claude_5_6_strips_default_sampling_params(model: str) -> None:
+    """Default sampling values are dropped, since the API rejects the fields."""
+    llm = ChatAnthropic(model=model, temperature=1, top_p=1)
+
+    payload = llm._get_request_payload("Test query")
+
+    assert "temperature" not in payload
+    assert "top_p" not in payload
+    assert "thinking" not in payload
+
+
+@pytest.mark.parametrize("model", _CLAUDE_5_6_MODELS)
+def test_claude_5_6_profile(model: str) -> None:
+    """Profiles give the 128K output default and the `medium` effort default."""
+    llm = ChatAnthropic(model=model)
+
+    assert llm.max_tokens == 128_000
+    assert llm.profile
+    assert llm.profile["max_input_tokens"] == 1_000_000
+    assert llm.profile["structured_output"] is True
+    assert llm.profile["tool_choice"] is False
+    assert llm.profile["reasoning_effort_default"] == "medium"
 
 
 def test_effort_also_defaults_adaptive_thinking() -> None:
@@ -6681,10 +6964,15 @@ def _stream_chunks(*, refuse: bool) -> list[ChatGenerationChunk]:
             **provider,
             "stop_reason": "refusal",
             "stop_details": {"type": "refusal", "category": "bio"},
+            **_finish_reason_fields("refusal"),
         }
         texts: list[str] = []
     else:
-        final_metadata = {**provider, "stop_reason": "end_turn"}
+        final_metadata = {
+            **provider,
+            "stop_reason": "end_turn",
+            **_finish_reason_fields("end_turn"),
+        }
         texts = ['{"ans', 'wer": "4', '2"}']
     chunks = [
         ChatGenerationChunk(
@@ -6734,6 +7022,272 @@ def test_with_structured_output_still_streams_partial_json() -> None:
     assert outputs[-1] == {"answer": "42"}
 
 
+def _schema_failure_message() -> Message:
+    # The installed SDK's `Message` type predates this stop reason; the SDK
+    # builds real responses without validation, so set it after validating.
+    return Message.model_validate(
+        {
+            "id": "msg_schema_failure",
+            "content": [{"type": "text", "text": '{"answer": "4'}],
+            "model": "claude-opus-5-6",
+            "role": "assistant",
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 10, "output_tokens": 5},
+            "type": "message",
+        }
+    ).model_copy(update={"stop_reason": "schema_enforcement_failed"})
+
+
+def _schema_failure_tool_call_message() -> Message:
+    """A response whose tool call parses but failed schema enforcement."""
+    return Message.model_validate(
+        {
+            "id": "msg_schema_failure_tool",
+            "content": [
+                {
+                    "type": "tool_use",
+                    "id": "toolu_1",
+                    "name": "_RefusalSchema",
+                    "input": {"answer": "42"},
+                }
+            ],
+            "model": "claude-opus-5-6",
+            "role": "assistant",
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 10, "output_tokens": 5},
+            "type": "message",
+        }
+    ).model_copy(update={"stop_reason": "schema_enforcement_failed"})
+
+
+def _server_tool_json_message() -> Message:
+    """Stale JSON before a server tool call, then the final JSON."""
+    return Message.model_validate(
+        {
+            "id": "msg_server_tool_json",
+            "content": [
+                {"type": "text", "text": '{"answer": "stale"}'},
+                {
+                    "type": "server_tool_use",
+                    "id": "srvtoolu_1",
+                    "name": "web_search",
+                    "input": {"query": "6 x 7"},
+                },
+                {
+                    "type": "web_search_tool_result",
+                    "tool_use_id": "srvtoolu_1",
+                    "content": [],
+                },
+                {"type": "text", "text": '{"answer": "42"}'},
+                {"type": "text", "text": ""},
+            ],
+            "model": "claude-sonnet-5-6",
+            "role": "assistant",
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 10, "output_tokens": 5},
+            "type": "message",
+        }
+    )
+
+
+@pytest.mark.parametrize("schema", [_RefusalSchema, _RefusalSchema.model_json_schema()])
+def test_with_structured_output_json_schema_parses_last_text_block(
+    schema: type[_RefusalSchema] | dict,
+) -> None:
+    """Text written before a server tool call isn't the structured output."""
+    llm = ChatAnthropic(model="claude-sonnet-5-6")
+    structured = llm.with_structured_output(schema, method="json_schema")
+    raw_response = MagicMock()
+    raw_response.parse.return_value = _server_tool_json_message()
+
+    with patch.object(ChatAnthropic, "_create", return_value=raw_response):
+        result = structured.invoke("What is 6 x 7?")
+
+    if isinstance(result, _RefusalSchema):
+        result = result.model_dump()
+    assert result == {"answer": "42"}
+
+
+def test_with_structured_output_json_schema_streams_last_text_block() -> None:
+    llm = ChatAnthropic(model="claude-sonnet-5-6")
+    structured = llm.with_structured_output(
+        _RefusalSchema.model_json_schema(), method="json_schema"
+    )
+    provider = {"model_provider": "anthropic"}
+    blocks = [
+        {"type": "text", "text": '{"answer": "stale"}', "index": 0},
+        {"type": "text", "text": '{"answer": "4', "index": 1},
+        {"type": "text", "text": '2"}', "index": 1},
+    ]
+    chunks = [
+        ChatGenerationChunk(
+            message=AIMessageChunk(content=[block], response_metadata=dict(provider))
+        )
+        for block in blocks
+    ]
+    chunks.append(
+        ChatGenerationChunk(
+            message=AIMessageChunk(
+                content="",
+                response_metadata={
+                    **provider,
+                    "stop_reason": "end_turn",
+                    **_finish_reason_fields("end_turn"),
+                },
+                chunk_position="last",
+            )
+        )
+    )
+
+    with patch.object(ChatAnthropic, "_stream", return_value=iter(chunks)):
+        outputs = list(structured.stream("What is 6 x 7?"))
+
+    assert outputs[-1] == {"answer": "42"}
+
+
+@pytest.mark.parametrize(
+    ("method", "message"),
+    [
+        ("json_schema", _schema_failure_message),
+        ("function_calling", _schema_failure_tool_call_message),
+    ],
+)
+def test_with_structured_output_raises_on_schema_enforcement_failure(
+    method: Literal["function_calling", "json_schema"],
+    message: Callable[[], Message],
+) -> None:
+    """A schema enforcement failure raises even when the output would parse."""
+    llm = ChatAnthropic(model="claude-opus-5-6")
+    raw_response = MagicMock()
+    raw_response.parse.return_value = message()
+
+    expect_warning = (
+        pytest.warns(UserWarning, match="method='json_schema'")
+        if method == "function_calling"
+        else nullcontext()
+    )
+    with expect_warning:
+        structured = llm.with_structured_output(_RefusalSchema, method=method)
+
+    with (
+        patch.object(ChatAnthropic, "_create", return_value=raw_response),
+        pytest.raises(OutputParserException, match="schema_enforcement_failed"),
+    ):
+        structured.invoke("What is 6 x 7?")
+
+
+@pytest.mark.parametrize("include_raw", [False, True])
+def test_with_structured_output_schema_failure_without_tool_call(
+    include_raw: bool,  # noqa: FBT001
+) -> None:
+    """A failed response with no tool call reports the schema failure.
+
+    Without this, the missing tool call fails first with the thinking warning,
+    and `include_raw` raises instead of returning the raw message.
+    """
+    llm = ChatAnthropic(model="claude-sonnet-5-6")
+    raw_response = MagicMock()
+    raw_response.parse.return_value = _schema_failure_message()
+    with pytest.warns(UserWarning, match="method='json_schema'"):
+        structured = llm.with_structured_output(
+            _RefusalSchema, method="function_calling", include_raw=include_raw
+        )
+
+    with patch.object(ChatAnthropic, "_create", return_value=raw_response):
+        if include_raw:
+            result = structured.invoke("What is 6 x 7?")
+            assert isinstance(result, dict)
+            assert result["parsed"] is None
+            assert "schema_enforcement_failed" in str(result["parsing_error"])
+        else:
+            with pytest.raises(
+                OutputParserException, match="schema_enforcement_failed"
+            ):
+                structured.invoke("What is 6 x 7?")
+
+
+def test_with_structured_output_include_raw_reports_schema_enforcement_failure() -> (
+    None
+):
+    llm = ChatAnthropic(model="claude-opus-5-6")
+    structured = llm.with_structured_output(
+        _RefusalSchema, method="json_schema", include_raw=True
+    )
+    raw_response = MagicMock()
+    raw_response.parse.return_value = _schema_failure_message()
+
+    with patch.object(ChatAnthropic, "_create", return_value=raw_response):
+        result = structured.invoke("What is 6 x 7?")
+
+    assert isinstance(result, dict)
+    assert result["parsed"] is None
+    assert isinstance(result["parsing_error"], OutputParserException)
+    assert result["raw"].response_metadata["finish_reason"] == (
+        "schema_enforcement_failed"
+    )
+
+
+async def test_with_structured_output_raises_on_schema_enforcement_failure_async() -> (
+    None
+):
+    llm = ChatAnthropic(model="claude-opus-5-6")
+    structured = llm.with_structured_output(_RefusalSchema, method="json_schema")
+    raw_response = MagicMock()
+    raw_response.parse.return_value = _schema_failure_message()
+
+    async def _acreate(*_: Any, **__: Any) -> Any:
+        return raw_response
+
+    with (
+        patch.object(ChatAnthropic, "_acreate", side_effect=_acreate),
+        pytest.raises(OutputParserException, match="schema_enforcement_failed"),
+    ):
+        await structured.ainvoke("What is 6 x 7?")
+
+
+def test_with_structured_output_stream_raises_on_schema_enforcement_failure() -> None:
+    llm = ChatAnthropic(model="claude-opus-5-6")
+    structured = llm.with_structured_output(
+        _RefusalSchema.model_json_schema(), method="json_schema"
+    )
+    provider = {"model_provider": "anthropic"}
+    chunks = [
+        ChatGenerationChunk(
+            message=AIMessageChunk(content=t, response_metadata=dict(provider))
+        )
+        for t in ['{"ans', 'wer": "4', '2"}']
+    ]
+    chunks.append(
+        ChatGenerationChunk(
+            message=AIMessageChunk(
+                content="",
+                response_metadata={
+                    **provider,
+                    "stop_reason": "schema_enforcement_failed",
+                    **_finish_reason_fields("schema_enforcement_failed"),
+                },
+                chunk_position="last",
+            )
+        )
+    )
+
+    yielded: list[Any] = []
+    with (
+        patch.object(ChatAnthropic, "_stream", return_value=iter(chunks)),
+        pytest.raises(OutputParserException, match="schema_enforcement_failed"),
+    ):
+        # `extend` keeps the items it consumed before the stream raised.
+        yielded.extend(structured.stream("What is 6 x 7?"))
+
+    # Partial output streams before the final chunk carries the stop reason,
+    # so streamed values are unverified until the stream ends.
+    assert yielded
+    assert yielded[-1] == {"answer": "42"}
+
+
 def test_langsmith_gateway_context_headers() -> None:
     """Gateway headers reach the client but are never serialized."""
     with langsmith_gateway(api_key="placeholder", headers={"X-Service-Key": "svc-key"}):
@@ -6775,7 +7329,7 @@ def test__format_output_finish_reason(
         usage=Usage(input_tokens=2, output_tokens=1),
         type="message",
     )
-    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg, call-arg]
+    llm = ChatAnthropic(model=MODEL_NAME, anthropic_api_key="test")  # type: ignore[call-arg]
     metadata = (
         llm._format_output(anthropic_msg).generations[0].message.response_metadata
     )
@@ -6808,3 +7362,174 @@ def test_message_delta_finish_reason() -> None:
     assert chunk.response_metadata["finish_reason"] == "pause_turn"
     assert chunk.response_metadata["normalized_finish_reason"] == "other"
     assert chunk.response_metadata["finish_state"] == "suspended"
+
+
+# Annotated `Any`: `httpx` here is whichever library the installed SDK is built on.
+def _recording_handler(seen: list[Any]) -> Callable[[Any], Any]:
+    def handler(request: Any) -> Any:
+        seen.append(request)
+        return httpx.Response(200, json=_MESSAGE_RESPONSE)
+
+    return handler
+
+
+def _per_request_bearer() -> Callable[[Any], Any]:
+    """Auth that mints a new bearer token per request, like short-lived OAuth."""
+    calls = 0
+
+    def auth(request: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        request.headers["Authorization"] = f"Bearer token-{calls}"
+        return request
+
+    return auth
+
+
+def test_http_client_is_used_for_sync_requests() -> None:
+    seen: list[Any] = []
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        api_key="sk-placeholder",
+        base_url="https://gateway.example.com",
+        default_headers={"X-Custom": "1"},
+        max_tokens=10,
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(_recording_handler(seen)),
+            auth=_per_request_bearer(),
+        ),
+    )
+
+    llm.invoke("hi")
+    llm.invoke("hi again")
+
+    assert llm._client._client is llm.http_client
+    assert [r.headers["Authorization"] for r in seen] == [
+        "Bearer token-1",
+        "Bearer token-2",
+    ]
+    # The model's base URL and headers still apply over a custom client.
+    assert seen[0].url.host == "gateway.example.com"
+    assert seen[0].headers["X-Custom"] == "1"
+
+
+async def test_http_async_client_is_used_for_async_requests() -> None:
+    seen: list[Any] = []
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        api_key="sk-placeholder",
+        max_tokens=10,
+        http_async_client=httpx.AsyncClient(
+            transport=httpx.MockTransport(_recording_handler(seen)),
+            auth=_per_request_bearer(),
+        ),
+    )
+
+    await llm.ainvoke("hi")
+    await llm.ainvoke("hi again")
+
+    assert llm._async_client._client is llm.http_async_client
+    assert [r.headers["Authorization"] for r in seen] == [
+        "Bearer token-1",
+        "Bearer token-2",
+    ]
+    # The sync path keeps building its own client.
+    assert llm._client._client is not llm.http_async_client
+
+
+def test_http_client_with_anthropic_proxy_raises() -> None:
+    with pytest.raises(ValueError, match="anthropic_proxy"):
+        ChatAnthropic(
+            model=MODEL_NAME,
+            anthropic_proxy="http://proxy.example.com:8080",
+            http_async_client=httpx.AsyncClient(),
+        )
+
+
+def test_custom_clients_are_not_serialized() -> None:
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        http_client=httpx.Client(),
+        http_async_client=httpx.AsyncClient(),
+    )
+    dumped = llm.model_dump()
+    assert "http_client" not in dumped
+    assert "http_async_client" not in dumped
+
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        client=anthropic.Client(api_key="sk-placeholder"),
+        async_client=anthropic.AsyncClient(api_key="sk-placeholder"),
+    )
+    dumped = llm.model_dump()
+    assert "client" not in dumped
+    assert "async_client" not in dumped
+
+
+def test_sdk_client_is_used_as_is() -> None:
+    seen: list[Any] = []
+    client = anthropic.Client(
+        api_key="sk-placeholder",
+        base_url="https://bedrock-like.example.com",
+        default_headers={"X-Client": "sdk"},
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(_recording_handler(seen))
+        ),
+    )
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        base_url="https://ignored.example.com",
+        default_headers={"X-Client": "model"},
+        max_tokens=10,
+        client=client,
+    )
+
+    llm.invoke("hi")
+
+    assert llm._client is client
+    # The client's own connection settings win; the model's are not applied.
+    assert seen[0].url.host == "bedrock-like.example.com"
+    assert seen[0].headers["X-Client"] == "sdk"
+
+
+async def test_async_sdk_client_is_used_as_is() -> None:
+    seen: list[Any] = []
+    async_client = anthropic.AsyncClient(
+        api_key="sk-placeholder",
+        default_headers={"X-Client": "sdk"},
+        http_client=httpx.AsyncClient(
+            transport=httpx.MockTransport(_recording_handler(seen))
+        ),
+    )
+    llm = ChatAnthropic(
+        model=MODEL_NAME,
+        default_headers={"X-Client": "model"},
+        max_tokens=10,
+        async_client=async_client,
+    )
+
+    await llm.ainvoke("hi")
+
+    assert llm._async_client is async_client
+    assert seen[0].headers["X-Client"] == "sdk"
+    # The sync path keeps building its own client.
+    assert llm._client is not async_client
+
+
+@pytest.mark.parametrize(
+    ("sdk_field", "http_field"),
+    [("client", "http_client"), ("async_client", "http_async_client")],
+)
+def test_sdk_client_with_http_client_raises(sdk_field: str, http_field: str) -> None:
+    http_client: Any = (
+        httpx.Client() if http_field == "http_client" else httpx.AsyncClient()
+    )
+    sdk_client: Any = (
+        anthropic.Client(api_key="sk-placeholder")
+        if sdk_field == "client"
+        else anthropic.AsyncClient(api_key="sk-placeholder")
+    )
+    with pytest.raises(ValueError, match=f"'{sdk_field}' and '{http_field}'"):
+        ChatAnthropic(
+            model=MODEL_NAME, **{sdk_field: sdk_client, http_field: http_client}
+        )

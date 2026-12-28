@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import inspect
 import json
@@ -53,7 +54,6 @@ from langchain_core.runnables import (
     run_in_executor,
 )
 from langchain_core.runnables.config import set_config_context
-from langchain_core.runnables.utils import coro_with_context
 from langchain_core.utils._signature import _signature_parameters
 from langchain_core.utils.function_calling import (
     _parse_google_docstring,
@@ -620,7 +620,7 @@ class ChildTool(BaseTool):
                 json_schema = input_schema
             else:
                 json_schema = model_json_schema(input_schema)
-        return cast("dict[str, Any]", json_schema["properties"])
+        return cast("dict[str, Any]", json_schema.get("properties", {}))
 
     _tool_call_schema_memo: ArgsSchema | None = PrivateAttr(default=None)
     """Memoized `tool_call_schema` result.
@@ -658,6 +658,7 @@ class ChildTool(BaseTool):
             copied._tool_call_schema_memo = None  # noqa: SLF001
         return copied
 
+    @override
     def __getstate__(self) -> dict[Any, Any]:
         """Drop the tool-call schema memo when pickling.
 
@@ -1226,7 +1227,7 @@ class ChildTool(BaseTool):
                     tool_kwargs[config_param] = config
 
                 coro = self._arun(*tool_args, **tool_kwargs)
-                response = await coro_with_context(coro, context)
+                response = await asyncio.create_task(coro, context=context)
             if self.response_format == "content_and_artifact":
                 msg = (
                     "Since response_format='content_and_artifact' "
@@ -1801,7 +1802,7 @@ def _is_directly_injected_arg_type(type_: Any) -> bool:
 
 
 def _is_injected_arg_type(
-    type_: type | TypeVar, injected_type: type[InjectedToolArg] | None = None
+    type_: Any, injected_type: type[InjectedToolArg] | None = None
 ) -> bool:
     """Check if a type annotation indicates an injected argument.
 

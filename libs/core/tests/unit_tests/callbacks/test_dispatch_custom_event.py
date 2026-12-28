@@ -3,6 +3,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from typing_extensions import override
 
 from langchain_core.callbacks import AsyncCallbackHandler, BaseCallbackHandler
 from langchain_core.callbacks.manager import (
@@ -17,6 +18,7 @@ class AsyncCustomCallbackHandler(AsyncCallbackHandler):
     def __init__(self) -> None:
         self.events: list[Any] = []
 
+    @override
     async def on_custom_event(
         self,
         name: str,
@@ -113,6 +115,7 @@ def test_sync_callback_manager() -> None:
         def __init__(self) -> None:
             self.events: list[Any] = []
 
+        @override
         def on_custom_event(
             self,
             name: str,

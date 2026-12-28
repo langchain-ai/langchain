@@ -1016,6 +1016,7 @@ class VectorStoreRetriever(BaseRetriever):
                 raise ValueError(msg)
         return values
 
+    @override
     def _get_ls_params(self, **kwargs: Any) -> LangSmithRetrieverParams:
         """Get standard params for tracing."""
         kwargs_ = self.search_kwargs | kwargs

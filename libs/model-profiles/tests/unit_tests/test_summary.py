@@ -280,6 +280,25 @@ def test_describe_new_model_modalities() -> None:
     assert "tools" in descriptor
 
 
+def test_describe_new_model_omits_disabled_capabilities_and_zero_limits() -> None:
+    """Omit disabled capabilities and zero token limits."""
+    assert (
+        _describe_new_model(
+            {
+                "max_input_tokens": 0,
+                "max_output_tokens": 0,
+                "image_inputs": False,
+                "audio_inputs": False,
+                "video_inputs": False,
+                "pdf_inputs": False,
+                "reasoning_output": False,
+                "tool_calling": False,
+            }
+        )
+        == ""
+    )
+
+
 def test_describe_new_model_empty() -> None:
     """A profile with no notable fields yields an empty descriptor."""
     assert _describe_new_model({"name": "x"}) == ""
@@ -421,7 +440,10 @@ def test_summarize_malformed_entry(tmp_path: Path) -> None:
     _git(repo, "commit", "-q", "-m", "init")
 
     with pytest.raises(ValueError, match="Invalid provider entry"):
-        summarize([{"provider": "openai"}], repo_root=repo)  # type: ignore[typeddict-item]
+        summarize(
+            [{"provider": "openai"}],  # ty: ignore[invalid-argument-type, missing-typed-dict-key]
+            repo_root=repo,
+        )
 
 
 def test_summarize_non_string_entry(tmp_path: Path) -> None:
@@ -439,7 +461,7 @@ def test_summarize_non_string_entry(tmp_path: Path) -> None:
 
     with pytest.raises(TypeError, match="must be strings"):
         summarize(
-            [{"provider": 5, "data_dir": 7}],  # type: ignore[typeddict-item]
+            [{"provider": 5, "data_dir": 7}],  # ty: ignore[invalid-argument-type]
             repo_root=repo,
         )
 

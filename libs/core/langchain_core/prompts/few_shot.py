@@ -121,6 +121,7 @@ class FewShotPromptTemplate(_FewShotPromptTemplateMixin, StringPromptTemplate):
     """Prompt template that contains few shot examples."""
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         """Return `False` as this class is not serializable."""
         return False
@@ -176,6 +177,7 @@ class FewShotPromptTemplate(_FewShotPromptTemplateMixin, StringPromptTemplate):
         extra="forbid",
     )
 
+    @override
     def format(self, **kwargs: Any) -> str:
         """Format the prompt with inputs generating a string.
 
@@ -204,6 +206,7 @@ class FewShotPromptTemplate(_FewShotPromptTemplateMixin, StringPromptTemplate):
         # Format the template with the input variables.
         return DEFAULT_FORMATTER_MAPPING[self.template_format](template, **kwargs)
 
+    @override
     async def aformat(self, **kwargs: Any) -> str:
         """Async format the prompt with inputs generating a string.
 
@@ -233,6 +236,7 @@ class FewShotPromptTemplate(_FewShotPromptTemplateMixin, StringPromptTemplate):
         return DEFAULT_FORMATTER_MAPPING[self.template_format](template, **kwargs)
 
     @property
+    @override
     def _prompt_type(self) -> str:
         """Return the prompt type key."""
         return "few_shot"
@@ -243,6 +247,7 @@ class FewShotPromptTemplate(_FewShotPromptTemplateMixin, StringPromptTemplate):
         alternative="Use `dumpd`/`dumps` from `langchain_core.load` to serialize "
         "prompts and `load`/`loads` to deserialize them.",
     )
+    @override
     def save(self, file_path: Path | str) -> None:
         """Save the prompt template to a file.
 
@@ -384,6 +389,7 @@ class FewShotChatMessagePromptTemplate(
     """The class to format each example."""
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         """Return `False` as this class is not serializable."""
         return False
@@ -393,6 +399,7 @@ class FewShotChatMessagePromptTemplate(
         extra="forbid",
     )
 
+    @override
     def format_messages(self, **kwargs: Any) -> list[BaseMessage]:
         """Format kwargs into a list of messages.
 
@@ -414,6 +421,7 @@ class FewShotChatMessagePromptTemplate(
             for message in self.example_prompt.format_messages(**example)
         ]
 
+    @override
     async def aformat_messages(self, **kwargs: Any) -> list[BaseMessage]:
         """Async format kwargs into a list of messages.
 
@@ -435,6 +443,7 @@ class FewShotChatMessagePromptTemplate(
             for message in await self.example_prompt.aformat_messages(**example)
         ]
 
+    @override
     def format(self, **kwargs: Any) -> str:
         """Format the prompt with inputs generating a string.
 
@@ -452,6 +461,7 @@ class FewShotChatMessagePromptTemplate(
         messages = self.format_messages(**kwargs)
         return get_buffer_string(messages)
 
+    @override
     async def aformat(self, **kwargs: Any) -> str:
         """Async format the prompt with inputs generating a string.
 

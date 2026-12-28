@@ -16,6 +16,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
@@ -25,7 +26,7 @@ requires-python = ">=3.11.0,<4.0.0"
 dependencies = [
     "langchain-core>=1.4.7,<2.0.0",
     "langchain-text-splitters>=1.1.2,<2.0.0",
-    "langsmith>=0.14.4,<1.0.0",
+    "langsmith>=0.16.12,<1.0.0",
     "pydantic>=2.7.4",
     "SQLAlchemy>=1.4.0",
     "requests>=2.0.0",
@@ -76,7 +77,7 @@ test = [
     "freezegun>=1.2.2,<2.0.0",
     "responses>=0.22.0,<1.0.0",
     "lark>=1.1.5,<2.0.0",
-    "pandas>=2.0.0,<3.0.0",
+    "pandas>=3.1.2,<4.0.0",
     "syrupy>=5.0.0,<6.0.0",
     "requests-mock>=1.11.0,<2.0.0",
     "toml>=0.10.2,<1.0.0",

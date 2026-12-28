@@ -264,6 +264,7 @@ async def test_astream_fallback_to_ainvoke() -> None:
             return ChatResult(generations=[generation])
 
         @property
+        @override
         def _llm_type(self) -> str:
             return "fake-chat-model"
 
@@ -284,6 +285,7 @@ async def test_astream_implementation_fallback_to_stream() -> None:
     """Test astream uses appropriate implementation."""
 
     class ModelWithSyncStream(BaseChatModel):
+        @override
         def _generate(
             self,
             messages: list[BaseMessage],
@@ -309,6 +311,7 @@ async def test_astream_implementation_fallback_to_stream() -> None:
             )
 
         @property
+        @override
         def _llm_type(self) -> str:
             return "fake-chat-model"
 
@@ -336,6 +339,7 @@ async def test_astream_implementation_uses_astream() -> None:
     """Test astream uses appropriate implementation."""
 
     class ModelWithAsyncStream(BaseChatModel):
+        @override
         def _generate(
             self,
             messages: list[BaseMessage],
@@ -361,6 +365,7 @@ async def test_astream_implementation_uses_astream() -> None:
             )
 
         @property
+        @override
         def _llm_type(self) -> str:
             return "fake-chat-model"
 
@@ -380,6 +385,7 @@ class FakeTracer(BaseTracer):
         super().__init__()
         self.traced_run_ids: list[uuid.UUID] = []
 
+    @override
     def _persist_run(self, run: Run) -> None:
         """Persist a run."""
         self.traced_run_ids.append(run.id)
@@ -447,6 +453,7 @@ class NoStreamingModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=AIMessage("invoke"))])
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "model1"
 
@@ -664,6 +671,7 @@ class FakeChatModelStartTracer(FakeTracer):
         super().__init__()
         self.messages: list[list[list[BaseMessage]]] = []
 
+    @override
     def on_chat_model_start(self, *args: Any, **kwargs: Any) -> Run:
         _, messages = args
         self.messages.append(messages)
@@ -1116,9 +1124,11 @@ class _AnotherFakeChatModel(BaseChatModel):
     """Responses for _stream."""
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "another-fake-chat-model"
 
+    @override
     def _generate(
         self,
         *_args: Any,
@@ -1126,6 +1136,7 @@ class _AnotherFakeChatModel(BaseChatModel):
     ) -> ChatResult:
         return ChatResult(generations=[ChatGeneration(message=next(self.responses))])
 
+    @override
     async def _agenerate(
         self,
         *_args: Any,
@@ -1133,6 +1144,7 @@ class _AnotherFakeChatModel(BaseChatModel):
     ) -> ChatResult:
         return ChatResult(generations=[ChatGeneration(message=next(self.responses))])
 
+    @override
     def _stream(
         self,
         *_args: Any,
@@ -1141,6 +1153,7 @@ class _AnotherFakeChatModel(BaseChatModel):
         for chunk in self.chunks:
             yield ChatGenerationChunk(message=chunk)
 
+    @override
     async def _astream(
         self,
         *_args: Any,
@@ -1294,6 +1307,68 @@ async def test_late_provider_id(method: str, output_version: str | None) -> None
         result = await llm.ainvoke("hi", config=config)
     assert result.id == "resp_1"
     assert recorder.chunk_ids == expected_ids
+
+
+def _auto_id() -> str:
+    return f"lc_{uuid.uuid4()}"
+
+
+@_OUTPUT_VERSIONS
+@pytest.mark.parametrize("method", ["stream", "astream", "invoke", "ainvoke"])
+async def test_auto_ids_on_streamed_reply_replaced_by_run_id(
+    method: str, output_version: str | None
+) -> None:
+    chunks = [
+        AIMessageChunk(content="Hello", id=_auto_id()),
+        AIMessageChunk(content=" world", id=_auto_id()),
+    ]
+    llm = _AnotherFakeChatModel(
+        responses=iter([]), chunks=iter(chunks), output_version=output_version
+    )
+    recorder = _ChunkIdRecorder()
+    run_id = uuid.uuid4()
+    config: RunnableConfig = {"run_id": run_id, "callbacks": [recorder]}
+    expected_id = f"lc_run--{run_id}"
+    result: BaseMessage
+    if method in ("stream", "astream"):
+        streamed = (
+            list(llm.stream("hi", config=config))
+            if method == "stream"
+            else [chunk async for chunk in llm.astream("hi", config=config)]
+        )
+        assert [chunk.id for chunk in streamed] == [expected_id] * len(streamed)
+        result = streamed[0]
+        for chunk in streamed[1:]:
+            result += chunk
+    elif method == "invoke":
+        result = llm.invoke("hi", config=config)
+    else:
+        result = await llm.ainvoke("hi", config=config)
+    assert result.id == expected_id
+    assert recorder.chunk_ids == [expected_id] * len(recorder.chunk_ids)
+
+
+@pytest.mark.parametrize("method", ["invoke", "ainvoke"])
+async def test_auto_id_on_generated_reply_replaced_by_run_id(method: str) -> None:
+    llm = _AnotherFakeChatModel(
+        responses=iter([AIMessage(content="Hello", id=_auto_id())]), chunks=iter([])
+    )
+    run_id = uuid.uuid4()
+    config: RunnableConfig = {"run_id": run_id}
+    result = (
+        llm.invoke("hi", config=config)
+        if method == "invoke"
+        else await llm.ainvoke("hi", config=config)
+    )
+    assert result.id == f"lc_run--{run_id}-0"
+
+
+@pytest.mark.parametrize("reply_id", ["resp_1", "lc_run--existing"])
+def test_non_auto_reply_id_kept(reply_id: str) -> None:
+    llm = _AnotherFakeChatModel(
+        responses=iter([AIMessage(content="Hello", id=reply_id)]), chunks=iter([])
+    )
+    assert llm.invoke("hi").id == reply_id
 
 
 def test_output_version_stream(monkeypatch: Any) -> None:
@@ -1499,6 +1574,7 @@ def test_get_ls_params() -> None:
         temperature: float = 0.1
         max_tokens: int = 1024
 
+        @override
         def _generate(
             self,
             messages: list[BaseMessage],
@@ -1519,6 +1595,7 @@ def test_get_ls_params() -> None:
             raise NotImplementedError
 
         @property
+        @override
         def _llm_type(self) -> str:
             return "fake-chat-model"
 
@@ -1557,6 +1634,7 @@ def test_get_ls_params() -> None:
 class _VersionedFakeModel(FakeListChatModel):
     """Fake model that adds a version via `_add_version`."""
 
+    @override
     def model_post_init(self, _context: Any, /) -> None:
         super().model_post_init(_context)
         self._add_version("langchain-fake", "0.1.0")
@@ -1761,6 +1839,7 @@ def test_resolve_model_profile_hook_populates_profile() -> None:
     """_resolve_model_profile is called when profile is None."""
 
     class ResolverModel(GenericFakeChatModel):
+        @override
         def _resolve_model_profile(self) -> ModelProfile | None:
             return {"max_input_tokens": 500}
 
@@ -1772,6 +1851,7 @@ def test_resolve_model_profile_hook_skipped_when_explicit() -> None:
     """_resolve_model_profile is NOT called when profile is set explicitly."""
 
     class ResolverModel(GenericFakeChatModel):
+        @override
         def _resolve_model_profile(self) -> ModelProfile | None:
             return {"max_input_tokens": 500}
 
@@ -1784,6 +1864,7 @@ def test_resolve_model_profile_hook_exception_is_caught() -> None:
     """Model is still usable if _resolve_model_profile raises."""
 
     class BrokenProfileModel(GenericFakeChatModel):
+        @override
         def _resolve_model_profile(self) -> ModelProfile | None:
             msg = "profile file not found"
             raise RuntimeError(msg)
@@ -1807,6 +1888,7 @@ def test_check_profile_keys_runs_despite_partner_override() -> None:
         """Simulates a partner that overrides _set_model_profile."""
 
         @model_validator(mode="after")
+        @override
         def _set_model_profile(self) -> Self:
             if self.profile is None:
                 profile: dict[str, Any] = {
@@ -2098,3 +2180,22 @@ async def test_astream_events_v3_invocation_params_passed_to_tracer_metadata() -
     assert metadata["_type"] == "fake-chat-model-with-invocation-params"
     assert metadata["stop"] == ["done"]
     assert metadata["temperature"] == 0.7
+
+
+def test_invoke_accepts_single_message() -> None:
+    model = ParrotFakeChatModel()
+    message = HumanMessage(content="hello")
+
+    assert model.invoke(message).content == "hello"
+    assert [chunk.content for chunk in model.stream(message)] == ["hello"]
+    assert [r.content for r in model.batch([message, "world"])] == ["hello", "world"]
+
+
+async def test_ainvoke_accepts_single_message() -> None:
+    model = ParrotFakeChatModel()
+    message = HumanMessage(content="hello")
+
+    assert (await model.ainvoke(message)).content == "hello"
+    assert [chunk.content async for chunk in model.astream(message)] == ["hello"]
+    results = await model.abatch([message, "world"])
+    assert [r.content for r in results] == ["hello", "world"]

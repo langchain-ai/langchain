@@ -120,21 +120,25 @@ class FakeCallbackHandler(BaseCallbackHandler, BaseFakeCallbackHandlerMixin):
     """Fake callback handler for testing."""
 
     @property
+    @override
     def ignore_llm(self) -> bool:
         """Whether to ignore LLM callbacks."""
         return self.ignore_llm_
 
     @property
+    @override
     def ignore_chain(self) -> bool:
         """Whether to ignore chain callbacks."""
         return self.ignore_chain_
 
     @property
+    @override
     def ignore_agent(self) -> bool:
         """Whether to ignore agent callbacks."""
         return self.ignore_agent_
 
     @property
+    @override
     def ignore_retriever(self) -> bool:
         """Whether to ignore retriever callbacks."""
         return self.ignore_retriever_
@@ -276,6 +280,7 @@ class FakeCallbackHandler(BaseCallbackHandler, BaseFakeCallbackHandlerMixin):
         self.on_retriever_error_common()
 
     # Overriding since BaseModel has __deepcopy__ method as well
+    @override
     def __deepcopy__(self, memo: dict[int, Any] | None = None) -> "FakeCallbackHandler":
         return self
 
@@ -299,16 +304,19 @@ class FakeAsyncCallbackHandler(AsyncCallbackHandler, BaseFakeCallbackHandlerMixi
     """Fake async callback handler for testing."""
 
     @property
+    @override
     def ignore_llm(self) -> bool:
         """Whether to ignore LLM callbacks."""
         return self.ignore_llm_
 
     @property
+    @override
     def ignore_chain(self) -> bool:
         """Whether to ignore chain callbacks."""
         return self.ignore_chain_
 
     @property
+    @override
     def ignore_agent(self) -> bool:
         """Whether to ignore agent callbacks."""
         return self.ignore_agent_
@@ -426,6 +434,7 @@ class FakeAsyncCallbackHandler(AsyncCallbackHandler, BaseFakeCallbackHandlerMixi
         self.on_text_common()
 
     # Overriding since BaseModel has __deepcopy__ method as well
+    @override
     def __deepcopy__(
         self, memo: dict[int, Any] | None = None
     ) -> "FakeAsyncCallbackHandler":

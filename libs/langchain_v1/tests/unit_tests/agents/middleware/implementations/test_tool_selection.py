@@ -23,7 +23,7 @@ from langchain.agents.middleware import (
 )
 from langchain.agents.middleware.internal_call_transformer import (
     INTERNAL_CALL_METADATA_KEY,
-    internal_call_metadata,
+    _internal_call_metadata,
 )
 from langchain.agents.middleware.tool_selection import _create_tool_selection_response
 from langchain.messages import AIMessage
@@ -936,7 +936,7 @@ class TestLLMToolSelectorInternalCallMetadata:
         assert config["metadata"]["lc_source"] == "tool_selection"
         assert (
             config["metadata"][INTERNAL_CALL_METADATA_KEY]
-            == internal_call_metadata()[INTERNAL_CALL_METADATA_KEY]
+            == _internal_call_metadata()[INTERNAL_CALL_METADATA_KEY]
         )
         assert TAG_NOSTREAM in config["tags"]
 
@@ -974,7 +974,7 @@ class TestLLMToolSelectorInternalCallMetadata:
         assert config["metadata"]["lc_source"] == "tool_selection"
         assert (
             config["metadata"][INTERNAL_CALL_METADATA_KEY]
-            == internal_call_metadata()[INTERNAL_CALL_METADATA_KEY]
+            == _internal_call_metadata()[INTERNAL_CALL_METADATA_KEY]
         )
         assert TAG_NOSTREAM in config["tags"]
 

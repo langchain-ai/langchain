@@ -6,6 +6,7 @@ from copy import deepcopy
 from typing import Any, Literal
 
 from pydantic import BaseModel
+from typing_extensions import override
 
 from langchain_core.outputs.chat_generation import ChatGeneration, ChatGenerationChunk
 from langchain_core.outputs.generation import Generation, GenerationChunk
@@ -93,6 +94,7 @@ class LLMResult(BaseModel):
                 )
         return llm_results
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Check for `LLMResult` equality by ignoring any metadata related to runs.
 

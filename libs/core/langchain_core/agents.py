@@ -32,6 +32,8 @@ import json
 from collections.abc import Sequence
 from typing import Any, Literal
 
+from typing_extensions import override
+
 from langchain_core.load.serializable import Serializable
 from langchain_core.messages import (
     AIMessage,
@@ -81,6 +83,7 @@ class AgentAction(Serializable):
         super().__init__(tool=tool, tool_input=tool_input, log=log, **kwargs)
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         """`AgentAction` is serializable.
 
@@ -90,6 +93,7 @@ class AgentAction(Serializable):
         return True
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 
@@ -171,11 +175,13 @@ class AgentFinish(Serializable):
         super().__init__(return_values=return_values, log=log, **kwargs)
 
     @classmethod
+    @override
     def is_lc_serializable(cls) -> bool:
         """Return `True` as this class is serializable."""
         return True
 
     @classmethod
+    @override
     def get_lc_namespace(cls) -> list[str]:
         """Get the namespace of the LangChain object.
 

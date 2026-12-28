@@ -4,6 +4,7 @@ import asyncio
 import socket
 
 import httpx
+from typing_extensions import override
 
 from langchain_core._security._exceptions import SSRFBlockedError
 from langchain_core._security._policy import (
@@ -55,6 +56,7 @@ class SSRFSafeTransport(httpx.AsyncBaseTransport):
     # Core request handler
     # ------------------------------------------------------------------ #
 
+    @override
     async def handle_async_request(
         self,
         request: httpx.Request,
@@ -118,6 +120,7 @@ class SSRFSafeTransport(httpx.AsyncBaseTransport):
     # Lifecycle
     # ------------------------------------------------------------------ #
 
+    @override
     async def aclose(self) -> None:
         await self._inner.aclose()
 
@@ -141,6 +144,7 @@ class SSRFSafeSyncTransport(httpx.BaseTransport):
         self._policy = policy
         self._inner = httpx.HTTPTransport(**transport_kwargs)  # type: ignore[arg-type]
 
+    @override
     def handle_request(
         self,
         request: httpx.Request,
@@ -190,6 +194,7 @@ class SSRFSafeSyncTransport(httpx.BaseTransport):
 
         return self._inner.handle_request(pinned_request)
 
+    @override
     def close(self) -> None:
         self._inner.close()
 

@@ -9,7 +9,7 @@
   graph TD;
   	__start__([<p>__start__</p>]):::first
   	model(model)
-  	tools(tools)
+  	tools(tools<hr/><small><em>__tools = my_tool</em></small>)
   	NoopZero\2ebefore_agent(NoopZero.before_agent)
   	NoopOne\2eafter_agent(NoopOne.after_agent)
   	NoopTwo\2eafter_agent(NoopTwo.after_agent)
@@ -38,7 +38,7 @@
   graph TD;
   	__start__([<p>__start__</p>]):::first
   	model(model)
-  	tools(tools)
+  	tools(tools<hr/><small><em>__tools = my_tool</em></small>)
   	NoopSeven\2ebefore_model(NoopSeven.before_model)
   	NoopSeven\2eafter_model(NoopSeven.after_model)
   	NoopEight\2ebefore_model(NoopEight.before_model)
@@ -70,7 +70,7 @@
   graph TD;
   	__start__([<p>__start__</p>]):::first
   	model(model)
-  	tools(tools)
+  	tools(tools<hr/><small><em>__tools = my_tool</em></small>)
   	NoopSeven\2ebefore_model(NoopSeven.before_model)
   	NoopSeven\2eafter_model(NoopSeven.after_model)
   	NoopEight\2ebefore_model(NoopEight.before_model)
@@ -102,7 +102,7 @@
   graph TD;
   	__start__([<p>__start__</p>]):::first
   	model(model)
-  	tools(tools)
+  	tools(tools<hr/><small><em>__tools = my_tool</em></small>)
   	NoopSeven\2ebefore_model(NoopSeven.before_model)
   	NoopSeven\2eafter_model(NoopSeven.after_model)
   	NoopEight\2ebefore_model(NoopEight.before_model)
@@ -134,7 +134,7 @@
   graph TD;
   	__start__([<p>__start__</p>]):::first
   	model(model)
-  	tools(tools)
+  	tools(tools<hr/><small><em>__tools = my_tool</em></small>)
   	NoopSeven\2ebefore_model(NoopSeven.before_model)
   	NoopSeven\2eafter_model(NoopSeven.after_model)
   	NoopEight\2ebefore_model(NoopEight.before_model)
@@ -166,7 +166,7 @@
   graph TD;
   	__start__([<p>__start__</p>]):::first
   	model(model)
-  	tools(tools)
+  	tools(tools<hr/><small><em>__tools = my_tool</em></small>)
   	NoopSeven\2ebefore_model(NoopSeven.before_model)
   	NoopSeven\2eafter_model(NoopSeven.after_model)
   	NoopEight\2ebefore_model(NoopEight.before_model)
@@ -198,7 +198,7 @@
   graph TD;
   	__start__([<p>__start__</p>]):::first
   	model(model)
-  	tools(tools)
+  	tools(tools<hr/><small><em>__tools = my_tool</em></small>)
   	__end__([<p>__end__</p>]):::last
   	__start__ --> model;
   	model -.-> __end__;

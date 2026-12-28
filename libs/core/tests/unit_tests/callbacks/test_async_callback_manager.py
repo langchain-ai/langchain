@@ -98,6 +98,7 @@ async def test_inline_handlers_share_parent_context_multiple() -> None:
             self.name = name
             self.run_inline = run_inline
 
+        @override
         async def on_llm_start(
             self,
             serialized: dict[str, Any],

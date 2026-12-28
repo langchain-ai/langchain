@@ -12,9 +12,7 @@ import random
 import string
 import sys
 import traceback
-from importlib.machinery import ModuleSpec, SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
-from typing import cast
+from importlib.util import module_from_spec, spec_from_file_location
 
 if __name__ == "__main__":
     files = sys.argv[1:]
@@ -25,11 +23,12 @@ if __name__ == "__main__":
                 random.choice(string.ascii_letters)  # noqa: S311
                 for _ in range(20)
             )
-            loader = SourceFileLoader(module_name, file)
-            spec = cast("ModuleSpec", spec_from_loader(module_name, loader))
+            spec = spec_from_file_location(module_name, file)
+            assert spec is not None  # noqa: S101
             module = module_from_spec(spec)
             sys.modules[module_name] = module
-            loader.exec_module(module)
+            assert spec.loader is not None  # noqa: S101
+            spec.loader.exec_module(module)
         except Exception:
             has_failure = True
             print(file)

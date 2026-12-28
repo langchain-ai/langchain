@@ -17,6 +17,8 @@ from typing import (
 )
 from uuid import UUID, uuid4
 
+from typing_extensions import override
+
 from langchain_core.load.serializable import to_json_not_implemented
 from langchain_core.runnables.base import Runnable, RunnableSerializable
 from langchain_core.utils.pydantic import (
@@ -36,6 +38,7 @@ if TYPE_CHECKING:
 class Stringifiable(Protocol):
     """Protocol for objects that can be converted to a string."""
 
+    @override
     def __str__(self) -> str:
         """Convert the object to a string."""
 

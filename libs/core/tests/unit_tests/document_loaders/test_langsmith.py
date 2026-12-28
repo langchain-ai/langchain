@@ -10,7 +10,6 @@ from langsmith.schemas import Example
 from langchain_core.document_loaders import LangSmithLoader
 from langchain_core.document_loaders.langsmith import _get_content_from_inputs
 from langchain_core.documents import Document
-from langchain_core.tracers._compat import pydantic_to_dict
 
 
 def test_init() -> None:
@@ -68,7 +67,7 @@ def test_lazy_load() -> None:
     )
     expected = []
     for example in EXAMPLES:
-        example_dict = pydantic_to_dict(example)
+        example_dict = example.model_dump()
         metadata = {
             k: v if not v or isinstance(v, dict) else str(v)
             for k, v in example_dict.items()

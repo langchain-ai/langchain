@@ -9,7 +9,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.constants import TAG_NOSTREAM
 
-from langchain.agents.middleware.internal_call_transformer import internal_call_metadata
+from langchain.agents.middleware.internal_call_transformer import _internal_call_metadata
 from langchain.agents.middleware.types import AgentMiddleware, AgentState, ContextT
 from langchain.chat_models.base import init_chat_model
 
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from langchain.agents.middleware.types import ToolCallRequest
     from langchain.tools import BaseTool
 
-_DEFAULT_EMULATOR_MODEL = "anthropic:claude-sonnet-4-5-20250929"
+_DEFAULT_EMULATOR_MODEL = "anthropic:claude-sonnet-4-6"
 
 
 class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[ContextT]):
@@ -56,9 +56,7 @@ class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[Contex
         !!! example "Use a custom model for emulation"
 
             ```python
-            middleware = LLMToolEmulator(
-                tools=["get_weather"], model="anthropic:claude-sonnet-4-5-20250929"
-            )
+            middleware = LLMToolEmulator(tools=["get_weather"], model="anthropic:claude-sonnet-5-5")
             ```
 
         !!! example "Emulate specific tools by passing tool instances"
@@ -84,7 +82,7 @@ class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[Contex
                 If empty list, no tools will be emulated.
             model: Model to use for emulation.
 
-                Defaults to `'anthropic:claude-sonnet-4-5-20250929'`, which requires
+                Defaults to `'anthropic:claude-sonnet-4-6'`, which requires
                 `langchain-anthropic` to be installed.
 
                 !!! warning "Deprecated"
@@ -177,14 +175,14 @@ class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[Contex
         response = self.model.invoke(
             [HumanMessage(prompt)],
             config={
-                "metadata": {"lc_source": "tool_emulation", **internal_call_metadata()},
+                "metadata": {"lc_source": "tool_emulation", **_internal_call_metadata()},
                 "tags": [TAG_NOSTREAM],
             },
         )
 
         # Short-circuit: return emulated result without executing real tool
         return ToolMessage(
-            content=response.content,
+            content=response.text,
             tool_call_id=request.tool_call["id"],
             name=tool_name,
         )
@@ -235,14 +233,14 @@ class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[Contex
         response = await self.model.ainvoke(
             [HumanMessage(prompt)],
             config={
-                "metadata": {"lc_source": "tool_emulation", **internal_call_metadata()},
+                "metadata": {"lc_source": "tool_emulation", **_internal_call_metadata()},
                 "tags": [TAG_NOSTREAM],
             },
         )
 
         # Short-circuit: return emulated result without executing real tool
         return ToolMessage(
-            content=response.content,
+            content=response.text,
             tool_call_id=request.tool_call["id"],
             name=tool_name,
         )

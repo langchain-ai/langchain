@@ -17,6 +17,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 requires-python = ">=3.11.0,<4.0.0"
@@ -38,7 +39,7 @@ Reddit = "https://www.reddit.com/r/LangChain/"
 
 [project.optional-dependencies]
 fastembed = [
-    "fastembed>=0.8.0; python_version < \"3.13\" and python_version >= \"3.9\"",
+    "fastembed>=0.8.0; python_version < \"3.13\"",
 ]
 
 [dependency-groups]
@@ -56,20 +57,18 @@ test = [
     "langchain-tests>=1.1.9,<2.0.0",
 ]
 test_integration = []
-lint = ["ruff>=0.13.1,<0.14.0"]
+lint = ["ruff>=0.17.8,<0.18.0"]
 dev = []
 typing = [
-    "mypy>=2.1.0,<2.2.0",
+    "mypy>=2.5.0,<2.6.0",
     "simsimd>=6.0.0,<7.0.0",
 ]
 
 [tool.uv]
 constraint-dependencies = [
     "pygments>=2.20.0",  # CVE-2026-4539
-    # Patched releases require Python 3.11; Python 3.10 retains affected fallbacks.
-    "filelock==3.20.3; python_version < '3.11'",
-    "filelock>=4.2.1; python_version >= '3.11'",
-    "pillow>=13.0.0; python_version >= '3.11'",
+    "filelock>=4.2.1",
+    "pillow>=13.0.0",
 ]
 
 [tool.uv.sources]
@@ -83,12 +82,13 @@ docstring-code-format = true
 select = ["ALL"]
 ignore = [
     "COM812",  # Messes with the formatter
+    "CPY",     # No copyright
     "ISC001",  # Messes with the formatter
     "PERF203", # Rarely useful
     "S112",    # Rarely useful
     "RUF012",  # Doesn't play well with Pydantic
     "SLF001",  # Private member access
-    "PLR0913", # Function has too many arguments
+    "PLR09",   # Too many something (arg, statements, etc)
     "C901",    # Complex functions
     "TC003",
 

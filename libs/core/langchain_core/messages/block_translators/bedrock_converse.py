@@ -56,7 +56,7 @@ def _convert_to_v1_from_converse_input(
             else block["value"]  # type: ignore[typeddict-item]  # this is only non-standard blocks
             for block in content
         ]
-        for block in blocks:
+        for original, block in zip(content, blocks, strict=True):
             num_keys = len(block)
 
             if num_keys == 1 and (text := block.get("text")):
@@ -116,11 +116,8 @@ def _convert_to_v1_from_converse_input(
                 else:
                     yield {"type": "non_standard", "value": block}
 
-            elif block.get("type") in types.KNOWN_BLOCK_TYPES:
-                yield cast("types.ContentBlock", block)
-
             else:
-                yield {"type": "non_standard", "value": block}
+                yield original
 
     return list(_iter_blocks())
 

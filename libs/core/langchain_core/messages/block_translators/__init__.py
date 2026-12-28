@@ -59,6 +59,10 @@ def get_translator(
 ) -> dict[str, Callable[..., list[types.ContentBlock]]] | None:
     """Get the translator functions for a provider.
 
+    Hyphens in `provider` also match underscores, so messages labeled with the
+    hyphenated provider names LangChain.js uses (e.g. `'google-genai'`) resolve to the
+    same translator as `'google_genai'`.
+
     Args:
         provider: The model provider name.
 
@@ -67,7 +71,10 @@ def get_translator(
         functions, or None if no translator is registered for the provider. In such
         case, best-effort parsing in `BaseMessage` will be used.
     """
-    return PROVIDER_TRANSLATORS.get(provider)
+    translator = PROVIDER_TRANSLATORS.get(provider)
+    if translator is None and "-" in provider:
+        translator = PROVIDER_TRANSLATORS.get(provider.replace("-", "_"))
+    return translator
 
 
 def _register_translators() -> None:

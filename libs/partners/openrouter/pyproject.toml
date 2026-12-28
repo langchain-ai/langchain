@@ -16,10 +16,11 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
-version = "0.3.0"
+version = "0.3.1"
 requires-python = ">=3.11.0,<4.0.0"
 dependencies = [
     "langchain-core>=1.8.3,<2.0.0",
@@ -47,9 +48,9 @@ test = [
     "langchain-tests>=1.1.9,<2.0.0",
 ]
 test_integration = []
-lint = ["ruff>=0.15.0,<0.16.0"]
+lint = ["ruff>=0.17.8,<0.18.0"]
 dev = []
-typing = ["mypy>=2.1.0,<2.2.0"]
+typing = ["mypy>=2.5.0,<2.6.0"]
 
 
 [tool.uv]
@@ -69,6 +70,7 @@ docstring-code-format = true
 select = [ "ALL" ]
 ignore = [
     "COM812",  # Conflicts with formatter
+    "CPY",     # No copyright
     "PLR0913", # Too many arguments
 
     # TODO

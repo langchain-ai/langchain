@@ -51,6 +51,7 @@ from langchain_core.language_models.base import (
 )
 from langchain_core.load import dumpd
 from langchain_core.messages import (
+    BaseMessage,
     convert_to_messages,
 )
 from langchain_core.outputs import Generation, GenerationChunk, LLMResult, RunInfo
@@ -323,14 +324,17 @@ class BaseLLM(BaseLanguageModel[str], ABC):
             return model_input
         if isinstance(model_input, str):
             return StringPromptValue(text=model_input)
+        if isinstance(model_input, BaseMessage):
+            return ChatPromptValue(messages=[model_input])
         if isinstance(model_input, Sequence):
             return ChatPromptValue(messages=convert_to_messages(model_input))
         msg = (  # type: ignore[unreachable]
             f"Invalid input type {type(model_input)}. "
-            "Must be a PromptValue, str, or list of BaseMessages."
+            "Must be a PromptValue, str, BaseMessage, or list of BaseMessages."
         )
         raise ValueError(msg)
 
+    @override
     def _get_ls_params(
         self,
         stop: list[str] | None = None,
@@ -1371,6 +1375,7 @@ class BaseLLM(BaseLanguageModel[str], ABC):
         )
         return result.generations[0][0].text
 
+    @override
     def __str__(self) -> str:
         """Return a string representation of the object for printing."""
         cls_name = f"\033[1m{self.__class__.__name__}\033[0m"
@@ -1527,6 +1532,7 @@ class LLM(BaseLLM):
             **kwargs,
         )
 
+    @override
     def _generate(
         self,
         prompts: list[str],
@@ -1546,6 +1552,7 @@ class LLM(BaseLLM):
             generations.append([Generation(text=text)])
         return LLMResult(generations=generations)
 
+    @override
     async def _agenerate(
         self,
         prompts: list[str],

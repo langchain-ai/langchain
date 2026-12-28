@@ -26,6 +26,7 @@ from typing import (
 )
 
 from pydantic.fields import FieldInfo
+from typing_extensions import override
 
 from langchain_core._api.internal import is_caller_internal
 
@@ -348,6 +349,7 @@ def deprecated(
                     self.__orig_fset = fset
                     self.__orig_fdel = fdel
 
+                @override
                 def __get__(self, instance: Any, owner: type | None = None) -> Any:
                     if instance is not None or owner is not None:
                         emit_warning()
@@ -355,12 +357,14 @@ def deprecated(
                         return None
                     return self.fget(instance)
 
+                @override
                 def __set__(self, instance: Any, value: Any) -> None:
                     if instance is not None:
                         emit_warning()
                     if self.fset is not None:
                         self.fset(instance, value)
 
+                @override
                 def __delete__(self, instance: Any) -> None:
                     if instance is not None:
                         emit_warning()

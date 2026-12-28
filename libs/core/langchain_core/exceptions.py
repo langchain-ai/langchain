@@ -17,6 +17,23 @@ class TracerException(LangChainException):
     """Base class for exceptions in tracers module."""
 
 
+class ExpectedCancellation(Exception):  # noqa: N818
+    """Cancel message for a task that is stopped on purpose.
+
+    Pass it to `task.cancel()`. `LangChainTracer` then ends the run with the
+    explicit status `cancelled` instead of a plain error. Subclass it to name a
+    specific reason (user stop, supersede, rollback).
+
+    A bare `CancelledError`, a timeout or a shutdown cancel carry no marker and
+    stay errors. The marker must be the cancel message itself (`args[0]` of the
+    `CancelledError`); one wrapped inside another exception is not detected.
+
+    ```python
+    task.cancel(msg=ExpectedCancellation("user interrupt"))
+    ```
+    """
+
+
 class OutputParserException(ValueError, LangChainException):  # noqa: N818
     """Exception that output parsers should raise to signify a parsing error.
 
@@ -185,6 +202,39 @@ class ModelRefusalError(ModelError):
         if text := refusal.get("refusal"):
             message += f": {text}"
         return cls(message, raw_message=raw_message)
+
+
+class IncompleteStreamError(ModelError):
+    """Exception raised when a streamed response ends without a finish signal.
+
+    A provider can close a stream early without sending an error, for example
+    when a connection drops partway through a response. The chunks received
+    so far would otherwise be returned as a complete message, so an agent can
+    mistake a truncated reply for a final answer.
+
+    Chat models raise this when `require_finish_signal` is enabled and no
+    chunk carried a finish reason. Retrying the same request may succeed.
+
+    !!! version-added "Added in `langchain-core` 1.9.3"
+    """
+
+    is_retryable = True
+
+    def __init__(
+        self,
+        message: str = "Stream ended without a finish signal",
+        *,
+        raw_message: BaseMessage | None = None,
+    ) -> None:
+        """Create an `IncompleteStreamError`.
+
+        Args:
+            message: Error message.
+            raw_message: The partial message assembled from the chunks received
+                before the stream ended, if any.
+        """
+        self.raw_message = raw_message
+        super().__init__(message)
 
 
 class ErrorCode(Enum):

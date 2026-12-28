@@ -10,6 +10,7 @@ from langchain_openai.middleware.openai_moderation import (
     OpenAIModerationError,
     OpenAIModerationMiddleware,
 )
+from langchain_openai.middleware.prompt_caching import OpenAIPromptCachingMiddleware
 
 __all__ = [
     "ModelChoice",
@@ -18,4 +19,5 @@ __all__ = [
     "OpenAIModelRouterMiddleware",
     "OpenAIModerationError",
     "OpenAIModerationMiddleware",
+    "OpenAIPromptCachingMiddleware",
 ]

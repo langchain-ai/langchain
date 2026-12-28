@@ -9,7 +9,7 @@
   graph TD;
   	__start__([<p>__start__</p>]):::first
   	model(model)
-  	tools(tools)
+  	tools(tools<hr/><small><em>__tools = return_direct_tool, normal_tool</em></small>)
   	__end__([<p>__end__</p>]):::last
   	__start__ --> model;
   	model -.-> __end__;
@@ -32,7 +32,7 @@
   graph TD;
   	__start__([<p>__start__</p>]):::first
   	model(model)
-  	tools(tools)
+  	tools(tools<hr/><small><em>__tools = return_direct_tool</em></small>)
   	__end__([<p>__end__</p>]):::last
   	__start__ --> model;
   	model -.-> __end__;
@@ -55,7 +55,7 @@
   graph TD;
   	__start__([<p>__start__</p>]):::first
   	model(model)
-  	tools(tools)
+  	tools(tools<hr/><small><em>__tools = normal_tool</em></small>)
   	__end__([<p>__end__</p>]):::last
   	__start__ --> model;
   	model -.-> __end__;

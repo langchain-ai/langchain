@@ -4,8 +4,10 @@ import warnings
 from typing import Any
 from unittest.mock import patch
 
-from pydantic import BaseModel, ConfigDict, Field
+import pytest
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.language_models.model_profile import (
     ModelProfile,
     _warn_unknown_profile_keys,
@@ -85,3 +87,37 @@ class TestWarnUnknownProfileKeys:
             side_effect=TypeError("broken"),
         ):
             _warn_unknown_profile_keys(profile)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "cache",
+    [
+        False,
+        {"implicit": True},
+        {"implicit": False, "explicit": False},
+        {"explicit": {"targets": ["tool_results"], "future_option": "kept"}},
+        {"future_mechanism": {"enabled": True}},
+        {"implicit": {"ttl": ["30m"], "min_tokens": 1024}},
+        {
+            "explicit": {
+                "ttl": ["5m", "1h"],
+                "min_tokens": 4096,
+                "max_breakpoints": 4,
+                "targets": ["tools", "system", "messages"],
+            }
+        },
+    ],
+)
+def test_cache_policy_survives_model_validation(cache: Any) -> None:
+    """Chat models preserve advertised cache policies at runtime."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = FakeListChatModel(responses=["ok"], profile={"cache": cache})
+    assert model.profile == {"cache": cache}
+    assert not caught
+
+
+def test_cache_policy_rejects_unsupported_mechanism() -> None:
+    """An unsupported cache is represented by top-level False, not True."""
+    with pytest.raises(ValidationError):
+        TypeAdapter(ModelProfile).validate_python({"cache": True})

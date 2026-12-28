@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from pydantic import BaseModel
+from typing_extensions import override
 
 from langchain_core._api.deprecation import (
     LangChainDeprecationWarning,
@@ -407,6 +408,7 @@ def test_whole_class_inherited_deprecation() -> None:
             """Original doc."""
 
         @deprecated(since="2.2.0", removal="3.2.0")
+        @override
         def deprecated_method(self) -> str:
             """Original doc."""
             return "This is a deprecated method."

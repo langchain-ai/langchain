@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 import asyncio
 import inspect
-import sys
 import textwrap
 
 # Cannot move to TYPE_CHECKING as Mapping and Sequence are needed at runtime by
@@ -24,6 +23,7 @@ from typing import (
 
 from typing_extensions import override
 
+from langchain_core._api import deprecated
 from langchain_core.utils._signature import _signature_parameters
 
 # Re-export create-model for backwards compatibility
@@ -128,35 +128,26 @@ def accepts_context(callable: Callable[..., Any]) -> bool:  # noqa: A002
         return False
 
 
+@deprecated(
+    "1.9.0",
+    removal="2.0.0",
+    addendum="All supported Python versions accept the `context` argument.",
+)
 def asyncio_accepts_context() -> bool:
-    """Check if asyncio.create_task accepts a `context` arg.
-
-    Returns:
-        True if `asyncio.create_task` accepts a context argument, `False` otherwise.
-    """
-    return sys.version_info >= (3, 11)
+    """Return whether `asyncio.create_task` accepts a `context` argument."""
+    return True
 
 
 _T = TypeVar("_T")
 
 
+@deprecated("1.9.0", alternative="asyncio.create_task", removal="2.0.0")
 def coro_with_context(
     coro: Awaitable[_T], context: Context, *, create_task: bool = False
 ) -> Awaitable[_T]:
-    """Await a coroutine with a context.
-
-    Args:
-        coro: The coroutine to await.
-        context: The context to use.
-        create_task: Kept for compatibility; this helper always creates a task.
-
-    Returns:
-        The coroutine with the context.
-    """
-    if asyncio_accepts_context():
-        return asyncio.create_task(coro, context=context)  # type: ignore[arg-type,call-arg,unused-ignore]
+    """Schedule a coroutine in a context; `create_task` has no effect."""
     del create_task
-    return context.run(asyncio.create_task, coro)  # type: ignore[arg-type]
+    return asyncio.create_task(coro, context=context)  # type: ignore[arg-type]
 
 
 class IsLocalDict(ast.NodeVisitor):

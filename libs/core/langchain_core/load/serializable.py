@@ -213,6 +213,14 @@ class Serializable(BaseModel, ABC):
             original_name = cls.__name__
         return [*cls.get_lc_namespace(), original_name]
 
+    @classmethod
+    def _lc_load_kwargs(cls, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """Return the kwargs `load` passes to the constructor.
+
+        Subclasses override this to adjust how serialized kwargs are revived.
+        """
+        return kwargs
+
     model_config = ConfigDict(
         extra="ignore",
     )

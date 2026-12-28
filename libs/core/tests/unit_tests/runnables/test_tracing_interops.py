@@ -13,6 +13,7 @@ import pytest
 from langsmith import Client, RunTree, get_current_run_tree, traceable
 from langsmith.run_helpers import tracing_context
 from langsmith.utils import get_env_var
+from typing_extensions import override
 
 from langchain_core.callbacks.base import BaseCallbackHandler
 from langchain_core.callbacks.manager import CallbackManager
@@ -758,6 +759,7 @@ class TestTracerMetadataThroughInvoke:
         class MetadataCapture(BaseCallbackHandler):
             """Callback handler that records metadata from chain events."""
 
+            @override
             def on_chain_start(self, *_args: Any, **kwargs: Any) -> None:
                 received_metadata.append(dict(kwargs.get("metadata", {})))
 
@@ -1121,6 +1123,7 @@ class TestLangsmithInheritableTracingDefaultsInConfigure:
         received_metadata: list[dict[str, Any]] = []
 
         class MetadataCapture(BaseCallbackHandler):
+            @override
             def on_chain_start(self, *_args: Any, **kwargs: Any) -> None:
                 received_metadata.append(dict(kwargs.get("metadata", {})))
 
@@ -1179,6 +1182,7 @@ class TestLangsmithInheritableTracingDefaultsInConfigure:
         received_tags: list[list[str]] = []
 
         class TagCapture(BaseCallbackHandler):
+            @override
             def on_chain_start(self, *_args: Any, **kwargs: Any) -> None:
                 received_tags.append(list(kwargs.get("tags", [])))
 

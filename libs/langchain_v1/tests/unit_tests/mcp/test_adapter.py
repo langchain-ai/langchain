@@ -21,6 +21,7 @@ from langchain_core.messages import ToolMessage
 
 from langchain.agents import create_agent
 from langchain.mcp import MCPAdapter
+from langchain.mcp import adapter as adapter_module
 from tests.unit_tests.agents.model import FakeToolCallingModel
 
 if TYPE_CHECKING:
@@ -212,6 +213,47 @@ async def test_tools_stay_callable_after_the_adapter_context_exits() -> None:
     )
 
     assert message.content[0]["text"] == "5"
+
+
+def _stalling_server() -> FastMCP[None]:
+    server: FastMCP[None] = FastMCP("stalls")
+
+    @server.tool
+    async def stall() -> str:
+        """Never answer in time."""
+        await asyncio.sleep(30)
+        return "late"
+
+    return server
+
+
+async def _run_stalled_call(adapter: MCPAdapter) -> ToolMessage:
+    agent = create_agent(
+        FakeToolCallingModel(tool_calls=[[{"name": "stall", "args": {}, "id": "call-1"}], []]),
+        await adapter.list_tools(),
+    )
+    result = await agent.ainvoke({"messages": [{"role": "user", "content": "Go."}]})
+    [tool_message] = [m for m in result["messages"] if isinstance(m, ToolMessage)]
+    return tool_message
+
+
+async def test_a_stalled_tool_call_does_not_end_the_agent_run() -> None:
+    tool_message = await _run_stalled_call(MCPAdapter(Client(_stalling_server(), timeout=0.2)))
+
+    assert tool_message.status == "error"
+    assert "MCP tool 'stall' timed out." in tool_message.text
+
+
+async def test_a_client_the_adapter_builds_has_a_default_time_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without a caller-built client, a stalled call still ends in a timeout."""
+    monkeypatch.setattr(adapter_module, "_DEFAULT_TIMEOUT_SECONDS", 0.2)
+
+    tool_message = await _run_stalled_call(MCPAdapter(_stalling_server()))
+
+    assert tool_message.status == "error"
+    assert "MCP tool 'stall' timed out." in tool_message.text
 
 
 def test_target_inference_is_delegated_to_fastmcp(tmp_path: Path) -> None:

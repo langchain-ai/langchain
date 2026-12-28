@@ -4,6 +4,8 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+from typing_extensions import override
+
 from langchain_core.tracers.base import BaseTracer
 from langchain_core.tracers.schemas import Run
 from langchain_core.utils.input import get_bolded_text, get_colored_text
@@ -63,6 +65,7 @@ class FunctionCallbackHandler(BaseTracer):
         super().__init__(**kwargs)
         self.function_callback = function
 
+    @override
     def _persist_run(self, run: Run) -> None:
         pass
 
@@ -102,6 +105,7 @@ class FunctionCallbackHandler(BaseTracer):
         )
 
     # logging methods
+    @override
     def _on_chain_start(self, run: Run) -> None:
         crumbs = self.get_breadcrumbs(run)
         run_type = run.run_type.capitalize()
@@ -111,6 +115,7 @@ class FunctionCallbackHandler(BaseTracer):
             + f"{try_json_stringify(run.inputs, '[inputs]')}"
         )
 
+    @override
     def _on_chain_end(self, run: Run) -> None:
         crumbs = self.get_breadcrumbs(run)
         run_type = run.run_type.capitalize()
@@ -122,6 +127,7 @@ class FunctionCallbackHandler(BaseTracer):
             + f"{try_json_stringify(run.outputs, '[outputs]')}"
         )
 
+    @override
     def _on_chain_error(self, run: Run) -> None:
         crumbs = self.get_breadcrumbs(run)
         run_type = run.run_type.capitalize()
@@ -133,6 +139,7 @@ class FunctionCallbackHandler(BaseTracer):
             + f"{try_json_stringify(run.error, '[error]')}"
         )
 
+    @override
     def _on_llm_start(self, run: Run) -> None:
         crumbs = self.get_breadcrumbs(run)
         inputs = (
@@ -146,6 +153,7 @@ class FunctionCallbackHandler(BaseTracer):
             + f"{try_json_stringify(inputs, '[inputs]')}"
         )
 
+    @override
     def _on_llm_end(self, run: Run) -> None:
         crumbs = self.get_breadcrumbs(run)
         self.function_callback(
@@ -156,6 +164,7 @@ class FunctionCallbackHandler(BaseTracer):
             + f"{try_json_stringify(run.outputs, '[response]')}"
         )
 
+    @override
     def _on_llm_error(self, run: Run) -> None:
         crumbs = self.get_breadcrumbs(run)
         self.function_callback(
@@ -166,6 +175,7 @@ class FunctionCallbackHandler(BaseTracer):
             + f"{try_json_stringify(run.error, '[error]')}"
         )
 
+    @override
     def _on_tool_start(self, run: Run) -> None:
         crumbs = self.get_breadcrumbs(run)
         self.function_callback(
@@ -174,6 +184,7 @@ class FunctionCallbackHandler(BaseTracer):
             + f'"{run.inputs["input"].strip()}"'
         )
 
+    @override
     def _on_tool_end(self, run: Run) -> None:
         crumbs = self.get_breadcrumbs(run)
         if run.outputs:
@@ -185,6 +196,7 @@ class FunctionCallbackHandler(BaseTracer):
                 + f'"{str(run.outputs["output"]).strip()}"'
             )
 
+    @override
     def _on_tool_error(self, run: Run) -> None:
         crumbs = self.get_breadcrumbs(run)
         self.function_callback(

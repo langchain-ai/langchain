@@ -18,6 +18,7 @@ from langchain_protocol.protocol import (
     ToolCall,
     UsageInfo,
 )
+from typing_extensions import override
 
 from langchain_core.caches import InMemoryCache
 from langchain_core.callbacks import AsyncCallbackHandler, BaseCallbackHandler
@@ -48,9 +49,11 @@ class _MalformedToolCallModel(BaseChatModel):
     """Fake model that emits a tool_call_chunk with malformed JSON args."""
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "malformed-tool-call-fake"
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -61,6 +64,7 @@ class _MalformedToolCallModel(BaseChatModel):
         del messages, stop, run_manager, kwargs
         raise NotImplementedError
 
+    @override
     def _stream(
         self,
         messages: list[BaseMessage],
@@ -93,9 +97,11 @@ class _AnthropicStyleServerToolModel(BaseChatModel):
     """
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "anthropic-style-fake"
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -106,6 +112,7 @@ class _AnthropicStyleServerToolModel(BaseChatModel):
         del messages, stop, run_manager, kwargs
         raise NotImplementedError
 
+    @override
     def _stream(
         self,
         messages: list[BaseMessage],
@@ -662,9 +669,11 @@ class _RecordingStreamModel(BaseChatModel):
     last_astream_kwargs: dict[str, Any] = {}  # noqa: RUF012
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "recording-fake"
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -675,6 +684,7 @@ class _RecordingStreamModel(BaseChatModel):
         del messages, stop, run_manager, kwargs
         raise NotImplementedError
 
+    @override
     def _stream(
         self,
         messages: list[BaseMessage],
@@ -686,6 +696,7 @@ class _RecordingStreamModel(BaseChatModel):
         type(self).last_stream_kwargs = dict(kwargs)
         yield ChatGenerationChunk(message=AIMessageChunk(content="ok"))
 
+    @override
     async def _astream(
         self,
         messages: list[BaseMessage],
@@ -770,9 +781,11 @@ class _SlowTeardownModel(BaseChatModel):
         self._teardown_gate = teardown_gate
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "slow-teardown-fake"
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -783,6 +796,7 @@ class _SlowTeardownModel(BaseChatModel):
         del messages, stop, run_manager, kwargs
         raise NotImplementedError
 
+    @override
     async def _astream(
         self,
         messages: list[BaseMessage],
@@ -818,6 +832,7 @@ class _GatedStreamModel(BaseChatModel):
         self._cancelled = False
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "gated-fake"
 
@@ -825,6 +840,7 @@ class _GatedStreamModel(BaseChatModel):
     def cancelled(self) -> bool:
         return self._cancelled
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -835,6 +851,7 @@ class _GatedStreamModel(BaseChatModel):
         del messages, stop, run_manager, kwargs
         raise NotImplementedError
 
+    @override
     async def _astream(
         self,
         messages: list[BaseMessage],
@@ -971,6 +988,7 @@ class TestAsyncStreamAclose:
         error_events: list[BaseException] = []
 
         class RecordingHandler(AsyncCallbackHandler):
+            @override
             async def on_llm_error(self, error: BaseException, **_: Any) -> None:
                 error_events.append(error)
 
@@ -1010,9 +1028,11 @@ class TestAsyncStreamAclose:
         error_events: list[BaseException] = []
 
         class RecordingHandler(AsyncCallbackHandler):
+            @override
             async def on_llm_end(self, response: Any, **_: Any) -> None:
                 end_events.append(response)
 
+            @override
             async def on_llm_error(self, error: BaseException, **_: Any) -> None:
                 error_events.append(error)
 
@@ -1054,6 +1074,7 @@ class TestAsyncStreamAclose:
         end_fired = asyncio.Event()
 
         class SlowEndHandler(AsyncCallbackHandler):
+            @override
             async def on_llm_end(self, response: Any, **_: Any) -> None:
                 del response
                 end_fired.set()
@@ -1094,6 +1115,7 @@ class _V2RecordingHandler(BaseCallbackHandler, _V2StreamingCallbackHandler):
     def __init__(self) -> None:
         self.events: list[Any] = []
 
+    @override
     def on_stream_event(self, event: Any, **_: Any) -> None:
         self.events.append(event)
 
@@ -1104,6 +1126,7 @@ class _AsyncV2RecordingHandler(AsyncCallbackHandler, _V2StreamingCallbackHandler
     def __init__(self) -> None:
         self.events: list[Any] = []
 
+    @override
     async def on_stream_event(self, event: Any, **_: Any) -> None:
         self.events.append(event)
 
@@ -1156,6 +1179,7 @@ class TestCacheHitV2Replay:
             def __init__(self) -> None:
                 self.stream_events: list[Any] = []
 
+            @override
             def on_stream_event(self, event: Any, **_: Any) -> None:
                 self.stream_events.append(event)
 
@@ -1189,9 +1213,11 @@ class _ProviderMetadataStreamModel(BaseChatModel):
     """
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "provider-metadata-fake"
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -1202,6 +1228,7 @@ class _ProviderMetadataStreamModel(BaseChatModel):
         del messages, stop, run_manager, kwargs
         raise NotImplementedError
 
+    @override
     def _stream(
         self,
         messages: list[BaseMessage],
@@ -1240,9 +1267,11 @@ class _BedrockConverseToolCallModel(BaseChatModel):
     """
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "bedrock-converse-fake"
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -1253,6 +1282,7 @@ class _BedrockConverseToolCallModel(BaseChatModel):
         del messages, stop, run_manager, kwargs
         raise NotImplementedError
 
+    @override
     def _stream(
         self,
         messages: list[BaseMessage],
@@ -1380,9 +1410,11 @@ class _StreamingToolCallModel(BaseChatModel):
     """Fake model that streams one tool call's args across several chunks."""
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "streaming-tool-call-fake"
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -1393,6 +1425,7 @@ class _StreamingToolCallModel(BaseChatModel):
         del messages, stop, run_manager, kwargs
         raise NotImplementedError
 
+    @override
     def _stream(
         self,
         messages: list[BaseMessage],
@@ -1465,9 +1498,11 @@ class _CachedUsageModel(BaseChatModel):
     """
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "cached-usage-fake"
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -1478,6 +1513,7 @@ class _CachedUsageModel(BaseChatModel):
         del messages, stop, run_manager, kwargs
         raise NotImplementedError
 
+    @override
     def _stream(
         self,
         messages: list[BaseMessage],
@@ -1539,6 +1575,7 @@ class TestUsageTokenDetails:
         end_usages: list[Any] = []
 
         class RecordingHandler(BaseCallbackHandler):
+            @override
             def on_llm_end(self, response: Any, **_: Any) -> None:
                 end_usages.append(response.generations[0][0].message.usage_metadata)
 
@@ -1555,6 +1592,7 @@ class TestUsageTokenDetails:
         end_usages: list[Any] = []
 
         class RecordingHandler(AsyncCallbackHandler):
+            @override
             async def on_llm_end(self, response: Any, **_: Any) -> None:
                 end_usages.append(response.generations[0][0].message.usage_metadata)
 
@@ -1573,6 +1611,7 @@ class TestUsageTokenDetails:
 
 
 class _GatewayModel(_MalformedToolCallModel):
+    @override
     def _stream(
         self,
         messages: list[BaseMessage],
@@ -1660,6 +1699,7 @@ class _GatewayHTTPError(Exception):
 class _FailingGatewayModel(_GatewayModel):
     fail_mid_stream: bool = False
 
+    @override
     def _stream(
         self,
         messages: list[BaseMessage],

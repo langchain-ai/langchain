@@ -73,7 +73,6 @@ from langchain_core.runnables.utils import (
     Output,
     accepts_config,
     accepts_run_manager,
-    coro_with_context,
     gated_coro,
     gather_with_concurrency,
     get_function_first_arg_dict_keys,
@@ -1452,7 +1451,10 @@ class Runnable(ABC, Generic[Input, Output]):
         A `StreamEvent` is a dictionary with the following schema:
 
         - `event`: Event names are of the format:
-            `on_[runnable_type]_(start|stream|end)`.
+            `on_[runnable_type]_(start|stream|end|error)`. In v2, a run that raises
+            ends with `error` instead of `end`, with the exception in
+            `data["error"]`. That includes exceptions used for control flow, such
+            as an interrupt or a cancellation.
         - `name`: The name of the `Runnable` that generated the event.
         - `run_id`: Randomly generated ID associated with the given execution of the
             `Runnable` that emitted the event. A child `Runnable` that gets invoked as
@@ -1622,10 +1624,9 @@ class Runnable(ABC, Generic[Input, Output]):
                 protocol and is only supported on `Runnable` subclasses that
                 implement it (currently `BaseChatModel` and
                 `langgraph.CompiledGraph`); on a generic `Runnable` it raises
-                `NotImplementedError`. The `'v3'` API is deprecated; use
-                `astream()` or `astream_events(version="v2")` instead.
-                See the subclass override (e.g. `BaseChatModel.astream_events`)
-                for the v3 return shape.
+                `NotImplementedError`. The `'v3'` API is in beta and may
+                change. See the subclass override (e.g.
+                `BaseChatModel.astream_events`) for the v3 return shape.
 
                 `'v1'` is retained for backwards compatibility and will be
                 deprecated in `0.4.0`. Custom events are only surfaced in
@@ -1781,11 +1782,6 @@ class Runnable(ABC, Generic[Input, Output]):
         that implement the v3 streaming protocol (`BaseChatModel`, `CompiledGraph`)
         override this method. All other versions and base-class calls raise
         `NotImplementedError`.
-
-        !!! warning "Deprecated v3 streaming API"
-
-            `version="v3"` is deprecated. Use `stream()` or
-            `astream_events(version="v2")` instead.
 
         Args:
             input: The input to the `Runnable`.
@@ -2410,7 +2406,7 @@ class Runnable(ABC, Generic[Input, Output]):
                 coro = acall_func_with_variable_args(
                     func, input_, config, run_manager, **kwargs
                 )
-                output: Output = await coro_with_context(coro, context)
+                output: Output = await asyncio.create_task(coro, context=context)  # type: ignore[arg-type]
         except BaseException as e:
             await run_manager.on_chain_error(e)
             raise
@@ -2711,7 +2707,10 @@ class Runnable(ABC, Generic[Input, Output]):
                     iterator = iterator_
                 try:
                     while True:
-                        chunk = await coro_with_context(anext(iterator), context)
+                        chunk: Output = await asyncio.create_task(
+                            anext(iterator),  # type: ignore[arg-type]
+                            context=context,
+                        )
                         yield chunk
                         final_output.add(chunk)
                 except StopAsyncIteration:
@@ -2964,7 +2963,7 @@ class RunnableSerializable(Serializable, Runnable[Input, Output]):
             from langchain_openai import ChatOpenAI
 
             model = ChatAnthropic(
-                model_name="claude-sonnet-4-5-20250929"
+                model_name="claude-sonnet-5-5"
             ).configurable_alternatives(
                 ConfigurableField(id="llm"),
                 default_key="anthropic",
@@ -2972,13 +2971,13 @@ class RunnableSerializable(Serializable, Runnable[Input, Output]):
             )
 
             # uses the default model ChatAnthropic
-            print(model.invoke("which organization created you?").content)
+            print(model.invoke("which organization created you?").text)
 
             # uses ChatOpenAI
             print(
                 model.with_config(configurable={"llm": "openai"})
                 .invoke("which organization created you?")
-                .content
+                .text
             )
             ```
         """
@@ -3518,7 +3517,7 @@ class RunnableSequence(RunnableSerializable[Input, Output]):
                         part = functools.partial(step.ainvoke, input_, config, **kwargs)
                     else:
                         part = functools.partial(step.ainvoke, input_, config)
-                    input_ = await coro_with_context(part(), context, create_task=True)
+                    input_ = await asyncio.create_task(part(), context=context)
             # finish the root run
         except BaseException as e:
             await run_manager.on_chain_error(e)
@@ -4246,8 +4245,8 @@ class RunnableParallel(RunnableSerializable[Input, dict[str, Any]]):
                 callbacks=run_manager.get_child(f"map:key:{key}"),
             )
             with set_config_context(child_config) as context:
-                return await coro_with_context(
-                    step.ainvoke(input_, child_config), context, create_task=True
+                return await asyncio.create_task(
+                    step.ainvoke(input_, child_config), context=context
                 )
 
         # gather results from all steps
@@ -4367,7 +4366,7 @@ class RunnableParallel(RunnableSerializable[Input, dict[str, Any]]):
         ]
 
         # Wrap in a coroutine to satisfy linter
-        async def get_next_chunk(generator: AsyncIterator[Any]) -> Output | None:
+        async def get_next_chunk(generator: AsyncIterator[Output]) -> Output | None:
             return await anext(generator)
 
         # Start the first iteration of each generator
@@ -5163,6 +5162,7 @@ class RunnableLambda(Runnable[Input, Output]):
 
     __hash__ = None  # type: ignore[assignment]
 
+    @override
     def __repr__(self) -> str:
         """Return a string representation of this `Runnable`."""
         if self._repr is None:
@@ -5807,6 +5807,7 @@ class RunnableEach(RunnableEachBase[Input, Output]):
             )
         )
 
+    @override
     def with_alisteners(
         self,
         *,
@@ -6221,6 +6222,7 @@ class RunnableBindingBase(RunnableSerializable[Input, Output]):  # type: ignore[
         **kwargs: Any,
     ) -> Any: ...
 
+    @override
     def stream_events(
         self,
         input: Input,

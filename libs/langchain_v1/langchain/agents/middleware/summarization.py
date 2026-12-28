@@ -31,7 +31,7 @@ from langgraph.runtime import Runtime
 from typing_extensions import override
 
 from langchain.agents.middleware._retry import default_retry_on
-from langchain.agents.middleware.internal_call_transformer import internal_call_metadata
+from langchain.agents.middleware.internal_call_transformer import _internal_call_metadata
 from langchain.agents.middleware.types import AgentMiddleware, AgentState, ContextT, ResponseT
 from langchain.chat_models import BaseChatModel, init_chat_model
 
@@ -131,7 +131,7 @@ _LS_PROVIDER_ALIASES: dict[str, frozenset[str]] = {
 def _summary_config() -> RunnableConfig:
     """Config for summary model calls."""
     return {
-        "metadata": {"lc_source": "summarization", **internal_call_metadata()},
+        "metadata": {"lc_source": "summarization", **_internal_call_metadata()},
         "tags": [TAG_NOSTREAM],
     }
 

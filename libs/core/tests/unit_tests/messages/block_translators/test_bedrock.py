@@ -430,11 +430,11 @@ def test_convert_to_v1_from_bedrock_input() -> None:
         },
         {
             "type": "image",
-            "id": "<image file id>",
+            "file_id": "<image file id>",
         },
         {
             "type": "file",
-            "id": "<pdf file id>",
+            "file_id": "<pdf file id>",
         },
     ]
 

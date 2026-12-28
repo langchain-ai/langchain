@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlparse
 
+from langchain_core.exceptions import ModelError
 from typing_extensions import TypedDict
 
 RedactionStrategy = Literal["block", "redact", "mask", "hash"]
@@ -26,8 +27,11 @@ class PIIMatch(TypedDict):
     end: int
 
 
-class PIIDetectionError(Exception):
+class PIIDetectionError(ModelError):
     """Raised when configured to block on detected sensitive values."""
+
+    is_retryable = False
+    """A blocked result is not a failed call, so retrying it does not help."""
 
     def __init__(self, pii_type: str, matches: Sequence[PIIMatch]) -> None:
         """Initialize the exception with match context.
@@ -106,8 +110,12 @@ def detect_ip(content: str) -> list[PIIMatch]:
     """
     matches: list[PIIMatch] = []
     ipv4_pattern = r"\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b"
+    ipv6_pattern = (
+        r"(?<![\w:])[0-9A-Fa-f]*:[0-9A-Fa-f]*:[0-9A-Fa-f:]*"
+        r"(?:\.[0-9]{1,3}){0,3}(?![\w:]|\.\w)"
+    )
 
-    for match in re.finditer(ipv4_pattern, content):
+    for match in re.finditer(f"{ipv6_pattern}|{ipv4_pattern}", content):
         ip_candidate = match.group()
         try:
             ipaddress.ip_address(ip_candidate)
@@ -276,7 +284,11 @@ def _apply_mask_strategy(content: str, matches: list[PIIMatch]) -> str:
                 masked = f"************{digits_only[-_UNMASKED_CHAR_NUMBER:]}"
         elif pii_type == "ip":
             octets = value.split(".")
-            masked = f"*.*.*.{octets[-1]}" if len(octets) == _IPV4_PARTS_NUMBER else "****"
+            masked = (
+                f"*.*.*.{octets[-1]}"
+                if ":" not in value and len(octets) == _IPV4_PARTS_NUMBER
+                else "****"
+            )
         elif pii_type == "mac_address":
             separator = ":" if ":" in value else "-"
             masked = (

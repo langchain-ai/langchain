@@ -25,7 +25,7 @@ class QdrantVectorStoreError(Exception):
     """`QdrantVectorStore` related exceptions."""
 
 
-class RetrievalMode(str, Enum):
+class RetrievalMode(str, Enum):  # noqa: UP042
     """Modes for retrieving vectors from Qdrant."""
 
     DENSE = "dense"

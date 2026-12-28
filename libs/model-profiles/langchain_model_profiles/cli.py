@@ -12,6 +12,8 @@ from typing import Any, get_type_hints
 
 import httpx
 
+from langchain_model_profiles._cache import _normalize_cache
+
 
 def _validate_data_dir(data_dir: Path) -> Path:
     """Validate and canonicalize data directory path.
@@ -53,18 +55,22 @@ def _validate_data_dir(data_dir: Path) -> Path:
 
 def _load_augmentations(
     data_dir: Path,
-) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
     """Load augmentations from `profile_augmentations.toml`.
+
+    `[overrides."<model>"]` tables only modify models that models.dev lists.
+    `[custom_models."<model>"]` tables define models that models.dev does not
+    list, so they are emitted even without upstream data.
 
     Args:
         data_dir: Directory containing `profile_augmentations.toml`.
 
     Returns:
-        Tuple of `(provider_augmentations, model_augmentations)`.
+        Tuple of `(provider_augmentations, model_augmentations, custom_models)`.
     """
     aug_file = data_dir / "profile_augmentations.toml"
     if not aug_file.exists():
-        return {}, {}
+        return {}, {}, {}
 
     try:
         with aug_file.open("rb") as f:
@@ -87,12 +93,23 @@ def _load_augmentations(
     model_augs: dict[str, dict[str, Any]] = {}
 
     for key, value in overrides.items():
-        if isinstance(value, dict):
+        if isinstance(value, dict) and key != "cache":
             model_augs[key] = value
         else:
             provider_aug[key] = value
 
-    return provider_aug, model_augs
+    custom_models = data.get("custom_models", {})
+    if not isinstance(custom_models, dict) or not all(
+        isinstance(value, dict) for value in custom_models.values()
+    ):
+        msg = (
+            "Invalid `custom_models` in augmentations file: expected "
+            '`[custom_models."<model>"]` tables'
+        )
+        print(f"❌ {msg}", file=sys.stderr)
+        sys.exit(1)
+
+    return provider_aug, model_augs, custom_models
 
 
 def _model_data_to_profile(model_data: dict[str, Any]) -> dict[str, Any]:
@@ -101,6 +118,17 @@ def _model_data_to_profile(model_data: dict[str, Any]) -> dict[str, Any]:
     modalities = model_data.get("modalities") or {}
     input_modalities = modalities.get("input") or []
     output_modalities = modalities.get("output") or []
+
+    effort_levels = None
+    options = model_data.get("reasoning_options")
+    if isinstance(options, list):
+        for option in options:
+            match option:
+                case {"type": "effort", "values": list() as values}:
+                    levels = [v for v in values if v is not None]
+                    if levels and all(isinstance(v, str) and v.strip() for v in levels):
+                        effort_levels = levels
+                        break
 
     profile = {
         "name": model_data.get("name"),
@@ -120,6 +148,7 @@ def _model_data_to_profile(model_data: dict[str, Any]) -> dict[str, Any]:
         "audio_outputs": "audio" in output_modalities,
         "video_outputs": "video" in output_modalities,
         "reasoning_output": model_data.get("reasoning"),
+        "reasoning_effort_levels": effort_levels,
         "tool_calling": model_data.get("tool_call"),
         "tool_choice": model_data.get("tool_choice"),
         "tool_call_streaming": model_data.get("tool_call_streaming"),
@@ -140,12 +169,32 @@ def _apply_overrides(
     """Merge provider and model overrides onto the canonical profile."""
     merged = dict(profile)
     for override in overrides:
-        if not override:
+        if override is None:
             continue
         for key, value in override.items():
             if value is not None:
                 merged[key] = value  # noqa: PERF403
     return merged
+
+
+def _warn_orphaned_overrides(model_ids: list[str]) -> None:
+    """Report model overrides skipped because models.dev no longer lists the model.
+
+    Args:
+        model_ids: Model IDs with `[overrides."<model>"]` tables but no upstream data.
+    """
+    if not model_ids:
+        return
+    print(
+        f"⚠️  Skipping {len(model_ids)} overrides for models not in models.dev: "
+        f"{', '.join(model_ids)}",
+        file=sys.stderr,
+    )
+    print(
+        "   Delete them from profile_augmentations.toml, or move them to "
+        '`[custom_models."<model>"]` to keep emitting them.',
+        file=sys.stderr,
+    )
 
 
 def _warn_undeclared_profile_keys(
@@ -249,24 +298,8 @@ https://docs.langchain.com/oss/python/langchain/models#updating-or-overwriting-p
 """
 
 
-def refresh(provider: str, data_dir: Path) -> None:  # noqa: C901, PLR0915
-    """Download and merge model profile data for a specific provider.
-
-    Args:
-        provider: Provider ID from models.dev (e.g., `'anthropic'`, `'openai'`).
-        data_dir: Directory containing `profile_augmentations.toml` and where
-            `profiles.py` will be written.
-    """
-    # Validate and canonicalize data directory path
-    data_dir = _validate_data_dir(data_dir)
-
-    api_url = "https://models.dev/api.json"
-
-    print(f"Provider: {provider}")
-    print(f"Data directory: {data_dir}")
-    print()
-
-    # Download data from models.dev
+def _download_data(api_url: str) -> dict[str, Any]:
+    """Download a models.dev catalog or abort without replacing profile data."""
     print(f"Downloading data from {api_url}...")
     try:
         response = httpx.get(api_url, timeout=30)
@@ -291,11 +324,28 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: C901, PLR0915
         print(f"❌ {msg}", file=sys.stderr)
         sys.exit(1)
 
-    # Basic validation
     if not isinstance(all_data, dict):
         msg = "Expected API response to be a dictionary"
         print(f"❌ {msg}", file=sys.stderr)
         sys.exit(1)
+    return all_data
+
+
+def refresh(provider: str, data_dir: Path) -> None:  # noqa: PLR0915
+    """Download and merge model profile data for a specific provider.
+
+    Args:
+        provider: Provider ID from models.dev (e.g., `'anthropic'`, `'openai'`).
+        data_dir: Directory containing `profile_augmentations.toml` and where
+            `profiles.py` will be written.
+    """
+    # Validate and canonicalize data directory path
+    data_dir = _validate_data_dir(data_dir)
+
+    print(f"Provider: {provider}")
+    print(f"Data directory: {data_dir}")
+    print()
+    all_data = _download_data("https://models.dev/api.json")
 
     provider_count = len(all_data)
     model_count = sum(len(p.get("models", {})) for p in all_data.values())
@@ -311,24 +361,55 @@ def refresh(provider: str, data_dir: Path) -> None:  # noqa: C901, PLR0915
     models = provider_data.get("models", {})
     print(f"Extracted {len(models)} models for {provider}")
 
+    v2_data = _download_data("https://models.dev/experimental/v2.0/api.json")
+    v2_models = v2_data.get(provider, {}).get("models", {})
+    cache_profiles = {
+        model_id: {"cache": model_data["capabilities"]["cache"]}
+        for model_id, model_data in v2_models.items()
+        if model_data.get("capabilities", {}).get("cache") is not None
+    }
+
     # Load augmentations
     print("Loading augmentations...")
-    provider_aug, model_augs = _load_augmentations(data_dir)
+    provider_aug, model_augs, custom_models = _load_augmentations(data_dir)
 
     # Merge and convert to profiles
     profiles: dict[str, dict[str, Any]] = {}
     for model_id, model_data in models.items():
         base_profile = _model_data_to_profile(model_data)
         profiles[model_id] = _apply_overrides(
-            base_profile, provider_aug, model_augs.get(model_id)
+            base_profile,
+            cache_profiles.get(model_id),
+            provider_aug,
+            custom_models.get(model_id),
+            model_augs.get(model_id),
         )
 
-    # Include new models defined purely via augmentations
-    extra_models = set(model_augs) - set(models)
+    _warn_orphaned_overrides(sorted(set(model_augs) - set(models) - set(custom_models)))
+
+    extra_models = set(custom_models) - set(models)
     if extra_models:
-        print(f"Adding {len(extra_models)} models from augmentations only...")
+        print(f"Adding {len(extra_models)} custom models from augmentations...")
     for model_id in sorted(extra_models):
-        profiles[model_id] = _apply_overrides({}, provider_aug, model_augs[model_id])
+        profiles[model_id] = _apply_overrides(
+            cache_profiles.get(model_id, {}),
+            provider_aug,
+            custom_models[model_id],
+            model_augs.get(model_id),
+        )
+
+    for model_id, profile in profiles.items():
+        if "reasoning_effort_default" in profile and not profile.get(
+            "reasoning_effort_levels"
+        ):
+            warnings.warn(
+                f"{model_id}: reasoning_effort_default is set without "
+                "any reasoning_effort_levels",
+                stacklevel=2,
+            )
+        cache = _normalize_cache(profile.pop("cache", None), model_id=model_id)
+        if cache is not None:
+            profile["cache"] = cache
 
     _warn_undeclared_profile_keys(profiles)
 

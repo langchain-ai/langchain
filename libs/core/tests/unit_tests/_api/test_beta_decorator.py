@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 from pydantic import BaseModel
+from typing_extensions import override
 
 from langchain_core._api.beta_decorator import beta, warn_beta
 
@@ -302,6 +303,7 @@ def test_whole_class_inherited_beta() -> None:
     @beta()
     class InheritedBetaClass(BetaClass):
         @beta()
+        @override
         def beta_method(self) -> str:
             """Original doc."""
             return "This is a beta method 2."

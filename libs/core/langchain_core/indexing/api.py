@@ -409,7 +409,7 @@ def index(
         _warn_about_sha1()
 
     if cleanup not in {"incremental", "full", "scoped_full", None}:
-        msg = (
+        msg = (  # type: ignore[unreachable]
             f"cleanup should be one of 'incremental', 'full', 'scoped_full' or None. "
             f"Got {cleanup}."
         )
@@ -748,7 +748,7 @@ async def aindex(
         _warn_about_sha1()
 
     if cleanup not in {"incremental", "full", "scoped_full", None}:
-        msg = (
+        msg = (  # type: ignore[unreachable]
             f"cleanup should be one of 'incremental', 'full', 'scoped_full' or None. "
             f"Got {cleanup}."
         )

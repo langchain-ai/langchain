@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
+from typing_extensions import override
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Self
@@ -548,6 +550,7 @@ class BaseCallbackHandler(
 class AsyncCallbackHandler(BaseCallbackHandler):
     """Base async callback handler."""
 
+    @override
     async def on_llm_start(
         self,
         serialized: dict[str, Any],
@@ -577,6 +580,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_chat_model_start(
         self,
         serialized: dict[str, Any],
@@ -629,6 +633,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
         msg = f"{self.__class__.__name__} does not implement `on_chat_model_start`"
         raise NotImplementedError(msg)
 
+    @override
     async def on_llm_new_token(
         self,
         token: str | list[str | dict[str, Any]],
@@ -652,6 +657,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_llm_end(
         self,
         response: LLMResult,
@@ -671,6 +677,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_llm_error(
         self,
         error: BaseException,
@@ -693,6 +700,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
                     the error occurred.
         """
 
+    @override
     async def on_stream_event(
         self,
         event: MessagesData,
@@ -718,6 +726,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_chain_start(
         self,
         serialized: dict[str, Any],
@@ -741,6 +750,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_chain_end(
         self,
         outputs: dict[str, Any],
@@ -760,6 +770,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_chain_error(
         self,
         error: BaseException,
@@ -779,6 +790,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_tool_start(
         self,
         serialized: dict[str, Any],
@@ -804,6 +816,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_tool_end(
         self,
         output: Any,
@@ -823,6 +836,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_tool_error(
         self,
         error: BaseException,
@@ -842,6 +856,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_text(
         self,
         text: str,
@@ -861,6 +876,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_retry(
         self,
         retry_state: RetryCallState,
@@ -878,6 +894,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_agent_action(
         self,
         action: AgentAction,
@@ -897,6 +914,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_agent_finish(
         self,
         finish: AgentFinish,
@@ -916,6 +934,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_retriever_start(
         self,
         serialized: dict[str, Any],
@@ -939,6 +958,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_retriever_end(
         self,
         documents: Sequence[Document],
@@ -958,6 +978,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_retriever_error(
         self,
         error: BaseException,
@@ -977,6 +998,7 @@ class AsyncCallbackHandler(BaseCallbackHandler):
             **kwargs: Additional keyword arguments.
         """
 
+    @override
     async def on_custom_event(
         self,
         name: str,

@@ -305,6 +305,7 @@ def test_configurable() -> None:
         "bound": {
             "name": None,
             "disable_streaming": False,
+            "require_finish_signal": None,
             "disabled_params": None,
             "model_name": OPENAI_TEST_MODEL,
             "temperature": None,
@@ -423,18 +424,19 @@ def test_configurable_with_default() -> None:
 
     model_with_config = model_with_tools.with_config(
         RunnableConfig(tags=["foo"]),
-        configurable={"bar_model": "claude-sonnet-4-5-20250929"},
+        configurable={"bar_model": "claude-sonnet-5-5", "bar_max_tokens": 64000},
     )
 
-    assert model_with_config.model == "claude-sonnet-4-5-20250929"  # type: ignore[attr-defined]
+    assert model_with_config.model == "claude-sonnet-5-5"  # type: ignore[attr-defined]
 
     expected: dict[str, Any] = {
         "name": None,
         "bound": {
             "name": None,
             "disable_streaming": False,
+            "require_finish_signal": None,
             "reasoning_effort": None,
-            "model": "claude-sonnet-4-5-20250929",
+            "model": "claude-sonnet-5-5",
             "mcp_servers": None,
             "max_tokens": 64000,
             "temperature": None,
@@ -449,6 +451,7 @@ def test_configurable_with_default() -> None:
             "context_management": None,
             "container": None,
             "anthropic_api_key": SecretStr("bar"),
+            "anthropic_auth_token": None,
             "betas": None,
             "default_headers": None,
             "model_kwargs": {},

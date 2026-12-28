@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from pydantic import Field
+from typing_extensions import override
 
 from langchain_core.callbacks import AsyncCallbackHandler, BaseCallbackHandler
 from langchain_core.language_models.chat_model_stream import (
@@ -108,19 +109,23 @@ class _RecordingHandler(BaseCallbackHandler):
         self.stream_events: list[MessagesData] = []
         self.last_llm_end_response: LLMResult | None = None
 
+    @override
     def on_chat_model_start(self, *args: Any, **kwargs: Any) -> None:
         del args, kwargs
         self.events.append("on_chat_model_start")
 
+    @override
     def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
         del kwargs
         self.events.append("on_llm_end")
         self.last_llm_end_response = response
 
+    @override
     def on_llm_error(self, *args: Any, **kwargs: Any) -> None:
         del args, kwargs
         self.events.append("on_llm_error")
 
+    @override
     def on_stream_event(self, event: MessagesData, **kwargs: Any) -> None:
         del kwargs
         self.stream_events.append(event)
@@ -134,19 +139,23 @@ class _AsyncRecordingHandler(AsyncCallbackHandler):
         self.stream_events: list[MessagesData] = []
         self.last_llm_end_response: LLMResult | None = None
 
+    @override
     async def on_chat_model_start(self, *args: Any, **kwargs: Any) -> None:
         del args, kwargs
         self.events.append("on_chat_model_start")
 
+    @override
     async def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
         del kwargs
         self.events.append("on_llm_end")
         self.last_llm_end_response = response
 
+    @override
     async def on_llm_error(self, *args: Any, **kwargs: Any) -> None:
         del args, kwargs
         self.events.append("on_llm_error")
 
+    @override
     async def on_stream_event(self, event: MessagesData, **kwargs: Any) -> None:
         del kwargs
         self.stream_events.append(event)
@@ -156,9 +165,11 @@ class _EmptyStreamModel(BaseChatModel):
     """Fake chat model whose stream producers yield no chunks."""
 
     @property
+    @override
     def _llm_type(self) -> str:
         return "empty-stream-fake"
 
+    @override
     def _generate(
         self,
         messages: list[BaseMessage],
@@ -169,6 +180,7 @@ class _EmptyStreamModel(BaseChatModel):
         del messages, stop, run_manager, kwargs
         raise NotImplementedError
 
+    @override
     def _stream(
         self,
         messages: list[BaseMessage],
@@ -180,6 +192,7 @@ class _EmptyStreamModel(BaseChatModel):
         if False:
             yield ChatGenerationChunk(message=AIMessageChunk(content=""))  # type: ignore[unreachable]
 
+    @override
     async def _astream(
         self,
         messages: list[BaseMessage],
@@ -382,6 +395,7 @@ class _KwargRecordingModel(FakeListChatModel):
 
     received_kwargs: list[dict[str, Any]] = Field(default_factory=list)
 
+    @override
     def _stream(
         self,
         messages: Any,
@@ -392,6 +406,7 @@ class _KwargRecordingModel(FakeListChatModel):
         self.received_kwargs.append({"stop": stop, **kwargs})
         return super()._stream(messages, stop=stop, run_manager=run_manager, **kwargs)
 
+    @override
     async def _astream(
         self,
         messages: Any,

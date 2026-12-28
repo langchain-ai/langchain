@@ -19,7 +19,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
     "sonar": {
         "name": "Sonar",
         "status": "deprecated",
-        "release_date": "2024-01-01",
+        "release_date": "2025-01-21",
         "last_updated": "2025-09-01",
         "open_weights": False,
         "max_input_tokens": 128000,
@@ -54,6 +54,12 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "audio_outputs": False,
         "video_outputs": False,
         "reasoning_output": True,
+        "reasoning_effort_levels": [
+            "minimal",
+            "low",
+            "medium",
+            "high",
+        ],
         "tool_calling": False,
         "attachment": False,
         "temperature": False,
@@ -61,7 +67,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
     "sonar-pro": {
         "name": "Sonar Pro",
         "status": "deprecated",
-        "release_date": "2024-01-01",
+        "release_date": "2025-01-21",
         "last_updated": "2025-09-01",
         "open_weights": False,
         "max_input_tokens": 200000,
@@ -96,6 +102,12 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "audio_outputs": False,
         "video_outputs": False,
         "reasoning_output": True,
+        "reasoning_effort_levels": [
+            "minimal",
+            "low",
+            "medium",
+            "high",
+        ],
         "tool_calling": False,
         "attachment": True,
         "temperature": True,

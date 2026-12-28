@@ -118,7 +118,7 @@ import importlib
 import json
 import os
 from collections.abc import Callable, Iterable
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 from langchain_core._api import beta
 from langchain_core._api.deprecation import warn_deprecated
@@ -452,7 +452,7 @@ class Reviver:
                     self.allowed_class_paths.add(value)
         else:
             self.allowed_class_paths = _compute_allowed_class_paths(
-                cast("Iterable[AllowedObject]", allowed_objects), self.import_mappings
+                allowed_objects, self.import_mappings
             )
         self.ignore_unserializable_fields = ignore_unserializable_fields
         self.init_validator = init_validator
@@ -566,7 +566,7 @@ class Reviver:
                 msg = f"Invalid namespace: {value}"
                 raise ValueError(msg)
 
-            return cls(**kwargs)
+            return cls(**cls._lc_load_kwargs(kwargs))
 
         return value
 
@@ -699,8 +699,7 @@ def load(
 ) -> Any:
     """Revive a LangChain class from a JSON object.
 
-    Use this if you already have a parsed JSON object, eg. from `json.load` or
-    `orjson.loads`.
+    Use this if you already have a parsed JSON object, e.g. from `json.loads`.
 
     Only classes in the allowlist can be instantiated. The default allowlist
     includes core LangChain types (messages, prompts, documents, etc.). See
