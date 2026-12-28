@@ -12,6 +12,7 @@ from typing_extensions import override
 
 from langchain_classic.retrievers.time_weighted_retriever import (
     TimeWeightedVectorStoreRetriever,
+    _document_matches_filter,
     _get_hours_passed,
 )
 
@@ -201,3 +202,150 @@ async def test_aadd_documents(
         time_weighted_retriever.memory_stream[-1].page_content
         == documents[0].page_content
     )
+
+
+class FilterAwareVectorStore(VectorStore):
+    """Vector store double that stores documents and honors dict filters."""
+
+    def __init__(self) -> None:
+        self._docs: list[Document] = []
+
+    @override
+    def add_texts(
+        self,
+        texts: Iterable[str],
+        metadatas: list[dict] | None = None,
+        **kwargs: Any,
+    ) -> list[str]:
+        ids = []
+        for i, text in enumerate(texts):
+            metadata = dict(metadatas[i]) if metadatas else {}
+            self._docs.append(Document(page_content=text, metadata=metadata))
+            ids.append(str(len(self._docs)))
+        return ids
+
+    @override
+    def similarity_search(
+        self,
+        query: str,
+        k: int = 4,
+        **kwargs: Any,
+    ) -> list[Document]:
+        return [
+            doc
+            for doc, _ in self.similarity_search_with_relevance_scores(
+                query, k=k, **kwargs
+            )
+        ]
+
+    @classmethod
+    @override
+    def from_texts(
+        cls: type["FilterAwareVectorStore"],
+        texts: list[str],
+        embedding: Embeddings,
+        metadatas: list[dict] | None = None,
+        **kwargs: Any,
+    ) -> "FilterAwareVectorStore":
+        store = cls()
+        store.add_texts(texts, metadatas)
+        return store
+
+    @override
+    def _similarity_search_with_relevance_scores(
+        self,
+        query: str,
+        k: int = 4,
+        **kwargs: Any,
+    ) -> list[tuple[Document, float]]:
+        docs = list(self._docs)
+        filter_ = kwargs.get("filter")
+        if isinstance(filter_, dict):
+            docs = [
+                doc
+                for doc in docs
+                if all(doc.metadata.get(key) == value for key, value in filter_.items())
+            ]
+        return [(doc, 1.0) for doc in docs[:k]]
+
+    async def _asimilarity_search_with_relevance_scores(
+        self,
+        query: str,
+        k: int = 4,
+        **kwargs: Any,
+    ) -> list[tuple[Document, float]]:
+        return self._similarity_search_with_relevance_scores(query, k=k, **kwargs)
+
+
+def _make_tenant_retriever(
+    search_kwargs: dict[str, Any],
+) -> TimeWeightedVectorStoreRetriever:
+    retriever = TimeWeightedVectorStoreRetriever(
+        vectorstore=FilterAwareVectorStore(),
+        decay_rate=0.01,
+        k=4,
+        search_kwargs=search_kwargs,
+    )
+    retriever.add_documents(
+        [
+            Document(
+                page_content="tenant A public guide",
+                metadata={"id": "A0", "tenant": "A"},
+            ),
+            Document(
+                page_content="tenant B secret memo",
+                metadata={"id": "B0", "tenant": "B"},
+            ),
+            Document(
+                page_content="tenant A team note",
+                metadata={"id": "A1", "tenant": "A"},
+            ),
+            Document(
+                page_content="tenant B payroll data",
+                metadata={"id": "B1", "tenant": "B"},
+            ),
+        ]
+    )
+    return retriever
+
+
+def test_search_kwargs_filter_applies_to_retrieved_docs() -> None:
+    retriever = _make_tenant_retriever({"k": 4, "filter": {"tenant": "A"}})
+    result = retriever.invoke("guide")
+    assert {doc.metadata["id"] for doc in result} == {"A0", "A1"}
+
+
+async def test_search_kwargs_filter_applies_to_retrieved_docs_async() -> None:
+    retriever = _make_tenant_retriever({"k": 4, "filter": {"tenant": "A"}})
+    result = await retriever.ainvoke("guide")
+    assert {doc.metadata["id"] for doc in result} == {"A0", "A1"}
+
+
+def test_runtime_filter_kwarg_applies() -> None:
+    retriever = _make_tenant_retriever({"k": 4})
+    result = retriever.invoke("guide", filter={"tenant": "A"})
+    assert {doc.metadata["id"] for doc in result} == {"A0", "A1"}
+
+
+async def test_runtime_filter_kwarg_applies_async() -> None:
+    retriever = _make_tenant_retriever({"k": 4})
+    result = await retriever.ainvoke("guide", filter={"tenant": "A"})
+    assert {doc.metadata["id"] for doc in result} == {"A0", "A1"}
+
+
+def test_document_matches_filter() -> None:
+    document = Document(page_content="x", metadata={"tenant": "A"})
+    assert _document_matches_filter(document, None)
+    assert _document_matches_filter(document, {"tenant": "A"})
+    assert not _document_matches_filter(document, {"tenant": "B"})
+    assert _document_matches_filter(document, {"tenant": ["A", "C"]})
+    assert not _document_matches_filter(document, {"tenant": ["B", "C"]})
+    assert _document_matches_filter(document, lambda md: md.get("tenant") == "A")
+    assert not _document_matches_filter(document, lambda md: md.get("tenant") == "B")
+
+    def _raising_filter(metadata: dict) -> bool:
+        raise ValueError(str(metadata))
+
+    assert not _document_matches_filter(document, _raising_filter)
+    assert not _document_matches_filter(document, {"tenant": {"$eq": "A"}})
+    assert not _document_matches_filter(document, "tenant:A")
