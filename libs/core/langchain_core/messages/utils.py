@@ -675,20 +675,48 @@ def _create_message_from_message_type(
             `'assistant'`, `'function'`, `'tool'`, `'system'`, or
             `'developer'`.
     """
+    message_cls: type[BaseMessage]
+    if message_type in {"human", "user"}:
+        message_cls = HumanMessage
+    elif message_type in {"ai", "assistant"}:
+        message_cls = AIMessage
+    elif message_type in {"system", "developer"}:
+        message_cls = SystemMessage
+    elif message_type == "function":
+        message_cls = FunctionMessage
+    elif message_type == "tool":
+        message_cls = ToolMessage
+    elif message_type == "remove":
+        message_cls = RemoveMessage
+    else:
+        msg = (
+            f"Unexpected message type: '{message_type}'. Use one of 'human',"
+            f" 'user', 'ai', 'assistant', 'function', 'tool', 'system', or 'developer'."
+        )
+        msg = create_message(message=msg, error_code=ErrorCode.MESSAGE_COERCION_FAILURE)
+        raise ValueError(msg)
+
     kwargs: dict[str, Any] = {}
     if name is not None:
         kwargs["name"] = name
     if tool_call_id is not None:
         kwargs["tool_call_id"] = tool_call_id
-    if additional_kwargs:
-        if response_metadata := additional_kwargs.pop("response_metadata", None):
-            kwargs["response_metadata"] = response_metadata
-        if message_type in {"ai", "assistant"}:
-            for field in ("usage_metadata", "invalid_tool_calls"):
-                if (value := additional_kwargs.pop(field, None)) is not None:
-                    kwargs[field] = value
-        kwargs["additional_kwargs"] = additional_kwargs
-        additional_kwargs.update(additional_kwargs.pop("additional_kwargs", {}))
+    # Top-level keys that are fields of the message class (e.g. from `model_dump()`)
+    # go to the constructor; anything else goes to `additional_kwargs`. `example`
+    # is no longer a declared field, but the constructors still accept it.
+    extra: dict[str, Any] = {}
+    nested_additional_kwargs = additional_kwargs.pop("additional_kwargs", None) or {}
+    for key, value in additional_kwargs.items():
+        if (key in message_cls.model_fields and key != "type") or key == "example":
+            if value is not None:
+                kwargs[key] = value
+        else:
+            extra[key] = value
+    extra.update(nested_additional_kwargs)
+    if message_type == "developer":
+        extra["__openai_role__"] = "developer"
+    if extra:
+        kwargs["additional_kwargs"] = extra
     # `RemoveMessage` requires an id.
     if id is not None or message_type != "remove":
         kwargs["id"] = id
@@ -710,36 +738,10 @@ def _create_message_from_message_type(
                 )
             else:
                 kwargs["tool_calls"].append(tool_call)
-    if message_type in {"human", "user"}:
-        if example := kwargs.get("additional_kwargs", {}).pop("example", False):
-            kwargs["example"] = example
-        message: BaseMessage = HumanMessage(content=content, **kwargs)
-    elif message_type in {"ai", "assistant"}:
-        if example := kwargs.get("additional_kwargs", {}).pop("example", False):
-            kwargs["example"] = example
-        message = AIMessage(content=content, **kwargs)
-    elif message_type in {"system", "developer"}:
-        if message_type == "developer":
-            kwargs["additional_kwargs"] = kwargs.get("additional_kwargs") or {}
-            kwargs["additional_kwargs"]["__openai_role__"] = "developer"
-        message = SystemMessage(content=content, **kwargs)
-    elif message_type == "function":
-        message = FunctionMessage(content=content, **kwargs)
-    elif message_type == "tool":
-        artifact = kwargs.get("additional_kwargs", {}).pop("artifact", None)
-        status = kwargs.get("additional_kwargs", {}).pop("status", None)
-        if status is not None:
-            kwargs["status"] = status
-        message = ToolMessage(content=content, artifact=artifact, **kwargs)
-    elif message_type == "remove":
-        message = RemoveMessage(**kwargs)
+    if message_cls is RemoveMessage:
+        message: BaseMessage = RemoveMessage(**kwargs)
     else:
-        msg = (
-            f"Unexpected message type: '{message_type}'. Use one of 'human',"
-            f" 'user', 'ai', 'assistant', 'function', 'tool', 'system', or 'developer'."
-        )
-        msg = create_message(message=msg, error_code=ErrorCode.MESSAGE_COERCION_FAILURE)
-        raise ValueError(msg)
+        message = message_cls(content=content, **kwargs)
     return message
 
 
