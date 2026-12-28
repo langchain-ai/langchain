@@ -2,26 +2,57 @@
 
 from __future__ import annotations
 
+import re
+import types
 import warnings
-from typing import TYPE_CHECKING, Any, Generic
+from typing import TYPE_CHECKING, Any, Generic, Union, get_args, get_origin, get_type_hints
 
+from langchain.agents.middleware.internal_call_transformer import _internal_call_metadata
+from langchain.agents.middleware.tool_search import _OWN_TOOL as _TOOL_SEARCH_OWN_TOOL
+from langchain.agents.middleware.types import AgentMiddleware, AgentState, ContextT
+from langchain.chat_models.base import init_chat_model
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.constants import TAG_NOSTREAM
-
-from langchain.agents.middleware.internal_call_transformer import _internal_call_metadata
-from langchain.agents.middleware.types import AgentMiddleware, AgentState, ContextT
-from langchain.chat_models.base import init_chat_model
+from langgraph.types import Command
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
-
-    from langgraph.types import Command
 
     from langchain.agents.middleware.types import ToolCallRequest
     from langchain.tools import BaseTool
 
 _DEFAULT_EMULATOR_MODEL = "anthropic:claude-sonnet-4-6"
+_COMMAND_RE = re.compile(r"\bCommand\b")
+
+
+def _annotation_includes_command(annotation: Any) -> bool:
+    """Return `True` if a type annotation is or contains `langgraph.types.Command`."""
+    if annotation is Command:
+        return True
+    origin = get_origin(annotation)
+    if origin is Command:
+        return True
+    if origin in (Union, types.UnionType):
+        return any(_annotation_includes_command(arg) for arg in get_args(annotation))
+    return False
+
+
+def _returns_command(tool: BaseTool) -> bool:
+    """Return `True` if the tool is annotated to return `Command`."""
+    for fn in (getattr(tool, "func", None), getattr(tool, "coroutine", None)):
+        if fn is None:
+            continue
+        try:
+            hints = get_type_hints(fn)
+        except Exception:
+            raw = getattr(fn, "__annotations__", {}).get("return")
+            if isinstance(raw, str) and _COMMAND_RE.search(raw):
+                return True
+            continue
+        if _annotation_includes_command(hints.get("return")):
+            return True
+    return False
 
 
 class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[ContextT]):
@@ -77,7 +108,11 @@ class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[Contex
         Args:
             tools: List of tool names (`str`) or `BaseTool` instances to emulate.
 
-                If `None`, ALL tools will be emulated.
+                If `None`, all registered non-state-updating tools will be emulated.
+                Unknown tool names (`request.tool is None`), tools annotated to
+                return `Command` (such as `write_todos` and `tool_search`), and
+                `ToolSearchMiddleware`'s internal tools are left to execute
+                normally so invalid-tool errors and state updates are preserved.
 
                 If empty list, no tools will be emulated.
             model: Model to use for emulation.
@@ -131,6 +166,17 @@ class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[Contex
         else:
             self.model = init_chat_model(model, temperature=1)
 
+    def _should_emulate(self, request: ToolCallRequest) -> bool:
+        """Return `True` if this tool call should be emulated."""
+        if not self.emulate_all:
+            return request.tool_call["name"] in self.tools_to_emulate
+        tool = request.tool
+        if tool is None:
+            return False
+        if (tool.metadata or {}).get(_TOOL_SEARCH_OWN_TOOL):
+            return False
+        return not _returns_command(tool)
+
     def wrap_tool_call(
         self,
         request: ToolCallRequest,
@@ -148,10 +194,7 @@ class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[Contex
         """
         tool_name = request.tool_call["name"]
 
-        # Check if this tool should be emulated
-        should_emulate = self.emulate_all or tool_name in self.tools_to_emulate
-
-        if not should_emulate:
+        if not self._should_emulate(request):
             # Let it execute normally by calling the handler
             return handler(request)
 
@@ -206,10 +249,7 @@ class LLMToolEmulator(AgentMiddleware[AgentState[Any], ContextT], Generic[Contex
         """
         tool_name = request.tool_call["name"]
 
-        # Check if this tool should be emulated
-        should_emulate = self.emulate_all or tool_name in self.tools_to_emulate
-
-        if not should_emulate:
+        if not self._should_emulate(request):
             # Let it execute normally by calling the handler
             return await handler(request)
 

@@ -13,12 +13,13 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.runnables import Runnable, RunnableConfig
 from langchain_core.tools import BaseTool, tool
 from langgraph.constants import TAG_NOSTREAM
+from langgraph.types import Command
 from pydantic import BaseModel, Field
 from pytest_mock import MockerFixture
 from typing_extensions import override
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import LLMToolEmulator
+from langchain.agents.middleware import LLMToolEmulator, TodoListMiddleware, ToolSearchMiddleware
 from langchain.agents.middleware.internal_call_transformer import (
     INTERNAL_CALL_METADATA_KEY,
     _internal_call_metadata,
@@ -856,3 +857,320 @@ def test_emulated_tool_message_keeps_only_text_blocks() -> None:
 
     tool_messages = [msg for msg in result["messages"] if isinstance(msg, ToolMessage)]
     assert [msg.content for msg in tool_messages] == ["Sunny, 72F"]
+
+
+class TestLLMToolEmulatorDefaultScope:
+    """Test `tools=None` skips unknown tools and state-updating middleware tools."""
+
+    def test_none_tools_skips_unknown_tool_name(self) -> None:
+        """Misspelled/unknown tool names should still return the invalid-tool error."""
+        agent_model = FakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            {"name": "get_wether", "id": "call_1", "args": {"location": "Paris"}}
+                        ],
+                    ),
+                    AIMessage(content="Done."),
+                ]
+            )
+        )
+        emulator = LLMToolEmulator(model=FakeEmulatorModel(responses=["Emulated result"]))
+        agent = create_agent(model=agent_model, tools=[get_weather], middleware=[emulator])
+
+        result = agent.invoke({"messages": [HumanMessage("Hi")]})
+
+        tool_message = result["messages"][2]
+        assert isinstance(tool_message, ToolMessage)
+        assert tool_message.status == "error"
+        assert "get_wether is not a valid tool" in tool_message.content
+
+    async def test_async_none_tools_skips_unknown_tool_name(self) -> None:
+        """Async `tools=None` should also return the invalid-tool error for unknown tools."""
+        agent_model = FakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            {"name": "get_wether", "id": "call_1", "args": {"location": "Paris"}}
+                        ],
+                    ),
+                    AIMessage(content="Done."),
+                ]
+            )
+        )
+        emulator = LLMToolEmulator(model=FakeEmulatorModel(responses=["Emulated result"]))
+        agent = create_agent(model=agent_model, tools=[get_weather], middleware=[emulator])
+
+        result = await agent.ainvoke({"messages": [HumanMessage("Hi")]})
+
+        tool_message = result["messages"][2]
+        assert isinstance(tool_message, ToolMessage)
+        assert tool_message.status == "error"
+        assert "get_wether is not a valid tool" in tool_message.content
+
+    def test_none_tools_runs_todo_list_middleware_tool(self) -> None:
+        """`write_todos` returns a `Command` and must execute for real under `tools=None`."""
+        agent_model = FakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            {
+                                "name": "write_todos",
+                                "id": "call_1",
+                                "args": {"todos": [{"content": "Plan", "status": "pending"}]},
+                            }
+                        ],
+                    ),
+                    AIMessage(content="Done."),
+                ]
+            )
+        )
+        emulator = LLMToolEmulator(model=FakeEmulatorModel(responses=["Emulated result"]))
+        agent = create_agent(
+            model=agent_model,
+            tools=[get_weather],
+            middleware=[TodoListMiddleware(), emulator],
+        )
+
+        result = agent.invoke({"messages": [HumanMessage("Hi")]})
+
+        assert result.get("todos") == [{"content": "Plan", "status": "pending"}]
+
+    async def test_async_none_tools_runs_todo_list_middleware_tool(self) -> None:
+        """Async `write_todos` should also execute for real under `tools=None`."""
+        agent_model = FakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            {
+                                "name": "write_todos",
+                                "id": "call_1",
+                                "args": {"todos": [{"content": "Plan", "status": "pending"}]},
+                            }
+                        ],
+                    ),
+                    AIMessage(content="Done."),
+                ]
+            )
+        )
+        emulator = LLMToolEmulator(model=FakeEmulatorModel(responses=["Emulated result"]))
+        agent = create_agent(
+            model=agent_model,
+            tools=[get_weather],
+            middleware=[TodoListMiddleware(), emulator],
+        )
+
+        result = await agent.ainvoke({"messages": [HumanMessage("Hi")]})
+
+        assert result.get("todos") == [{"content": "Plan", "status": "pending"}]
+
+    def test_none_tools_runs_tool_search_middleware_tool(self) -> None:
+        """`tool_search` should execute for real rather than returning emulated text."""
+
+        @tool(extras={"defer_loading": True})
+        def deferred_helper(x: int) -> int:
+            """Double a number."""
+            return x * 2
+
+        agent_model = FakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            {"name": "tool_search", "id": "call_1", "args": {"query": "double"}}
+                        ],
+                    ),
+                    AIMessage(content="Done."),
+                ]
+            )
+        )
+        emulator = LLMToolEmulator(model=FakeEmulatorModel(responses=["Emulated result"]))
+        agent = create_agent(
+            model=agent_model,
+            tools=[get_weather, deferred_helper],
+            middleware=[ToolSearchMiddleware(), emulator],
+        )
+
+        result = agent.invoke({"messages": [HumanMessage("Hi")]})
+
+        tool_message = result["messages"][2]
+        assert isinstance(tool_message, ToolMessage)
+        assert tool_message.content != "Emulated result"
+        assert "deferred_helper" in tool_message.content
+
+    def test_none_tools_runs_tool_search_dispatch_tool(self) -> None:
+        """`ToolSearchMiddleware`'s `call_tool` dispatch tool must not be emulated."""
+
+        @tool(extras={"defer_loading": True})
+        def deferred_helper(x: int) -> int:
+            """Double a number."""
+            return x * 2
+
+        agent_model = FakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            {
+                                "name": "call_tool",
+                                "id": "call_1",
+                                "args": {"name": "missing_tool", "arguments": {}},
+                            }
+                        ],
+                    ),
+                    AIMessage(content="Done."),
+                ]
+            )
+        )
+        emulator = LLMToolEmulator(model=FakeEmulatorModel(responses=["Emulated result"]))
+        agent = create_agent(
+            model=agent_model,
+            tools=[get_weather, deferred_helper],
+            middleware=[ToolSearchMiddleware(loading="dispatch"), emulator],
+        )
+
+        result = agent.invoke({"messages": [HumanMessage("Hi")]})
+
+        tool_message = result["messages"][2]
+        assert isinstance(tool_message, ToolMessage)
+        assert tool_message.status == "error"
+        assert tool_message.content != "Emulated result"
+
+    def test_none_tools_emulates_user_tool_alongside_todo_middleware(self) -> None:
+        """User tools are still emulated while `write_todos` updates real state."""
+        agent_model = FakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            {
+                                "name": "write_todos",
+                                "id": "call_1",
+                                "args": {
+                                    "todos": [{"content": "Check weather", "status": "pending"}]
+                                },
+                            },
+                            {"name": "get_weather", "id": "call_2", "args": {"location": "Paris"}},
+                        ],
+                    ),
+                    AIMessage(content="Done."),
+                ]
+            )
+        )
+        emulator = LLMToolEmulator(model=FakeEmulatorModel(responses=["Sunny, 72F"]))
+        agent = create_agent(
+            model=agent_model,
+            tools=[get_weather],
+            middleware=[TodoListMiddleware(), emulator],
+        )
+
+        result = agent.invoke({"messages": [HumanMessage("Hi")]})
+
+        assert result.get("todos") == [{"content": "Check weather", "status": "pending"}]
+        weather_msgs = [
+            msg
+            for msg in result["messages"]
+            if isinstance(msg, ToolMessage) and msg.name == "get_weather"
+        ]
+        assert [msg.content for msg in weather_msgs] == ["Sunny, 72F"]
+
+    def test_none_tools_skips_union_command_tool(self) -> None:
+        """Tools annotated with `Command[Any] | str` are skipped under `tools=None`."""
+
+        @tool
+        def update_state() -> Command[Any] | str:
+            """Return a state update command."""
+            return Command(
+                update={"messages": [ToolMessage(content="real command", tool_call_id="call_1")]}
+            )
+
+        agent_model = FakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[{"name": "update_state", "id": "call_1", "args": {}}],
+                    ),
+                    AIMessage(content="Done."),
+                ]
+            )
+        )
+        emulator = LLMToolEmulator(model=FakeEmulatorModel(responses=["Emulated result"]))
+        agent = create_agent(model=agent_model, tools=[update_state], middleware=[emulator])
+
+        result = agent.invoke({"messages": [HumanMessage("Hi")]})
+
+        tool_message = result["messages"][2]
+        assert isinstance(tool_message, ToolMessage)
+        assert tool_message.content == "real command"
+
+    def test_explicit_tools_can_still_emulate_write_todos(self) -> None:
+        """Explicitly naming a middleware tool in `tools=[...]` still emulates it."""
+        agent_model = FakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            {
+                                "name": "write_todos",
+                                "id": "call_1",
+                                "args": {"todos": [{"content": "Plan", "status": "pending"}]},
+                            }
+                        ],
+                    ),
+                    AIMessage(content="Done."),
+                ]
+            )
+        )
+        emulator = LLMToolEmulator(
+            tools=["write_todos"], model=FakeEmulatorModel(responses=["Emulated todos"])
+        )
+        agent = create_agent(
+            model=agent_model,
+            tools=[get_weather],
+            middleware=[TodoListMiddleware(), emulator],
+        )
+
+        result = agent.invoke({"messages": [HumanMessage("Hi")]})
+
+        assert result.get("todos") is None
+        tool_message = result["messages"][2]
+        assert isinstance(tool_message, ToolMessage)
+        assert tool_message.content == "Emulated todos"
+
+    def test_explicit_tools_can_still_emulate_unregistered_tool(self) -> None:
+        """Explicitly naming an unregistered/dynamic tool in `tools=[...]` still emulates it."""
+        agent_model = FakeModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[{"name": "dynamic_tool", "id": "call_1", "args": {}}],
+                    ),
+                    AIMessage(content="Done."),
+                ]
+            )
+        )
+        emulator = LLMToolEmulator(
+            tools=["dynamic_tool"], model=FakeEmulatorModel(responses=["Emulated dynamic"])
+        )
+        agent = create_agent(model=agent_model, tools=[get_weather], middleware=[emulator])
+
+        result = agent.invoke({"messages": [HumanMessage("Hi")]})
+
+        tool_message = result["messages"][2]
+        assert isinstance(tool_message, ToolMessage)
+        assert tool_message.status == "success"
+        assert tool_message.content == "Emulated dynamic"
