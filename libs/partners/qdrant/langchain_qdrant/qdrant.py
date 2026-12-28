@@ -661,6 +661,10 @@ class QdrantVectorStore(VectorStore):
         """
         qdrant_filter = filter
 
+        # numpy arrays and other array-likes are common query vectors.
+        if not isinstance(embedding, list) and hasattr(embedding, "tolist"):
+            embedding = embedding.tolist()
+
         self._validate_collection_for_dense(
             client=self.client,
             collection_name=self.collection_name,
