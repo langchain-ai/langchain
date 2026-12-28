@@ -938,3 +938,9 @@ def test_convert_to_openai_tool_preserves_enum_defaults() -> None:
             result["function"]["parameters"]["properties"]["status"]["default"]
             == "pending"
         )
+
+
+def test_dereference_refs_unicode_superscript_digit() -> None:
+    schema = {"$ref": "#/²"}
+    with pytest.raises(KeyError):
+        dereference_refs(schema)
