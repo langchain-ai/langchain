@@ -861,16 +861,23 @@ class QdrantVectorStore(VectorStore):
         """Delete documents by their ids.
 
         Args:
-            ids: List of ids to delete.
+            ids: List of ids to delete. If `None`, delete all documents.
             **kwargs: Other keyword arguments that subclasses might use.
 
         Returns:
             True if deletion is successful, `False` otherwise.
 
         """
+        if ids is not None and not ids:
+            # Nothing to delete; skip the request, which Qdrant rejects as empty.
+            return True
+        points_selector: list[str | int] | models.FilterSelector = (
+            # An empty filter matches every point in the collection.
+            models.FilterSelector(filter=models.Filter()) if ids is None else ids
+        )
         result = self.client.delete(
             collection_name=self.collection_name,
-            points_selector=ids,
+            points_selector=points_selector,
         )
         return result.status == models.UpdateStatus.COMPLETED
 
