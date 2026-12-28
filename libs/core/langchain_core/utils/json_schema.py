@@ -50,7 +50,7 @@ def _retrieve_ref(path: str, schema: dict[str, Any]) -> list[Any] | dict[Any, An
                 msg = f"Reference '{path}' not found."
                 raise KeyError(msg)
             out = out[component]
-        elif component.isdigit():
+        elif component.isascii() and component.isdigit():
             index = int(component)
             if (isinstance(out, list) and 0 <= index < len(out)) or (
                 isinstance(out, dict) and index in out

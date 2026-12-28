@@ -255,6 +255,25 @@ def test_dereference_refs_string_ref() -> None:
     assert actual == expected
 
 
+@pytest.mark.parametrize("component", ["\u00b2", "\u00b9\u00b2\u00b3"])
+def test_dereference_refs_unicode_superscript_digit_ref(component: str) -> None:
+    """Superscript digits pass `str.isdigit()` but are not valid array indices."""
+    schema = {"$ref": f"#/{component}"}
+    with pytest.raises(KeyError, match=f"Reference '#/{component}' not found"):
+        dereference_refs(schema)
+
+
+def test_dereference_refs_unicode_superscript_digit_key() -> None:
+    """Superscript digits are still usable as literal dict keys."""
+    schema = {
+        "type": "object",
+        "properties": {"area": {"$ref": "#/$defs/m\u00b2"}},
+        "$defs": {"m\u00b2": {"type": "number"}},
+    }
+    actual = dereference_refs(schema)
+    assert actual["properties"]["area"] == {"type": "number"}
+
+
 def test_dereference_refs_cyclical_refs() -> None:
     schema = {
         "type": "object",
