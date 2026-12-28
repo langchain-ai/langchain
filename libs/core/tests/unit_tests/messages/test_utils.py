@@ -947,6 +947,27 @@ def test_convert_to_messages() -> None:
     assert expected == actual
 
 
+def test_convert_to_messages_ai_message_round_trip() -> None:
+    message = AIMessage(
+        "hi",
+        id="1",
+        usage_metadata={"input_tokens": 1, "output_tokens": 2, "total_tokens": 3},
+        invalid_tool_calls=[
+            {
+                "type": "invalid_tool_call",
+                "id": "call_1",
+                "name": "search",
+                "args": "{",
+                "error": "bad JSON",
+            }
+        ],
+        additional_kwargs={"foo": "bar"},
+        response_metadata={"model_name": "fake"},
+    )
+
+    assert convert_to_messages([message.model_dump()]) == [message]
+
+
 def test_convert_to_messages_openai_refusal() -> None:
     actual = convert_to_messages(
         [{"role": "assistant", "content": "", "refusal": "9.1"}]

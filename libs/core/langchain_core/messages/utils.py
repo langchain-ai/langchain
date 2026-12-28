@@ -683,6 +683,10 @@ def _create_message_from_message_type(
     if additional_kwargs:
         if response_metadata := additional_kwargs.pop("response_metadata", None):
             kwargs["response_metadata"] = response_metadata
+        if message_type in {"ai", "assistant"}:
+            for field in ("usage_metadata", "invalid_tool_calls"):
+                if (value := additional_kwargs.pop(field, None)) is not None:
+                    kwargs[field] = value
         kwargs["additional_kwargs"] = additional_kwargs
         additional_kwargs.update(additional_kwargs.pop("additional_kwargs", {}))
     # `RemoveMessage` requires an id.
