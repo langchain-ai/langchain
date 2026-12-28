@@ -189,7 +189,11 @@ class FilesystemFileSearchMiddleware(AgentMiddleware[AgentState[ResponseT], Cont
 
             # Use pathlib glob
             matching: list[tuple[str, str]] = []
-            for match in base_full.glob(pattern):
+            try:
+                matches = list(base_full.glob(pattern))
+            except ValueError:
+                return f"Invalid glob pattern: {pattern}"
+            for match in matches:
                 # Re-check containment after resolving so an in-root symlink that
                 # points outside the root is never enumerated.
                 if match.is_file() and _is_within_root(match, self.root_path):
