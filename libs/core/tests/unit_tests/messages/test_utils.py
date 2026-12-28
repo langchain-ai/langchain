@@ -974,7 +974,7 @@ def test_convert_to_messages_ai_message_round_trip() -> None:
         HumanMessage("hi", id="1", example=True, response_metadata={"a": 1}),
         AIMessage("hi", id="1", example=True),
         SystemMessage("hi", id="1", name="sys"),
-        FunctionMessage("hi", id="1", name="fn"),
+        FunctionMessage(content="hi", id="1", name="fn"),
         ToolMessage(
             "hi", id="1", tool_call_id="call_1", status="error", artifact={"x": 1}
         ),
