@@ -5156,6 +5156,7 @@ def test_context_overflow_error_backwards_compatibility() -> None:
         (401, openai.AuthenticationError, ModelAuthenticationError, False),
         (403, openai.PermissionDeniedError, ModelPermissionDeniedError, False),
         (404, openai.NotFoundError, ModelNotFoundError, False),
+        (422, openai.UnprocessableEntityError, ModelInvalidRequestError, False),
         (429, openai.RateLimitError, ModelRateLimitError, True),
         (500, openai.InternalServerError, ModelAPIError, True),
     ],

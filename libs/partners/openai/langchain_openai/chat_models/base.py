@@ -672,6 +672,12 @@ class OpenAIInvalidRequestError(openai.BadRequestError, ModelInvalidRequestError
     """OpenAI bad-request error classified as a LangChain model error."""
 
 
+class OpenAIUnprocessableEntityError(
+    openai.UnprocessableEntityError, ModelInvalidRequestError
+):
+    """OpenAI unprocessable-entity error classified as a LangChain model error."""
+
+
 class OpenAIModelNotFoundError(openai.NotFoundError, ModelNotFoundError):
     """OpenAI not-found error classified as a LangChain model error."""
 
@@ -767,6 +773,10 @@ def _handle_openai_api_error(e: openai.APIError) -> None:
         ) from e
     if isinstance(e, openai.NotFoundError):
         raise OpenAIModelNotFoundError(
+            message=e.message, response=e.response, body=e.body
+        ) from e
+    if isinstance(e, openai.UnprocessableEntityError):
+        raise OpenAIUnprocessableEntityError(
             message=e.message, response=e.response, body=e.body
         ) from e
     if isinstance(e, openai.RateLimitError):
