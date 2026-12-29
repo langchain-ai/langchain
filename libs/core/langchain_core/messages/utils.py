@@ -1027,14 +1027,14 @@ def filter_messages(
                     continue
 
                 content = msg.content
-                # handle Anthropic content blocks
+                # handle Anthropic tool_use and standard tool_call content blocks
                 if isinstance(msg.content, list):
                     content = [
                         content_block
                         for content_block in msg.content
                         if (
                             not isinstance(content_block, dict)
-                            or content_block.get("type") != "tool_use"
+                            or content_block.get("type") not in ("tool_use", "tool_call")
                             or content_block.get("id") not in exclude_tool_calls
                         )
                     ]
