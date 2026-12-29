@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast, overload
 
-from pydantic import ConfigDict, Field
+from pydantic import ConfigDict, Field, field_validator
 from typing_extensions import override
 
 from langchain_core._api.deprecation import warn_deprecated
@@ -142,6 +143,22 @@ class BaseMessage(Serializable):
     provider's id or `lc_run--<run id>`. Messages loaded or converted from data
     without an id keep `id=None`.
     """
+
+    timestamp: str | None = None
+    """Optional RFC 3339 / ISO-8601 UTC timestamp for when this message was created."""
+
+    @field_validator("timestamp", mode="before")
+    @classmethod
+    def _validate_timestamp(cls, value: Any) -> Any:
+        """Normalize `datetime` inputs to an RFC 3339 / ISO-8601 UTC string."""
+        if isinstance(value, datetime):
+            utc_dt = (
+                value.replace(tzinfo=UTC)
+                if value.tzinfo is None
+                else value.astimezone(UTC)
+            )
+            return utc_dt.isoformat().replace("+00:00", "Z")
+        return value
 
     model_config = ConfigDict(
         extra="allow",
@@ -482,6 +499,7 @@ class BaseMessageChunk(BaseMessage):
 
             return self.__class__(
                 id=self.id,
+                timestamp=self.timestamp or other.timestamp,
                 type=self.type,
                 content=merge_content(self.content, other.content),
                 additional_kwargs=merge_dicts(
@@ -501,8 +519,12 @@ class BaseMessageChunk(BaseMessage):
             response_metadata = merge_dicts(
                 self.response_metadata, *(o.response_metadata for o in other)
             )
+            timestamp = self.timestamp or next(
+                (o.timestamp for o in other if o.timestamp is not None), None
+            )
             return self.__class__(  # type: ignore[call-arg]
                 id=self.id,
+                timestamp=timestamp,
                 content=content,
                 additional_kwargs=additional_kwargs,
                 response_metadata=response_metadata,
