@@ -722,9 +722,6 @@ def add_ai_message_chunks(
     chunk_position: Literal["last"] | None = (
         "last" if any(x.chunk_position == "last" for x in [left, *others]) else None
     )
-    timestamp = left.timestamp or next(
-        (o.timestamp for o in others if o.timestamp is not None), None
-    )
 
     return left.__class__(
         content=content,
@@ -734,7 +731,6 @@ def add_ai_message_chunks(
         usage_metadata=usage_metadata,
         id=chunk_id,
         chunk_position=chunk_position,
-        timestamp=timestamp,
     )
 
 

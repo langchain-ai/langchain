@@ -1063,7 +1063,6 @@ def test_tool_message_to_dict() -> None:
             "type": "tool",
             "name": None,
             "id": "msg-1",
-            "timestamp": None,
             "tool_call_id": "1",
             "status": "success",
         },

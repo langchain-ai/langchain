@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast, overload
 
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field
 from typing_extensions import override
 
 from langchain_core._api.deprecation import warn_deprecated
@@ -114,7 +113,12 @@ class BaseMessage(Serializable):
     """
 
     response_metadata: dict[Any, Any] = Field(default_factory=dict)
-    """Examples: response headers, logprobs, token counts, model name."""
+    """Metadata such as response headers, logprobs, token counts, and model name.
+
+    Applications and agent runtimes can record a message's creation time in the
+    optional `created_at` key as a UTC ISO 8601 string. LangChain does not set
+    or validate this key; provider-specific values may use other formats.
+    """
 
     type: str
     """The type of the message. Must be a string that is unique to the message type.
@@ -143,26 +147,6 @@ class BaseMessage(Serializable):
     provider's id or `lc_run--<run id>`. Messages loaded or converted from data
     without an id keep `id=None`.
     """
-
-    timestamp: str | None = None
-    """Optional RFC 3339 / ISO-8601 timestamp for when this message was created.
-
-    String timestamps are stored as provided (preserving explicit timezone offsets);
-    `datetime` inputs are normalized to UTC with a trailing `Z`.
-    """
-
-    @field_validator("timestamp", mode="before")
-    @classmethod
-    def _validate_timestamp(cls, value: Any) -> Any:
-        """Normalize `datetime` inputs to an RFC 3339 / ISO-8601 UTC string."""
-        if isinstance(value, datetime):
-            utc_dt = (
-                value.replace(tzinfo=UTC)
-                if value.tzinfo is None
-                else value.astimezone(UTC)
-            )
-            return utc_dt.isoformat().replace("+00:00", "Z")
-        return value
 
     model_config = ConfigDict(
         extra="allow",
@@ -503,7 +487,6 @@ class BaseMessageChunk(BaseMessage):
 
             return self.__class__(
                 id=self.id,
-                timestamp=self.timestamp or other.timestamp,
                 type=self.type,
                 content=merge_content(self.content, other.content),
                 additional_kwargs=merge_dicts(
@@ -523,12 +506,8 @@ class BaseMessageChunk(BaseMessage):
             response_metadata = merge_dicts(
                 self.response_metadata, *(o.response_metadata for o in other)
             )
-            timestamp = self.timestamp or next(
-                (o.timestamp for o in other if o.timestamp is not None), None
-            )
             return self.__class__(  # type: ignore[call-arg]
                 id=self.id,
-                timestamp=timestamp,
                 content=content,
                 additional_kwargs=additional_kwargs,
                 response_metadata=response_metadata,

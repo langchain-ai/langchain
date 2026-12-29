@@ -57,7 +57,6 @@ class FunctionMessageChunk(FunctionMessage, BaseMessageChunk):
                     self.response_metadata, other.response_metadata
                 ),
                 id=self.id,
-                timestamp=self.timestamp or other.timestamp,
             )
 
         return super().__add__(other)
