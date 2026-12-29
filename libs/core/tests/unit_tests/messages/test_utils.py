@@ -947,6 +947,69 @@ def test_convert_to_messages() -> None:
     assert expected == actual
 
 
+def test_convert_to_messages_ai_message_round_trip() -> None:
+    message = AIMessage(
+        "hi",
+        id="1",
+        usage_metadata={"input_tokens": 1, "output_tokens": 2, "total_tokens": 3},
+        invalid_tool_calls=[
+            {
+                "type": "invalid_tool_call",
+                "id": "call_1",
+                "name": "search",
+                "args": "{",
+                "error": "bad JSON",
+            }
+        ],
+        additional_kwargs={"foo": "bar"},
+        response_metadata={"model_name": "fake"},
+    )
+
+    assert convert_to_messages([message.model_dump()]) == [message]
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        HumanMessage("hi", id="1", example=True, response_metadata={"a": 1}),
+        AIMessage("hi", id="1", example=True),
+        SystemMessage("hi", id="1", name="sys"),
+        FunctionMessage(content="hi", id="1", name="fn"),
+        ToolMessage(
+            "hi", id="1", tool_call_id="call_1", status="error", artifact={"x": 1}
+        ),
+        RemoveMessage(id="1"),
+    ],
+)
+def test_convert_to_messages_model_dump_round_trip(message: BaseMessage) -> None:
+    assert convert_to_messages([message.model_dump()]) == [message]
+
+
+def test_convert_to_messages_assistant_role_dict() -> None:
+    usage = {"input_tokens": 1, "output_tokens": 2, "total_tokens": 3}
+    [actual] = convert_to_messages(
+        [{"role": "assistant", "content": "hi", "usage_metadata": usage}]
+    )
+    assert actual == AIMessage("hi", usage_metadata=usage)
+
+
+def test_convert_to_messages_unknown_keys_go_to_additional_kwargs() -> None:
+    [actual] = convert_to_messages(
+        [
+            {
+                "role": "assistant",
+                "content": "hi",
+                "refusal": "no",
+                "additional_kwargs": {"foo": "bar", "usage_metadata": {"x": 1}},
+            }
+        ]
+    )
+    assert actual == AIMessage(
+        "hi",
+        additional_kwargs={"refusal": "no", "foo": "bar", "usage_metadata": {"x": 1}},
+    )
+
+
 def test_convert_to_messages_openai_refusal() -> None:
     actual = convert_to_messages(
         [{"role": "assistant", "content": "", "refusal": "9.1"}]
@@ -3098,7 +3161,7 @@ def test_convert_to_messages_lc_envelope_tool_with_artifact() -> None:
                 content="result body",
                 tool_call_id="tc-99",
                 status="success",
-                additional_kwargs={"artifact": {"extra": "payload"}},
+                artifact={"extra": "payload"},
             )
         ]
     )
