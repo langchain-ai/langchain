@@ -9,6 +9,7 @@ import inspect
 import json
 import math
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -135,7 +136,20 @@ class ToolSearchState(AgentState[ResponseT]):
 
 
 def _tokens(text: str) -> list[str]:
-    return [word.casefold() for word in _WORD.findall(text)]
+    tokens = []
+    for segment in re.findall(r"[^\W\d_]+|[0-9]+", text, re.UNICODE):
+        if segment.isascii():
+            tokens.extend(word.casefold() for word in _WORD.findall(segment))
+        elif all(_is_cjk_character(character) for character in segment):
+            tokens.extend(segment[index : index + 2].casefold() for index in range(len(segment) - 1))
+        else:
+            tokens.append(segment.casefold())
+    return tokens
+
+
+def _is_cjk_character(character: str) -> bool:
+    name = unicodedata.name(character, "")
+    return any(script in name for script in ("CJK", "HIRAGANA", "KATAKANA", "HANGUL"))
 
 
 def _index_fields(tool: BaseTool) -> tuple[str, ...]:

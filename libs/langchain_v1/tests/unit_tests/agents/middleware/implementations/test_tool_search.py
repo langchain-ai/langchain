@@ -287,6 +287,15 @@ def test_bm25_reindexes_when_a_description_changes() -> None:
     assert not retriever.retrieve("refund", [make("Weather forecast.")], None)  # type: ignore[arg-type]
 
 
+def test_bm25_matches_non_latin_queries() -> None:
+    arabic = StructuredTool.from_function(lambda: "ok", name="get_weather", description="حالة الطقس")
+    chinese = StructuredTool.from_function(lambda: "ok", name="book_hotel", description="预订酒店")
+    retriever = BM25ToolRetriever()
+
+    assert retriever.retrieve("حالة الطقس", [arabic], None)  # type: ignore[arg-type]
+    assert retriever.retrieve("预订酒店", [chinese], None)  # type: ignore[arg-type]
+
+
 def test_bm25_ranks_exact_name_then_best_match() -> None:
     catalog = [refund_order, get_compensation, list_invoices, get_weather]
     retriever = BM25ToolRetriever()
