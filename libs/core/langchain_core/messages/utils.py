@@ -701,9 +701,6 @@ def _create_message_from_message_type(
         kwargs["name"] = name
     if tool_call_id is not None:
         kwargs["tool_call_id"] = tool_call_id
-    # Top-level keys that are fields of the message class (e.g. from `model_dump()`)
-    # go to the constructor; anything else goes to `additional_kwargs`. `example`
-    # is no longer a declared field, but the constructors still accept it.
     extra: dict[str, Any] = {}
     nested_additional_kwargs = additional_kwargs.pop("additional_kwargs", None) or {}
     for key, value in additional_kwargs.items():
