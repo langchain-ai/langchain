@@ -279,13 +279,6 @@ class EmbeddingToolRetriever:
                 hits.setdefault(key, SearchHit(by_id[key], score))
         return list(hits.values())[: self.k]
 
-    def _fetch(self, target: int, catalog_size: int) -> int:
-        return (
-            target + max(0, len(self._indexed) - catalog_size)
-            if self._indexed is not None
-            else target
-        )
-
     def _exhausted(self, scored: Sequence[tuple[Document, float]], fetch: int) -> bool:
         """Whether a larger search can't add hits: the store ran out or fell below the threshold."""
         if len(scored) < fetch:
@@ -312,11 +305,16 @@ class EmbeddingToolRetriever:
             if self._indexed is not None:
                 self._indexed.update(documents)
         target = min(self.k, len(by_id))
-        fetch = self._fetch(target, len(by_id))
+        if self._indexed is not None:
+            scored = self._store.similarity_search_with_score(
+                query, k=target, filter=lambda doc: doc.id in by_id
+            )
+            return self._ranked(scored, by_id)
+        fetch = target
         while True:
             scored = self._store.similarity_search_with_score(query, k=fetch)
             hits = self._ranked(scored, by_id)
-            if self._indexed is not None or len(hits) >= target or self._exhausted(scored, fetch):
+            if len(hits) >= target or self._exhausted(scored, fetch):
                 return hits
             fetch *= 2
 
@@ -340,11 +338,16 @@ class EmbeddingToolRetriever:
             if self._indexed is not None:
                 self._indexed.update(documents)
         target = min(self.k, len(by_id))
-        fetch = self._fetch(target, len(by_id))
+        if self._indexed is not None:
+            scored = await self._store.asimilarity_search_with_score(
+                query, k=target, filter=lambda doc: doc.id in by_id
+            )
+            return self._ranked(scored, by_id)
+        fetch = target
         while True:
             scored = await self._store.asimilarity_search_with_score(query, k=fetch)
             hits = self._ranked(scored, by_id)
-            if self._indexed is not None or len(hits) >= target or self._exhausted(scored, fetch):
+            if len(hits) >= target or self._exhausted(scored, fetch):
                 return hits
             fetch *= 2
 
