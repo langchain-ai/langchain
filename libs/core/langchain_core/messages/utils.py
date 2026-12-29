@@ -647,6 +647,16 @@ MessageLikeRepresentation = (
 """A type representing the various ways a message can be represented."""
 
 
+# `model_dump()` of a message chunk has its class name as `type`.
+_CHUNK_TYPES: dict[str, type[BaseMessageChunk]] = {
+    "AIMessageChunk": AIMessageChunk,
+    "HumanMessageChunk": HumanMessageChunk,
+    "SystemMessageChunk": SystemMessageChunk,
+    "FunctionMessageChunk": FunctionMessageChunk,
+    "ToolMessageChunk": ToolMessageChunk,
+}
+
+
 def _create_message_from_message_type(
     message_type: str,
     content: str | list[str | dict[str, Any]],
@@ -688,6 +698,8 @@ def _create_message_from_message_type(
         message_cls = ToolMessage
     elif message_type == "remove":
         message_cls = RemoveMessage
+    elif message_type in _CHUNK_TYPES:
+        message_cls = _CHUNK_TYPES[message_type]
     else:
         msg = (
             f"Unexpected message type: '{message_type}'. Use one of 'human',"

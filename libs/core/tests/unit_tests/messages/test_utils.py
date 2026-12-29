@@ -11,14 +11,19 @@ from typing_extensions import override
 from langchain_core.language_models.fake_chat_models import FakeChatModel
 from langchain_core.messages import (
     AIMessage,
+    AIMessageChunk,
     BaseMessage,
     ChatMessage,
     FunctionMessage,
+    FunctionMessageChunk,
     HumanMessage,
+    HumanMessageChunk,
     RemoveMessage,
     SystemMessage,
+    SystemMessageChunk,
     ToolCall,
     ToolMessage,
+    ToolMessageChunk,
     messages_equal_ignoring_ids,
     messages_from_dict,
 )
@@ -979,6 +984,24 @@ def test_convert_to_messages_ai_message_round_trip() -> None:
             "hi", id="1", tool_call_id="call_1", status="error", artifact={"x": 1}
         ),
         RemoveMessage(id="1"),
+        AIMessageChunk(
+            "hi",
+            id="1",
+            usage_metadata={"input_tokens": 1, "output_tokens": 2, "total_tokens": 3},
+            tool_call_chunks=[
+                {
+                    "type": "tool_call_chunk",
+                    "name": "search",
+                    "args": '{"q": "x"}',
+                    "id": "call_1",
+                    "index": 0,
+                }
+            ],
+        ),
+        HumanMessageChunk("hi", id="1"),
+        SystemMessageChunk("hi", id="1"),
+        FunctionMessageChunk(content="hi", id="1", name="fn"),
+        ToolMessageChunk("hi", id="1", tool_call_id="call_1"),
     ],
 )
 def test_convert_to_messages_model_dump_round_trip(message: BaseMessage) -> None:
