@@ -145,7 +145,11 @@ class BaseMessage(Serializable):
     """
 
     timestamp: str | None = None
-    """Optional RFC 3339 / ISO-8601 UTC timestamp for when this message was created."""
+    """Optional RFC 3339 / ISO-8601 timestamp for when this message was created.
+
+    String timestamps are stored as provided (preserving explicit timezone offsets);
+    `datetime` inputs are normalized to UTC with a trailing `Z`.
+    """
 
     @field_validator("timestamp", mode="before")
     @classmethod

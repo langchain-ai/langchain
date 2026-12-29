@@ -2028,6 +2028,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_calls': dict({
             'items': dict({
               '$ref': '#/$defs/ToolCall',
@@ -2132,6 +2144,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_chunks': dict({
             'items': dict({
               '$ref': '#/$defs/ToolCallChunk',
@@ -2228,6 +2252,18 @@
             'title': 'Role',
             'type': 'string',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'chat',
             'default': 'chat',
@@ -2300,6 +2336,18 @@
             'title': 'Role',
             'type': 'string',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'ChatMessageChunk',
             'default': 'ChatMessageChunk',
@@ -2369,6 +2417,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'function',
             'default': 'function',
@@ -2428,6 +2488,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'FunctionMessageChunk',
@@ -2515,6 +2587,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'human',
             'default': 'human',
@@ -2581,6 +2665,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'HumanMessageChunk',
@@ -2816,6 +2912,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'system',
             'default': 'system',
@@ -2882,6 +2990,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'SystemMessageChunk',
@@ -3126,6 +3246,18 @@
             'default': 'success',
             'title': 'Status',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
             'type': 'string',
@@ -3204,6 +3336,18 @@
           'status': dict({
             'default': 'success',
             'title': 'Status',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
@@ -3411,6 +3555,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_calls': dict({
             'items': dict({
               '$ref': '#/$defs/ToolCall',
@@ -3515,6 +3671,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_chunks': dict({
             'items': dict({
               '$ref': '#/$defs/ToolCallChunk',
@@ -3611,6 +3779,18 @@
             'title': 'Role',
             'type': 'string',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'chat',
             'default': 'chat',
@@ -3682,6 +3862,18 @@
           'role': dict({
             'title': 'Role',
             'type': 'string',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'ChatMessageChunk',
@@ -3815,6 +4007,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'function',
             'default': 'function',
@@ -3874,6 +4078,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'FunctionMessageChunk',
@@ -3961,6 +4177,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'human',
             'default': 'human',
@@ -4027,6 +4255,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'HumanMessageChunk',
@@ -4281,6 +4521,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'system',
             'default': 'system',
@@ -4347,6 +4599,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'SystemMessageChunk',
@@ -4591,6 +4855,18 @@
             'default': 'success',
             'title': 'Status',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
             'type': 'string',
@@ -4669,6 +4945,18 @@
           'status': dict({
             'default': 'success',
             'title': 'Status',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
@@ -4888,6 +5176,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_calls': dict({
             'items': dict({
               '$ref': '#/definitions/ToolCall',
@@ -4992,6 +5292,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_chunks': dict({
             'items': dict({
               '$ref': '#/definitions/ToolCallChunk',
@@ -5088,6 +5400,18 @@
             'title': 'Role',
             'type': 'string',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'chat',
             'default': 'chat',
@@ -5159,6 +5483,18 @@
           'role': dict({
             'title': 'Role',
             'type': 'string',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'ChatMessageChunk',
@@ -5292,6 +5628,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'function',
             'default': 'function',
@@ -5351,6 +5699,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'FunctionMessageChunk',
@@ -5438,6 +5798,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'human',
             'default': 'human',
@@ -5504,6 +5876,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'HumanMessageChunk',
@@ -5758,6 +6142,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'system',
             'default': 'system',
@@ -5824,6 +6220,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'SystemMessageChunk',
@@ -6068,6 +6476,18 @@
             'default': 'success',
             'title': 'Status',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
             'type': 'string',
@@ -6146,6 +6566,18 @@
           'status': dict({
             'default': 'success',
             'title': 'Status',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
@@ -6303,6 +6735,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_calls': dict({
             'items': dict({
               '$ref': '#/definitions/ToolCall',
@@ -6407,6 +6851,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_chunks': dict({
             'items': dict({
               '$ref': '#/definitions/ToolCallChunk',
@@ -6503,6 +6959,18 @@
             'title': 'Role',
             'type': 'string',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'chat',
             'default': 'chat',
@@ -6575,6 +7043,18 @@
             'title': 'Role',
             'type': 'string',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'ChatMessageChunk',
             'default': 'ChatMessageChunk',
@@ -6644,6 +7124,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'function',
             'default': 'function',
@@ -6703,6 +7195,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'FunctionMessageChunk',
@@ -6790,6 +7294,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'human',
             'default': 'human',
@@ -6856,6 +7372,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'HumanMessageChunk',
@@ -7091,6 +7619,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'system',
             'default': 'system',
@@ -7157,6 +7697,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'SystemMessageChunk',
@@ -7401,6 +7953,18 @@
             'default': 'success',
             'title': 'Status',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
             'type': 'string',
@@ -7479,6 +8043,18 @@
           'status': dict({
             'default': 'success',
             'title': 'Status',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
@@ -7728,6 +8304,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_calls': dict({
             'items': dict({
               '$ref': '#/definitions/ToolCall',
@@ -7832,6 +8420,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_chunks': dict({
             'items': dict({
               '$ref': '#/definitions/ToolCallChunk',
@@ -7928,6 +8528,18 @@
             'title': 'Role',
             'type': 'string',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'chat',
             'default': 'chat',
@@ -7999,6 +8611,18 @@
           'role': dict({
             'title': 'Role',
             'type': 'string',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'ChatMessageChunk',
@@ -8132,6 +8756,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'function',
             'default': 'function',
@@ -8191,6 +8827,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'FunctionMessageChunk',
@@ -8278,6 +8926,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'human',
             'default': 'human',
@@ -8344,6 +9004,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'HumanMessageChunk',
@@ -8598,6 +9270,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'system',
             'default': 'system',
@@ -8664,6 +9348,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'SystemMessageChunk',
@@ -8908,6 +9604,18 @@
             'default': 'success',
             'title': 'Status',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
             'type': 'string',
@@ -8986,6 +9694,18 @@
           'status': dict({
             'default': 'success',
             'title': 'Status',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
@@ -9188,6 +9908,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_calls': dict({
             'items': dict({
               '$ref': '#/definitions/ToolCall',
@@ -9292,6 +10024,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_chunks': dict({
             'items': dict({
               '$ref': '#/definitions/ToolCallChunk',
@@ -9388,6 +10132,18 @@
             'title': 'Role',
             'type': 'string',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'chat',
             'default': 'chat',
@@ -9460,6 +10216,18 @@
             'title': 'Role',
             'type': 'string',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'ChatMessageChunk',
             'default': 'ChatMessageChunk',
@@ -9529,6 +10297,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'function',
             'default': 'function',
@@ -9588,6 +10368,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'FunctionMessageChunk',
@@ -9675,6 +10467,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'human',
             'default': 'human',
@@ -9741,6 +10545,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'HumanMessageChunk',
@@ -9976,6 +10792,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'system',
             'default': 'system',
@@ -10042,6 +10870,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'SystemMessageChunk',
@@ -10286,6 +11126,18 @@
             'default': 'success',
             'title': 'Status',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
             'type': 'string',
@@ -10364,6 +11216,18 @@
           'status': dict({
             'default': 'success',
             'title': 'Status',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
@@ -10521,6 +11385,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_calls': dict({
             'items': dict({
               '$ref': '#/definitions/ToolCall',
@@ -10625,6 +11501,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_chunks': dict({
             'items': dict({
               '$ref': '#/definitions/ToolCallChunk',
@@ -10721,6 +11609,18 @@
             'title': 'Role',
             'type': 'string',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'chat',
             'default': 'chat',
@@ -10792,6 +11692,18 @@
           'role': dict({
             'title': 'Role',
             'type': 'string',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'ChatMessageChunk',
@@ -10925,6 +11837,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'function',
             'default': 'function',
@@ -10984,6 +11908,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'FunctionMessageChunk',
@@ -11071,6 +12007,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'human',
             'default': 'human',
@@ -11137,6 +12085,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'HumanMessageChunk',
@@ -11402,6 +12362,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'system',
             'default': 'system',
@@ -11468,6 +12440,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'SystemMessageChunk',
@@ -11712,6 +12696,18 @@
             'default': 'success',
             'title': 'Status',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
             'type': 'string',
@@ -11790,6 +12786,18 @@
           'status': dict({
             'default': 'success',
             'title': 'Status',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
@@ -11959,6 +12967,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_calls': dict({
             'items': dict({
               '$ref': '#/definitions/ToolCall',
@@ -12063,6 +13083,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_chunks': dict({
             'items': dict({
               '$ref': '#/definitions/ToolCallChunk',
@@ -12159,6 +13191,18 @@
             'title': 'Role',
             'type': 'string',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'chat',
             'default': 'chat',
@@ -12230,6 +13274,18 @@
           'role': dict({
             'title': 'Role',
             'type': 'string',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'ChatMessageChunk',
@@ -12363,6 +13419,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'function',
             'default': 'function',
@@ -12422,6 +13490,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'FunctionMessageChunk',
@@ -12509,6 +13589,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'human',
             'default': 'human',
@@ -12575,6 +13667,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'HumanMessageChunk',
@@ -12829,6 +13933,18 @@
             'title': 'Response Metadata',
             'type': 'object',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'type': dict({
             'const': 'system',
             'default': 'system',
@@ -12895,6 +14011,18 @@
           'response_metadata': dict({
             'title': 'Response Metadata',
             'type': 'object',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'type': dict({
             'const': 'SystemMessageChunk',
@@ -13139,6 +14267,18 @@
             'default': 'success',
             'title': 'Status',
           }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
+          }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',
             'type': 'string',
@@ -13217,6 +14357,18 @@
           'status': dict({
             'default': 'success',
             'title': 'Status',
+          }),
+          'timestamp': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'title': 'Timestamp',
           }),
           'tool_call_id': dict({
             'title': 'Tool Call Id',

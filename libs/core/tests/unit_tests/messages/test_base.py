@@ -90,6 +90,9 @@ def test_timestamp_string_and_datetime_coercion() -> None:
     iso = "2026-12-29T18:59:00Z"
     assert HumanMessage("hi", timestamp=iso).timestamp == iso
 
+    offset_iso = "2026-12-29T10:59:00-08:00"
+    assert HumanMessage("hi", timestamp=offset_iso).timestamp == offset_iso
+
     aware_utc = datetime(2026, 12, 29, 18, 59, 0, tzinfo=UTC)
     assert HumanMessage("hi", timestamp=aware_utc).timestamp == "2026-12-29T18:59:00Z"
 
