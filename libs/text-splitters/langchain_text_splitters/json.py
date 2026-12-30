@@ -102,8 +102,8 @@ class RecursiveJsonSplitter:
                     # Add item to current chunk
                     self._set_nested_dict(chunks[-1], new_path, value)
                 else:
-                    if chunk_size >= self.min_chunk_size:
-                        # Chunk is big enough, start a new chunk
+                    if chunk_size >= self.min_chunk_size and len(chunks[-1]) > 0:
+                        # Chunk is big enough and has data, start a new chunk
                         chunks.append({})
 
                     # Iterate
