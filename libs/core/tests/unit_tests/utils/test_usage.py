@@ -43,3 +43,21 @@ def test_dict_int_op_invalid_types() -> None:
         match="Only dict and int values are supported",
     ):
         _dict_int_op(left, right, operator.add)
+
+
+@pytest.mark.parametrize(
+    ("left", "right"),
+    [
+        ({"tokens": True}, {"tokens": 5}),
+        ({"tokens": 5}, {"tokens": False}),
+        ({"tokens": True}, {"tokens": False}),
+    ],
+)
+def test_dict_int_op_rejects_bool_values(
+    left: dict[str, object], right: dict[str, object]
+) -> None:
+    with pytest.raises(
+        ValueError,
+        match="Only dict and int values are supported",
+    ):
+        _dict_int_op(left, right, operator.add)

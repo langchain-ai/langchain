@@ -39,10 +39,15 @@ def _dict_int_op(
         raise ValueError(msg)
     combined: dict[str, Any] = {}
     for k in set(left).union(right):
-        if isinstance(left.get(k, default), int) and isinstance(
-            right.get(k, default), int
+        left_val = left.get(k, default)
+        right_val = right.get(k, default)
+        if (
+            isinstance(left_val, int)
+            and not isinstance(left_val, bool)
+            and isinstance(right_val, int)
+            and not isinstance(right_val, bool)
         ):
-            combined[k] = op(left.get(k, default), right.get(k, default))
+            combined[k] = op(left_val, right_val)
         elif isinstance(left.get(k, {}), dict) and isinstance(right.get(k, {}), dict):
             combined[k] = _dict_int_op(
                 left.get(k, {}),
