@@ -5293,6 +5293,10 @@ def _construct_responses_api_input(
                 input_.append(function_call_output)
         elif msg["role"] == "assistant":
             if isinstance(msg.get("content"), list):
+                has_function_call = bool(msg.get("tool_calls")) or any(
+                    isinstance(b, dict) and b.get("type") == "function_call"
+                    for b in msg["content"]
+                )
                 for block in msg["content"]:
                     if isinstance(block, dict) and (block_type := block.get("type")):
                         # Aggregate content blocks for a single message
@@ -5304,6 +5308,17 @@ def _construct_responses_api_input(
                                 text = block.get("text")
                                 if text is None:
                                     # Skip blocks without text content
+                                    continue
+                                if (
+                                    store is False
+                                    and has_function_call
+                                    and text == ""
+                                    and not block.get("annotations")
+                                    and phase is None
+                                ):
+                                    # In stateless replay, skip empty text tails alongside
+                                    # a function_call so gateways do not turn them into a
+                                    # blank assistant turn before tool output.
                                     continue
                                 new_block = {
                                     "type": "output_text",

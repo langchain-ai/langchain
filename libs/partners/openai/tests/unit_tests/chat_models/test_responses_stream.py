@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from langchain_core.exceptions import ModelAPIError
-from langchain_core.messages import AIMessageChunk, BaseMessageChunk
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessageChunk, ToolMessage
 from langchain_tests.utils.stream_lifecycle import assert_valid_event_stream
 from openai.types.responses import (
     ResponseCompletedEvent,
@@ -820,6 +820,90 @@ def test_responses_stream_encrypted_reasoning_replays_with_store_false(
     # `rs_123` carried no encrypted content and is dropped; `rs_234` is replayed.
     assert [item["id"] for item in reasoning_items] == ["rs_234"]
     assert reasoning_items[0]["encrypted_content"] == "encrypted-content"
+
+
+def test_responses_stateless_replay_skips_empty_text_tail_after_function_call() -> (
+    None
+):
+    """Stateless (`store=False`) replay skips trailing empty text after function_call.
+
+    Regression test for #42731: an empty text block emitted after a function_call in
+    the same AIMessage must not produce a blank assistant `message` item between
+    `function_call` and `function_call_output`.
+    """
+    model = ChatOpenAI(model="gpt-4.1", api_key="unused", use_responses_api=True)
+    turn = AIMessage(
+        content=[
+            {
+                "type": "function_call",
+                "name": "lookup",
+                "arguments": "{}",
+                "call_id": "call_1",
+                "index": 0,
+            },
+            {"type": "text", "text": "", "id": "msg_tail", "index": 1},
+        ],
+        tool_calls=[{"name": "lookup", "args": {}, "id": "call_1"}],
+    )
+    history = [turn, ToolMessage(content="done", tool_call_id="call_1")]
+
+    stateless_items = model._get_request_payload(history, store=False)["input"]
+    assert [i["type"] for i in stateless_items] == [
+        "function_call",
+        "function_call_output",
+    ]
+
+    # Stored replay (`store=True`) preserves the item with its ID.
+    stored_items = model._get_request_payload(history, store=True)["input"]
+    assert [i["type"] for i in stored_items] == [
+        "function_call",
+        "message",
+        "function_call_output",
+    ]
+
+
+def test_responses_stateless_replay_preserves_meaningful_and_standalone_text() -> None:
+    """Stateless replay keeps visible text, phase, annotations, and standalone turns."""
+    model = ChatOpenAI(model="gpt-4.1", api_key="unused", use_responses_api=True)
+
+    with_text = AIMessage(
+        content=[
+            {
+                "type": "function_call",
+                "name": "lookup",
+                "arguments": "{}",
+                "call_id": "call_1",
+            },
+            {"type": "text", "text": "Calling tool"},
+        ],
+        tool_calls=[{"name": "lookup", "args": {}, "id": "call_1"}],
+    )
+    assert [
+        i["type"] for i in model._get_request_payload([with_text], store=False)["input"]
+    ] == ["function_call", "message"]
+
+    with_phase = AIMessage(
+        content=[
+            {
+                "type": "function_call",
+                "name": "lookup",
+                "arguments": "{}",
+                "call_id": "call_1",
+            },
+            {"type": "text", "text": "", "phase": "commentary"},
+        ],
+        tool_calls=[{"name": "lookup", "args": {}, "id": "call_1"}],
+    )
+    assert [
+        i["type"]
+        for i in model._get_request_payload([with_phase], store=False)["input"]
+    ] == ["function_call", "message"]
+
+    standalone_empty = AIMessage(content=[{"type": "text", "text": ""}])
+    assert [
+        i["type"]
+        for i in model._get_request_payload([standalone_empty], store=False)["input"]
+    ] == ["message"]
 
 
 def test_responses_reasoning_done_without_encrypted_content_emits_no_chunk() -> None:
