@@ -141,8 +141,17 @@ def parse_partial_json(s: str, *, strict: bool = False) -> Any:
                 del new_chars[idx:]
                 del ends[idx:]
             else:
-                new_chars.pop()
-                ends.pop()
+                # The decoder rejected the appended closing characters, so the
+                # remaining prefix is at fault. Trailing JSON whitespace cannot
+                # change the outcome — `json.loads` ignores it — so drop the
+                # whole run at once instead of paying one decode attempt per
+                # whitespace character.
+                while new_chars and new_chars[-1] in " \t\n\r":
+                    new_chars.pop()
+                    ends.pop()
+                if new_chars:
+                    new_chars.pop()
+                    ends.pop()
 
     # If we got here, we ran out of characters to remove
     # and still couldn't parse the string as JSON, so return the parse error
