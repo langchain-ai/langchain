@@ -207,3 +207,26 @@ def test_extract_sub_links_with_query() -> None:
         )
     )
     assert actual == expected, f"Expected {expected}, but got {actual}"
+
+
+def test_prevent_outside_path_boundary() -> None:
+    """Sibling path prefixes must not bypass prevent_outside."""
+    html = (
+        '<a href="https://foobar.com/docs">root</a>'
+        '<a href="https://foobar.com/docs/guide">child</a>'
+        '<a href="https://foobar.com/docs-v2/secret">sibling</a>'
+        '<a href="https://foobar.com/documentation">sibling2</a>'
+        '<a href="http://foobar.com/docs/guide">http</a>'
+    )
+
+    actual = sorted(
+        extract_sub_links(
+            html,
+            "https://foobar.com/docs",
+            prevent_outside=True,
+        )
+    )
+    assert actual == [
+        "https://foobar.com/docs",
+        "https://foobar.com/docs/guide",
+    ]

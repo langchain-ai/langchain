@@ -120,12 +120,17 @@ def extract_sub_links(
         if prevent_outside:
             parsed_path = urlparse(path)
 
-            if parsed_base_url.netloc != parsed_path.netloc:
+            if (
+                parsed_base_url.scheme != parsed_path.scheme
+                or parsed_base_url.netloc != parsed_path.netloc
+            ):
                 continue
 
-            # Will take care of verifying rest of path after netloc
-            # if it's more specific
-            if not path.startswith(base_url_to_use):
+            base_path = parsed_base_url.path.rstrip("/")
+            if base_path and (
+                parsed_path.path != base_path
+                and not parsed_path.path.startswith(f"{base_path}/")
+            ):
                 continue
 
         results.append(path)
