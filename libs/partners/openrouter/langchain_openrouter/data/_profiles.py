@@ -797,6 +797,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
     },
     "anthropic/claude-sonnet-4.5": {
         "name": "Claude Sonnet 4.5 (latest)",
+        "status": "deprecated",
         "release_date": "2025-09-29",
         "last_updated": "2025-09-29",
         "open_weights": False,
@@ -8822,7 +8823,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "last_updated": "2026-11-12",
         "open_weights": True,
         "max_input_tokens": 1048576,
-        "max_output_tokens": 262144,
+        "max_output_tokens": 40960,
         "text_inputs": True,
         "image_inputs": True,
         "audio_inputs": False,
