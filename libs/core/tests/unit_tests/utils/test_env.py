@@ -1,6 +1,6 @@
 import pytest
 
-from langchain_core.utils.env import get_from_dict_or_env
+from langchain_core.utils.env import env_var_is_set, get_from_dict_or_env
 
 
 def test_get_from_dict_or_env() -> None:
@@ -67,3 +67,24 @@ def test_get_from_dict_or_env() -> None:
             )
             is None
         )
+
+
+@pytest.mark.parametrize("value", ["", "0", "false", "False", "FALSE", "fAlSe"])
+def test_env_var_is_set_false_values(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("LC_TEST_ENV_VAR_FLAG", value)
+    assert env_var_is_set("LC_TEST_ENV_VAR_FLAG") is False
+
+
+@pytest.mark.parametrize("value", ["1", "true", "TRUE", "yes"])
+def test_env_var_is_set_true_values(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("LC_TEST_ENV_VAR_FLAG", value)
+    assert env_var_is_set("LC_TEST_ENV_VAR_FLAG") is True
+
+
+def test_env_var_is_set_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LC_TEST_ENV_VAR_FLAG", raising=False)
+    assert env_var_is_set("LC_TEST_ENV_VAR_FLAG") is False

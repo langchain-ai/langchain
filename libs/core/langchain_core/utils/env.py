@@ -15,11 +15,10 @@ def env_var_is_set(env_var: str) -> bool:
     Returns:
         `True` if the environment variable is set, `False` otherwise.
     """
-    return env_var in os.environ and os.environ[env_var] not in {
+    return env_var in os.environ and os.environ[env_var].lower() not in {
         "",
         "0",
         "false",
-        "False",
     }
 
 
