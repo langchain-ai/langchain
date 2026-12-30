@@ -895,8 +895,11 @@ def _format_messages(
                             for k, v in block.items()
                             if k in ("type", "thinking", "cache_control", "signature")
                         }
-                        if "signature" in formatted_thinking:
-                            formatted_thinking.setdefault("thinking", "")
+                        # The Messages API requires a signature on thinking blocks;
+                        # other providers may return unsigned thinking blocks.
+                        if not formatted_thinking.get("signature"):
+                            continue
+                        formatted_thinking.setdefault("thinking", "")
                         content.append(formatted_thinking)
                     elif block["type"] == "redacted_thinking":
                         content.append(

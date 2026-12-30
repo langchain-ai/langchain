@@ -1153,6 +1153,33 @@ def test_convert_to_anthropic_tool(
         assert actual == expected
 
 
+def test__format_messages_drops_unsigned_thinking_blocks() -> None:
+    """Unsigned `thinking` blocks from other providers are rejected by Anthropic."""
+    unsigned = AIMessage(
+        content=[
+            {"type": "thinking", "thinking": "Simple addition."},
+            {"type": "text", "text": "It's 4."},
+        ],
+        response_metadata={"model_provider": "google_genai"},
+    )
+    signed = AIMessage(
+        content=[
+            {"type": "thinking", "thinking": "Let me think.", "signature": "sig-123"},
+            {"type": "text", "text": "Done."},
+        ],
+        response_metadata={"model_provider": "anthropic"},
+    )
+    _, formatted = _format_messages(
+        [HumanMessage("What is 2+2?"), unsigned, signed],
+        model=MODEL_NAME,
+    )
+    assert formatted[1]["content"] == [{"type": "text", "text": "It's 4."}]
+    assert formatted[2]["content"] == [
+        {"type": "thinking", "thinking": "Let me think.", "signature": "sig-123"},
+        {"type": "text", "text": "Done."},
+    ]
+
+
 def test__format_messages_with_tool_calls() -> None:
     system = SystemMessage("fuzz")  # type: ignore[misc]
     human = HumanMessage("foo")  # type: ignore[misc]
