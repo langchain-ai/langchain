@@ -3410,6 +3410,41 @@ def test_with_structured_output_skips_forced_tool_choice_when_unsupported(
     assert "output_config" not in bound.kwargs
 
 
+@pytest.mark.parametrize(
+    ("model", "schema", "expect_native"),
+    [
+        ("claude-sonnet-5-6", _Person, True),
+        ("claude-opus-5-6", _Person.model_json_schema(), True),
+        ("claude-opus-5", _Person, False),
+        ("claude-sonnet-5-6", _ANTHROPIC_TOOL_SCHEMA, False),
+        (
+            "claude-sonnet-5-6",
+            {
+                "title": "Scores",
+                "type": "object",
+                "properties": {
+                    "scores": {
+                        "type": "object",
+                        "additionalProperties": {"type": "integer"},
+                    }
+                },
+            },
+            False,
+        ),
+    ],
+)
+def test_with_structured_output_auto(
+    model: str, schema: type[BaseModel] | dict[str, Any], *, expect_native: bool
+) -> None:
+    chat_model = ChatAnthropic(model=model, api_key="fake-key")  # type: ignore[call-arg]
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message=".*method='json_schema'.*")
+        structured = chat_model.with_structured_output(schema, method="auto")
+    bound = cast("RunnableBinding", structured.first)  # type: ignore[attr-defined]
+    assert ("output_config" in bound.kwargs) is expect_native
+    assert ("tools" in bound.kwargs) is not expect_native
+
+
 def test_with_structured_output_forces_tool_choice_when_supported() -> None:
     """Models that accept forced `tool_choice` keep `function_calling`."""
     chat_model = ChatAnthropic(  # type: ignore[call-arg]
