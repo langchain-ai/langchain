@@ -156,7 +156,7 @@ class ModelCallLimitMiddleware(
             raise ValueError(msg)
 
         if exit_behavior not in {"end", "error"}:
-            msg = f"Invalid exit_behavior: {exit_behavior}. Must be 'end' or 'error'"
+            msg = f"Invalid exit_behavior: {exit_behavior}. Must be 'end' or 'error'"  # type: ignore[unreachable]
             raise ValueError(msg)
 
         self.thread_limit = thread_limit

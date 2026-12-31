@@ -210,7 +210,7 @@ def _build_responses(
         answer = answers[key]
         action = answer.get("action")
         if action not in _ACTIONS:
-            msg = (
+            msg = (  # type: ignore[unreachable]
                 f"Elicitation answer for {key!r} has action {action!r}; expected "
                 "'accept', 'decline', or 'cancel'."
             )
