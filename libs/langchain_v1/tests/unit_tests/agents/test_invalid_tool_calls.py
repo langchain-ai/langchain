@@ -119,7 +119,7 @@ def test_create_agent_answers_invalid_tool_calls_on_next_turn() -> None:
     assert tool_message.tool_call_id == "call_1"
     assert tool_message.name == "get_weather"
     assert tool_message.status == "error"
-    assert "malformed or truncated" in tool_message.text
+    assert tool_message.text == INVALID_TOOL_CALL_TEXT
     assert [type(message) for message in result["messages"]] == [
         HumanMessage,
         AIMessage,
@@ -221,11 +221,27 @@ def test_invalid_structured_tool_call_does_not_end_agent() -> None:
     assert model.index == 2
     assert result["structured_response"] == WeatherResponse(city="Paris")
     answered = {
-        message.tool_call_id: message.status
+        message.tool_call_id: message
         for message in model.received_messages
         if isinstance(message, ToolMessage)
     }
-    assert answered == {"structured": "error", "weather": "success"}
+    assert {call_id: message.status for call_id, message in answered.items()} == {
+        "structured": "error",
+        "weather": "success",
+    }
+    assert answered["structured"].text == INVALID_TOOL_CALL_TEXT
+    (returned,) = (
+        message
+        for message in result["messages"]
+        if isinstance(message, ToolMessage) and message.tool_call_id == "structured"
+    )
+    assert returned.text == INVALID_TOOL_CALL_TEXT
+
+
+INVALID_TOOL_CALL_TEXT = (
+    "Tool call could not be executed: arguments were malformed or truncated. "
+    "Retry with valid arguments. If the call was cut off, split the work into smaller calls."
+)
 
 
 @pytest.mark.parametrize(("tool_call_id", "patched"), [(None, False), ("", True)])

@@ -691,13 +691,13 @@ def _invalid_tool_call_message(tool_call: InvalidToolCall) -> ToolMessage | None
     tool_call_id = tool_call.get("id")
     if tool_call_id is None:
         return None
-    name = tool_call.get("name") or "unknown"
     return ToolMessage(
         content=(
-            f"Tool call {name} with id {tool_call_id} could not be executed - "
-            "arguments were malformed or truncated."
+            "Tool call could not be executed: arguments were malformed or truncated. "
+            "Retry with valid arguments. If the call was cut off, split the work "
+            "into smaller calls."
         ),
-        name=name,
+        name=tool_call.get("name") or "unknown",
         tool_call_id=tool_call_id,
         status="error",
     )
