@@ -208,6 +208,33 @@ async def test_inmemory_get_by_ids() -> None:
     ]
 
 
+async def test_inmemory_get_by_id() -> None:
+    """Test get by a single ID."""
+    store = InMemoryVectorStore(embedding=DeterministicFakeEmbedding(size=3))
+
+    documents = [
+        Document(page_content="foo", id="1"),
+        Document(page_content="bar", id="2"),
+    ]
+    store.add_documents(documents)
+
+    # Check sync version
+    output = store.get_by_id("1")
+    assert output == Document(page_content="foo", id="1")
+
+    # Check missing ID in sync version
+    output = store.get_by_id("5")
+    assert output is None
+
+    # Check async version
+    output = await store.aget_by_id("2")
+    assert output == Document(page_content="bar", id="2")
+
+    # Check missing ID in async version
+    output = await store.aget_by_id("5")
+    assert output is None
+
+
 async def test_inmemory_call_embeddings_async() -> None:
     embeddings_mock = Mock(
         wraps=DeterministicFakeEmbedding(size=3),

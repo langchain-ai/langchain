@@ -145,6 +145,18 @@ class VectorStore(ABC):
         msg = f"{self.__class__.__name__} does not yet support get_by_ids."
         raise NotImplementedError(msg)
 
+    def get_by_id(self, id: str, /) -> Document | None:
+        """Get a document by its ID.
+
+        Args:
+            id: ID of the document to retrieve.
+
+        Returns:
+            A `Document` object if found, otherwise `None`.
+        """
+        documents = self.get_by_ids([id])
+        return documents[0] if documents else None
+
     # Implementations should override this method to provide an async native version.
     async def aget_by_ids(self, ids: Sequence[str], /) -> list[Document]:
         """Async get documents by their IDs.
@@ -169,6 +181,18 @@ class VectorStore(ABC):
             List of `Document` objects.
         """
         return await run_in_executor(None, self.get_by_ids, ids)
+
+    async def aget_by_id(self, id: str, /) -> Document | None:
+        """Async get a document by its ID.
+
+        Args:
+            id: ID of the document to retrieve.
+
+        Returns:
+            A `Document` object if found, otherwise `None`.
+        """
+        documents = await self.aget_by_ids([id])
+        return documents[0] if documents else None
 
     async def adelete(self, ids: list[str] | None = None, **kwargs: Any) -> bool | None:
         """Async delete by vector ID or other criteria.
