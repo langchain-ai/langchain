@@ -410,6 +410,43 @@ def test_trim_messages_last_30_include_system_allow_partial_end_on_human() -> No
     assert _MESSAGES_TO_TRIM == _MESSAGES_TO_TRIM_COPY
 
 
+def test_trim_messages_last_include_system_end_on_idempotent() -> None:
+    messages = [
+        SystemMessage("You are a helpful assistant."),
+        HumanMessage("First user message."),
+        AIMessage("Assistant reply."),
+        HumanMessage("Second user message."),
+    ]
+    out1 = trim_messages(
+        messages,
+        strategy="last",
+        token_counter=len,
+        max_tokens=1,
+        include_system=True,
+        end_on="human",
+    )
+    out2 = trim_messages(
+        out1,
+        strategy="last",
+        token_counter=len,
+        max_tokens=1,
+        include_system=True,
+        end_on="human",
+    )
+    assert out1 == [messages[0]]
+    assert out2 == out1
+
+    out_no_match = trim_messages(
+        [messages[0], messages[2]],
+        strategy="last",
+        token_counter=len,
+        max_tokens=10,
+        include_system=True,
+        end_on="human",
+    )
+    assert out_no_match == [messages[0]]
+
+
 def test_trim_messages_last_40_include_system_allow_partial_start_on_human() -> None:
     expected = [
         SystemMessage("This is a 4 token text."),

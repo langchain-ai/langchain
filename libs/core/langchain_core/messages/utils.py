@@ -2164,6 +2164,12 @@ def _last_max_tokens(
     if len(messages) == 0:
         return []
 
+    # Handle system message preservation before filtering trailing messages
+    system_message = None
+    if include_system and len(messages) > 0 and isinstance(messages[0], SystemMessage):
+        system_message = messages[0]
+        messages = messages[1:]
+
     # Filter out messages after end_on type
     if end_on:
         for _ in range(len(messages)):
@@ -2171,12 +2177,6 @@ def _last_max_tokens(
                 messages.pop()
             else:
                 break
-
-    # Handle system message preservation
-    system_message = None
-    if include_system and len(messages) > 0 and isinstance(messages[0], SystemMessage):
-        system_message = messages[0]
-        messages = messages[1:]
 
     # Reverse messages to use _first_max_tokens with reversed logic
     reversed_messages = messages[::-1]
