@@ -34,6 +34,12 @@ from langchain_core.language_models._compat_bridge import (
     message_to_events,
 )
 from langchain_core.language_models._finish_reason import _has_finish_signal
+from langchain_core.language_models._run_span import (
+    aiter_in_run_span,
+    await_in_run_span,
+    iter_in_run_span,
+    run_span,
+)
 from langchain_core.language_models._utils import (
     _filter_invocation_params_for_tracing,
     _normalize_messages,
@@ -815,7 +821,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 message_id=stream.message_id,
                 generation_info=stream._generation_info,  # noqa: SLF001
             )
-        for event in event_iter:
+        for event in iter_in_run_span(run_manager, event_iter):
             if event["event"] == "message-finish":
                 self._raise_if_finish_event_incomplete(event)
             stream.dispatch(event)
@@ -849,7 +855,7 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 message_id=stream.message_id,
                 generation_info=stream._generation_info,  # noqa: SLF001
             )
-        async for event in event_iter:
+        async for event in aiter_in_run_span(run_manager, event_iter):
             if event["event"] == "message-finish":
                 self._raise_if_finish_event_incomplete(event)
             stream.dispatch(event)
@@ -925,7 +931,9 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 yielded = False
                 index = -1
                 index_type = ""
-                for chunk in self._stream(input_messages, stop=stop, **kwargs):
+                for chunk in iter_in_run_span(
+                    run_manager, self._stream(input_messages, stop=stop, **kwargs)
+                ):
                     provider_id = provider_id or _provider_message_id(chunk.message.id)
                     if _needs_reply_id(chunk.message.id):
                         chunk.message.id = provider_id or run_id
@@ -1064,10 +1072,8 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
             yielded = False
             index = -1
             index_type = ""
-            async for chunk in self._astream(
-                input_messages,
-                stop=stop,
-                **kwargs,
+            async for chunk in aiter_in_run_span(
+                run_manager, self._astream(input_messages, stop=stop, **kwargs)
             ):
                 provider_id = provider_id or _provider_message_id(chunk.message.id)
                 if _needs_reply_id(chunk.message.id):
@@ -1839,14 +1845,13 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         ]
         for i, m in enumerate(input_messages):
             try:
-                results.append(
-                    self._generate_with_cache(
-                        m,
-                        stop=stop,
-                        run_manager=run_managers[i] if run_managers else None,
-                        **kwargs,
+                run_manager = run_managers[i] if run_managers else None
+                with run_span(run_manager):
+                    results.append(
+                        self._generate_with_cache(
+                            m, stop=stop, run_manager=run_manager, **kwargs
+                        )
                     )
-                )
             except BaseException as e:
                 if run_managers:
                     generations_with_error_metadata = _generate_response_from_error(e)
@@ -1966,11 +1971,14 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         ]
         tasks = [
             asyncio.create_task(
-                self._agenerate_with_cache(
-                    m,
-                    stop=stop,
-                    run_manager=run_managers[i] if run_managers else None,
-                    **kwargs,
+                await_in_run_span(
+                    run_managers[i] if run_managers else None,
+                    self._agenerate_with_cache(
+                        m,
+                        stop=stop,
+                        run_manager=run_managers[i] if run_managers else None,
+                        **kwargs,
+                    ),
                 )
             )
             for i, m in enumerate(input_messages)
