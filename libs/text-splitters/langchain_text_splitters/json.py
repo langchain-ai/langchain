@@ -47,7 +47,7 @@ class RecursiveJsonSplitter:
         self.min_chunk_size = (
             min_chunk_size
             if min_chunk_size is not None
-            else max(max_chunk_size - 200, 50)
+            else max(max_chunk_size - 200, min(50, max_chunk_size))
         )
 
     @staticmethod

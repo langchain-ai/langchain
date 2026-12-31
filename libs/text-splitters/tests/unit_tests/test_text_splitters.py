@@ -3566,6 +3566,16 @@ def test_split_json_convert_lists_true_non_list_no_misleading_hint() -> None:
     assert "convert_lists" not in str(exc_info.value)
 
 
+def test_split_json_small_max_chunk_size_clamps_default_min_chunk_size() -> None:
+    """Default min_chunk_size should not exceed max_chunk_size when max_chunk_size < 50."""
+    splitter = RecursiveJsonSplitter(max_chunk_size=20)
+    assert splitter.min_chunk_size <= splitter.max_chunk_size
+
+    data = {"a": "1234567890", "b": "1234567890", "c": "1234567890"}
+    chunks = splitter.split_json(data)
+    assert len(chunks) > 1
+
+
 def test_powershell_code_splitter_short_code() -> None:
     splitter = RecursiveCharacterTextSplitter.from_language(
         Language.POWERSHELL, chunk_size=60, chunk_overlap=0
