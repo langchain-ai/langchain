@@ -16,6 +16,7 @@ from langchain.agents.middleware.model_refusal import ModelRefusalMiddleware
 from langchain.agents.middleware.model_retry import ModelRetryMiddleware
 from langchain.agents.middleware.model_router import ModelChoice, ModelRouterMiddleware
 from langchain.agents.middleware.pii import PIIDetectionError, PIIMatch, PIIMiddleware
+from langchain.agents.middleware.prompt_caching import PromptCachingMiddleware
 from langchain.agents.middleware.provider_tool_search import ProviderToolSearchMiddleware
 from langchain.agents.middleware.shell_tool import (
     CodexSandboxExecutionPolicy,
@@ -89,6 +90,7 @@ __all__ = [
     "PIIDetectionError",
     "PIIMatch",
     "PIIMiddleware",
+    "PromptCachingMiddleware",
     "ProviderToolSearchMiddleware",
     "RedactionRule",
     "Runtime",
