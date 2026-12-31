@@ -2577,13 +2577,19 @@ class ChatAnthropic(BaseChatModel):
                 and not _compact_in_params(payload)
             )
             block_start_event = None
+            cache_creation = None
             is_first_chunk = True
             for event in stream:
+                if event.type == "message_start":
+                    cache_creation = getattr(
+                        event.message.usage, "cache_creation", None
+                    )
                 msg, block_start_event = self._make_message_chunk_from_anthropic_event(
                     event,
                     stream_usage=stream_usage,
                     coerce_content_to_string=coerce_content_to_string,
                     block_start_event=block_start_event,
+                    cache_creation=cache_creation,
                 )
                 if msg is not None:
                     chunk = ChatGenerationChunk(
@@ -2639,13 +2645,19 @@ class ChatAnthropic(BaseChatModel):
                 and not _compact_in_params(payload)
             )
             block_start_event = None
+            cache_creation = None
             is_first_chunk = True
             async for event in stream:
+                if event.type == "message_start":
+                    cache_creation = getattr(
+                        event.message.usage, "cache_creation", None
+                    )
                 msg, block_start_event = self._make_message_chunk_from_anthropic_event(
                     event,
                     stream_usage=stream_usage,
                     coerce_content_to_string=coerce_content_to_string,
                     block_start_event=block_start_event,
+                    cache_creation=cache_creation,
                 )
                 if msg is not None:
                     chunk = ChatGenerationChunk(
@@ -2670,6 +2682,7 @@ class ChatAnthropic(BaseChatModel):
         stream_usage: bool = True,
         coerce_content_to_string: bool,
         block_start_event: anthropic.types.RawMessageStreamEvent | None = None,
+        cache_creation: anthropic.types.CacheCreation | None = None,
     ) -> tuple[AIMessageChunk | None, anthropic.types.RawMessageStreamEvent | None]:
         """Convert Anthropic streaming event to `AIMessageChunk`.
 
@@ -2683,6 +2696,8 @@ class ChatAnthropic(BaseChatModel):
                 content like tool calls and citations are maintained.
             block_start_event: Previous content block start event, used for tracking
                 tool use blocks and maintaining context across related events.
+            cache_creation: Cache-write breakdown by TTL from the `message_start`
+                event, which `message_delta` usage does not repeat.
 
         Returns:
             Tuple with
@@ -2862,7 +2877,11 @@ class ChatAnthropic(BaseChatModel):
         # Process final usage metadata and completion info
         elif event.type == "message_delta":
             usage_metadata = (
-                _create_usage_metadata(event.usage) if stream_usage else None
+                _create_usage_metadata(
+                    event.usage, fallback_cache_creation=cache_creation
+                )
+                if stream_usage
+                else None
             )
             response_metadata = {
                 "stop_reason": event.delta.stop_reason,
@@ -3742,8 +3761,17 @@ def _finish_reason_fields(stop_reason: str | None) -> dict[str, str]:
     }
 
 
-def _create_usage_metadata(anthropic_usage: BaseModel) -> UsageMetadata:
+def _create_usage_metadata(
+    anthropic_usage: BaseModel,
+    *,
+    fallback_cache_creation: anthropic.types.CacheCreation | None = None,
+) -> UsageMetadata:
     """Create LangChain `UsageMetadata` from Anthropic `Usage` data.
+
+    Args:
+        anthropic_usage: Anthropic `Usage` or `MessageDeltaUsage` data.
+        fallback_cache_creation: Cache-write breakdown by TTL to use when
+            `anthropic_usage` has none (streamed `message_delta` usage).
 
     Note:
         Anthropic's `input_tokens` excludes cached tokens, so we manually add
@@ -3755,7 +3783,9 @@ def _create_usage_metadata(anthropic_usage: BaseModel) -> UsageMetadata:
     }
 
     # Add cache TTL information if provided (5-minute and 1-hour ephemeral cache)
-    cache_creation = getattr(anthropic_usage, "cache_creation", None)
+    cache_creation = (
+        getattr(anthropic_usage, "cache_creation", None) or fallback_cache_creation
+    )
 
     # Currently just copying over the 5m and 1h keys, but if more are added in the
     # future we'll need to expand this tuple
