@@ -1,5 +1,7 @@
 from typing import Any
 
+import pytest
+
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
 from langchain_core.messages import content as types
 
@@ -671,3 +673,27 @@ def test_toolset_namespace_in_content_blocks() -> None:
     chunk_block = chunk.content_blocks[0]
     assert chunk_block["type"] == "tool_call_chunk"
     assert chunk_block["extras"]["toolset_name"] == "computer"
+
+
+@pytest.mark.parametrize(
+    ("stop_reason", "expected"),
+    [
+        ("end_turn", "stop"),
+        ("stop_sequence", "stop"),
+        ("max_tokens", "length"),
+        ("tool_use", "tool_call"),
+        ("refusal", "refusal"),
+        ("model_context_window_exceeded", "context_exceeded"),
+        ("pause_turn", "other"),
+        (None, None),
+    ],
+)
+def test_normalized_finish_reason(
+    stop_reason: str | None, expected: str | None
+) -> None:
+    # As stored before `ChatAnthropic` set `normalized_finish_reason`.
+    message = AIMessage(
+        content="Hello",
+        response_metadata={"model_provider": "anthropic", "stop_reason": stop_reason},
+    )
+    assert message.normalized_finish_reason == expected

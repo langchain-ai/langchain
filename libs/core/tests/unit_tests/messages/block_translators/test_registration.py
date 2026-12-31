@@ -5,7 +5,9 @@ import pytest
 
 from langchain_core.messages import AIMessage
 from langchain_core.messages.block_translators import (
+    _FINISH_REASON_TRANSLATORS,
     PROVIDER_TRANSLATORS,
+    _get_finish_reason_translator,
     get_translator,
 )
 
@@ -29,7 +31,11 @@ def test_all_providers_registered() -> None:
         if module_name.startswith("_") or module_name == "langchain_v0":
             continue
 
-        if module_name not in PROVIDER_TRANSLATORS:
+        # Some providers only derive a finish reason (e.g. `ollama`).
+        if (
+            module_name not in PROVIDER_TRANSLATORS
+            and module_name not in _FINISH_REASON_TRANSLATORS
+        ):
             pytest.fail(f"Block translator not registered: {module_name}")
 
 
@@ -60,3 +66,24 @@ def test_content_blocks_from_js_labeled_message() -> None:
     )
 
     assert [block["type"] for block in message.content_blocks] == ["reasoning", "text"]
+
+
+def test_all_translators_derive_finish_reason() -> None:
+    assert set(_FINISH_REASON_TRANSLATORS) >= set(PROVIDER_TRANSLATORS)
+
+
+@pytest.mark.parametrize(
+    ("js_name", "python_name"),
+    [
+        ("google-genai", "google_genai"),
+        ("google-vertexai", "google_vertexai"),
+        ("bedrock-converse", "bedrock_converse"),
+    ],
+)
+def test_hyphenated_provider_names_resolve_finish_reason(
+    js_name: str, python_name: str
+) -> None:
+    assert (
+        _get_finish_reason_translator(js_name)
+        is _FINISH_REASON_TRANSLATORS[python_name]
+    )

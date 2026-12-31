@@ -490,3 +490,34 @@ def test_string_content_is_not_replaced_with_blocks(
 
     assert message.content_blocks == [{"type": "text", "text": "hello"}]
     assert message.content == "hello"
+
+
+@pytest.mark.parametrize(
+    ("stop_reason", "expected"),
+    [
+        ("end_turn", "stop"),
+        ("stop_sequence", "stop"),
+        ("tool_use", "tool_call"),
+        ("max_tokens", "length"),
+        ("guardrail_intervened", "content_filter"),
+        ("content_filtered", "content_filter"),
+        ("model_context_window_exceeded", "context_exceeded"),
+        ("malformed_tool_use", "error"),
+        ("something_new", "other"),
+        (None, None),
+    ],
+)
+def test_normalized_finish_reason(
+    stop_reason: str | None, expected: str | None
+) -> None:
+    # As `langchain_aws` `_parse_response` builds it.
+    message = AIMessage(
+        content=[{"type": "text", "text": "Hello"}],
+        response_metadata={
+            "model_provider": "bedrock_converse",
+            "stopReason": stop_reason,
+            "metrics": {"latencyMs": [1]},
+        },
+    )
+    assert message.normalized_finish_reason == expected
+    assert not any(block["type"] == "refusal" for block in message.content_blocks)

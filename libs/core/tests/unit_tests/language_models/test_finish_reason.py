@@ -39,15 +39,22 @@ def test_finish_fields_passes_through() -> None:
     }
 
 
-def test_finish_fields_empty_without_provider_fields() -> None:
+def test_finish_fields_empty_without_a_reason() -> None:
     assert _finish_fields(None) == {}
-    assert _finish_fields({"stop_reason": "end_turn"}) == {}
+    assert _finish_fields({"model_provider": "groq"}) == {}
 
 
-def test_finish_fields_raw_only() -> None:
-    assert _finish_fields({"finish_reason": "stop"}) == {"finish_reason": "stop"}
+def test_finish_fields_derives_missing_normalized_reason() -> None:
+    assert _finish_fields({"stop_reason": "end_turn"}) == {
+        "normalized_finish_reason": "stop"
+    }
+    assert _finish_fields({"model_provider": "groq", "finish_reason": "length"}) == {
+        "finish_reason": "length",
+        "normalized_finish_reason": "length",
+    }
     assert _finish_fields({"finish_reason": "stop"}, has_refusal=True) == {
-        "finish_reason": "stop"
+        "finish_reason": "stop",
+        "normalized_finish_reason": "refusal",
     }
 
 
@@ -120,7 +127,7 @@ def test_chunks_to_events_tool_call_override() -> None:
     assert "finish_state" not in finish
 
 
-def test_chunks_to_events_without_provider_fields() -> None:
+def test_chunks_to_events_derives_normalized_reason() -> None:
     chunks = [
         ChatGenerationChunk(
             message=AIMessageChunk(
@@ -130,8 +137,19 @@ def test_chunks_to_events_without_provider_fields() -> None:
     ]
     finish = _finish_event(list(chunks_to_events(iter(chunks))))
     assert "finish_reason" not in finish
-    assert "normalized_finish_reason" not in finish
+    assert finish["normalized_finish_reason"] == "stop"
     assert "finish_state" not in finish
+
+
+def test_message_to_events_matches_property() -> None:
+    msg = AIMessage(
+        content="hi",
+        response_metadata={"model_provider": "groq", "finish_reason": "length"},
+    )
+    finish = _finish_event(list(message_to_events(msg)))
+    assert (
+        finish["normalized_finish_reason"] == msg.normalized_finish_reason == "length"
+    )
 
 
 def test_message_to_events_tool_call_override() -> None:

@@ -6,6 +6,7 @@ import json
 import warnings
 from typing import TYPE_CHECKING, Any, Literal, cast
 
+from langchain_core.language_models._finish_reason import _map_finish_reason
 from langchain_core.language_models._utils import (
     _parse_data_uri,
     is_openai_data_block,
@@ -15,6 +16,8 @@ from langchain_core.messages import content as types
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+    from langchain_protocol.protocol import FinishReason
 
     from langchain_core.messages import AIMessage
 
@@ -1112,6 +1115,54 @@ def _convert_to_v1_from_responses(message: AIMessage) -> list[types.ContentBlock
     return list(_iter_blocks())
 
 
+_CHAT_COMPLETIONS_FINISH_REASONS: dict[str, FinishReason] = {
+    "stop": "stop",
+    "length": "length",
+    "tool_calls": "tool_call",
+    "function_call": "tool_call",
+    "content_filter": "content_filter",
+}
+"""Chat Completions `finish_reason` values, plus the legacy `function_call`."""
+
+_RESPONSES_INCOMPLETE_REASONS: dict[str, FinishReason] = {
+    "max_output_tokens": "length",
+    "content_filter": "content_filter",
+}
+
+
+def _translate_chat_completions_finish_reason(
+    response_metadata: dict[str, Any],
+) -> FinishReason | None:
+    """Map a Chat Completions `finish_reason` onto the standard finish reason."""
+    return _map_finish_reason(
+        response_metadata.get("finish_reason"), _CHAT_COMPLETIONS_FINISH_REASONS
+    )
+
+
+def _translate_finish_reason(
+    response_metadata: dict[str, Any],
+) -> FinishReason | None:
+    """Map an OpenAI finish reason onto the standard finish reason.
+
+    Chat Completions reports `finish_reason`; the Responses API reports `status`
+    and, for an incomplete response, `incomplete_details`.
+    """
+    status = response_metadata.get("status")
+    if not isinstance(status, str) or not status:
+        return _translate_chat_completions_finish_reason(response_metadata)
+    if status == "completed":
+        return "stop"
+    if status == "incomplete":
+        details = response_metadata.get("incomplete_details")
+        reason = details.get("reason") if isinstance(details, dict) else None
+        return _RESPONSES_INCOMPLETE_REASONS.get(str(reason), "other")
+    if status == "failed":
+        return "error"
+    if status in {"in_progress", "queued"}:
+        return None
+    return "other"
+
+
 def translate_content(message: AIMessage) -> list[types.ContentBlock]:
     """Derive standard content blocks from a message with OpenAI content.
 
@@ -1148,10 +1199,12 @@ def _register_openai_translator() -> None:
     Run automatically when the module is imported.
     """
     from langchain_core.messages.block_translators import (  # noqa: PLC0415
+        _register_finish_reason_translator,
         register_translator,
     )
 
     register_translator("openai", translate_content, translate_content_chunk)
+    _register_finish_reason_translator("openai", _translate_finish_reason)
 
 
 _register_openai_translator()

@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolCall
 from langchain_core.messages import content as types
 from langchain_core.messages.block_translators.openai import (
     convert_to_openai_data_block,
@@ -823,3 +823,65 @@ def test_convert_to_v1_from_responses_async_tool_call() -> None:
         },
     ]
     assert message.content_blocks == expected_content
+
+
+@pytest.mark.parametrize(
+    ("response_metadata", "tool_calls", "expected"),
+    [
+        # Chat Completions
+        ({"finish_reason": "stop"}, [], "stop"),
+        ({"finish_reason": "length"}, [], "length"),
+        (
+            {"finish_reason": "tool_calls"},
+            [{"name": "f", "args": {}, "id": "call_1", "type": "tool_call"}],
+            "tool_call",
+        ),
+        # A forced `tool_choice` ends with `stop`.
+        (
+            {"finish_reason": "stop"},
+            [{"name": "f", "args": {}, "id": "call_1", "type": "tool_call"}],
+            "tool_call",
+        ),
+        ({"finish_reason": "content_filter"}, [], "content_filter"),
+        ({"finish_reason": "something_new"}, [], "other"),
+        ({}, [], None),
+        # Responses API, as stored before `finish_reason` was set from `status`
+        ({"status": "completed"}, [], "stop"),
+        (
+            {"status": "completed"},
+            [{"name": "f", "args": {}, "id": "call_1", "type": "tool_call"}],
+            "tool_call",
+        ),
+        (
+            {
+                "status": "incomplete",
+                "incomplete_details": {"reason": "max_output_tokens"},
+            },
+            [],
+            "length",
+        ),
+        (
+            {
+                "status": "incomplete",
+                "incomplete_details": {"reason": "content_filter"},
+            },
+            [],
+            "content_filter",
+        ),
+        ({"status": "incomplete", "incomplete_details": None}, [], "other"),
+        ({"status": "failed"}, [], "error"),
+        ({"status": "cancelled"}, [], "other"),
+        ({"status": "in_progress"}, [], None),
+    ],
+)
+def test_normalized_finish_reason(
+    response_metadata: dict[str, Any],
+    tool_calls: list[ToolCall],
+    expected: str | None,
+) -> None:
+    message = AIMessage(
+        content="Hello",
+        tool_calls=tool_calls,
+        response_metadata={"model_provider": "openai", **response_metadata},
+    )
+    assert message.normalized_finish_reason == expected

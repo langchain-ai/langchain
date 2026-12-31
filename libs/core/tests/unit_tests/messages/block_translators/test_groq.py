@@ -138,3 +138,24 @@ def test_parse_code_json() -> None:
     # Test invalid format raises ValueError
     with pytest.raises(ValueError, match="Could not extract Python code"):
         _parse_code_json('{"invalid": "format"}')
+
+
+@pytest.mark.parametrize(
+    ("finish_reason", "expected"),
+    [
+        ("stop", "stop"),
+        ("length", "length"),
+        ("tool_calls", "tool_call"),
+        ("content_filter", "content_filter"),
+        ("something_new", "other"),
+        (None, None),
+    ],
+)
+def test_normalized_finish_reason(
+    finish_reason: str | None, expected: str | None
+) -> None:
+    message = AIMessage(
+        content="Hello",
+        response_metadata={"model_provider": "groq", "finish_reason": finish_reason},
+    )
+    assert message.normalized_finish_reason == expected

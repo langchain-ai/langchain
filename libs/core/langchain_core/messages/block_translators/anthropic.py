@@ -4,6 +4,9 @@ import json
 from collections.abc import Iterator
 from typing import Any, cast
 
+from langchain_protocol.protocol import FinishReason
+
+from langchain_core.language_models._finish_reason import _map_finish_reason
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages import content as types
 
@@ -540,6 +543,24 @@ def _refusal_from_stop_details(
     return block
 
 
+_FINISH_REASONS: dict[str, FinishReason] = {
+    "end_turn": "stop",
+    "stop_sequence": "stop",
+    "max_tokens": "length",
+    "tool_use": "tool_call",
+    "refusal": "refusal",
+    "model_context_window_exceeded": "context_exceeded",
+}
+"""`stop_reason` values, as `langchain-anthropic` maps them."""
+
+
+def _translate_finish_reason(
+    response_metadata: dict[str, Any],
+) -> FinishReason | None:
+    """Map Anthropic's `stop_reason` onto the standard finish reason."""
+    return _map_finish_reason(response_metadata.get("stop_reason"), _FINISH_REASONS)
+
+
 def translate_content(message: AIMessage) -> list[types.ContentBlock]:
     """Derive standard content blocks from a message with Anthropic content.
 
@@ -570,10 +591,12 @@ def _register_anthropic_translator() -> None:
     Run automatically when the module is imported.
     """
     from langchain_core.messages.block_translators import (  # noqa: PLC0415
+        _register_finish_reason_translator,
         register_translator,
     )
 
     register_translator("anthropic", translate_content, translate_content_chunk)
+    _register_finish_reason_translator("anthropic", _translate_finish_reason)
 
 
 _register_anthropic_translator()

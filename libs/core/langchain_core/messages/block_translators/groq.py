@@ -7,6 +7,9 @@ from typing import Any
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages import content as types
 from langchain_core.messages.base import _extract_reasoning_from_additional_kwargs
+from langchain_core.messages.block_translators.openai import (
+    _translate_chat_completions_finish_reason as _translate_finish_reason,
+)
 
 
 def _populate_extras(
@@ -148,10 +151,12 @@ def _register_groq_translator() -> None:
     Run automatically when the module is imported.
     """
     from langchain_core.messages.block_translators import (  # noqa: PLC0415
+        _register_finish_reason_translator,
         register_translator,
     )
 
     register_translator("groq", translate_content, translate_content_chunk)
+    _register_finish_reason_translator("groq", _translate_finish_reason)
 
 
 _register_groq_translator()

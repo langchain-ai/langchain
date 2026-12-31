@@ -4,6 +4,9 @@ import base64
 from collections.abc import Iterator
 from typing import Any, cast
 
+from langchain_protocol.protocol import FinishReason
+
+from langchain_core.language_models._finish_reason import _map_finish_reason
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.messages import content as types
 
@@ -291,6 +294,27 @@ def _convert_to_v1_from_converse(message: AIMessage) -> list[types.ContentBlock]
     return list(_iter_blocks())
 
 
+_FINISH_REASONS: dict[str, FinishReason] = {
+    "end_turn": "stop",
+    "stop_sequence": "stop",
+    "max_tokens": "length",
+    "tool_use": "tool_call",
+    "guardrail_intervened": "content_filter",
+    "content_filtered": "content_filter",
+    "model_context_window_exceeded": "context_exceeded",
+    "malformed_model_output": "error",
+    "malformed_tool_use": "error",
+}
+"""Converse `stopReason` values, as `langchain-aws` maps them."""
+
+
+def _translate_finish_reason(
+    response_metadata: dict[str, Any],
+) -> FinishReason | None:
+    """Map Bedrock Converse's `stopReason` onto the standard finish reason."""
+    return _map_finish_reason(response_metadata.get("stopReason"), _FINISH_REASONS)
+
+
 def translate_content(message: AIMessage) -> list[types.ContentBlock]:
     """Derive standard content blocks from a message with Bedrock Converse content.
 
@@ -321,10 +345,12 @@ def _register_bedrock_converse_translator() -> None:
     Run automatically when the module is imported.
     """
     from langchain_core.messages.block_translators import (  # noqa: PLC0415
+        _register_finish_reason_translator,
         register_translator,
     )
 
     register_translator("bedrock_converse", translate_content, translate_content_chunk)
+    _register_finish_reason_translator("bedrock_converse", _translate_finish_reason)
 
 
 _register_bedrock_converse_translator()
