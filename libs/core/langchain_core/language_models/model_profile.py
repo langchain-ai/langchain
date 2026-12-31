@@ -96,6 +96,19 @@ class ModelProfile(TypedDict, total=False):
     """Whether [image URL inputs](https://docs.langchain.com/oss/python/langchain/models#multimodal)
     are supported."""
 
+    file_url_inputs: bool
+    """Whether file content blocks supplied by URL are supported.
+
+    An absent value indicates that support is unspecified.
+    """
+
+    document_inputs: bool
+    """Whether inline non-PDF document content blocks are supported.
+
+    PDF inputs are described separately by `pdf_inputs`. An absent value
+    indicates that support is unspecified.
+    """
+
     pdf_inputs: bool
     """Whether [PDF inputs](https://docs.langchain.com/oss/python/langchain/models#multimodal)
     are supported."""

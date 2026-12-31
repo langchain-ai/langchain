@@ -72,6 +72,24 @@ class TestWarnUnknownProfileKeys:
 
         assert len(w) == 0
 
+    def test_file_input_capabilities_are_declared_and_validated(self) -> None:
+        """File URL and inline document support can be specified independently."""
+        profile: ModelProfile = {
+            "file_url_inputs": False,
+            "document_inputs": True,
+            "pdf_inputs": False,
+        }
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            _warn_unknown_profile_keys(profile)
+
+        assert not w
+        adapter = TypeAdapter(ModelProfile)
+        assert adapter.validate_python(profile) == profile
+        assert adapter.validate_python({}) == {}
+        with pytest.raises(ValidationError):
+            adapter.validate_python({"document_inputs": "not a boolean"})
+
     def test_silent_on_empty_profile(self) -> None:
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
