@@ -34,6 +34,13 @@ from langchain_core.language_models._compat_bridge import (
     message_to_events,
 )
 from langchain_core.language_models._finish_reason import _has_finish_signal
+from langchain_core.language_models._tracing_context import (
+    acall_in_context,
+    aiter_in_context,
+    call_in_context,
+    iter_in_context,
+    model_run_context,
+)
 from langchain_core.language_models._utils import (
     _filter_invocation_params_for_tracing,
     _normalize_messages,
@@ -801,17 +808,30 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
         Yields:
             Each protocol event produced by the model.
         """
+        model_context = model_run_context(run_manager)
         native = cast(
             "Callable[..., Iterator[MessagesData]] | None",
             getattr(self, "_stream_chat_model_events", None),
         )
         if native is not None:
-            event_iter: Iterator[MessagesData] = native(
-                messages, stop=stop, run_manager=run_manager, **kwargs
+            event_iter: Iterator[MessagesData] = iter_in_context(
+                model_context,
+                native,
+                messages,
+                stop=stop,
+                run_manager=run_manager,
+                **kwargs,
             )
         else:
             event_iter = chunks_to_events(
-                self._stream(messages, stop=stop, run_manager=run_manager, **kwargs),
+                iter_in_context(
+                    model_context,
+                    self._stream,
+                    messages,
+                    stop=stop,
+                    run_manager=run_manager,
+                    **kwargs,
+                ),
                 message_id=stream.message_id,
                 generation_info=stream._generation_info,  # noqa: SLF001
             )
@@ -835,17 +855,30 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
 
         See `_iter_v2_events` for the shared contract.
         """
+        model_context = model_run_context(run_manager)
         native = cast(
             "Callable[..., AsyncIterator[MessagesData]] | None",
             getattr(self, "_astream_chat_model_events", None),
         )
         if native is not None:
-            event_iter: AsyncIterator[MessagesData] = native(
-                messages, stop=stop, run_manager=run_manager, **kwargs
+            event_iter: AsyncIterator[MessagesData] = aiter_in_context(
+                model_context,
+                native,
+                messages,
+                stop=stop,
+                run_manager=run_manager,
+                **kwargs,
             )
         else:
             event_iter = achunks_to_events(
-                self._astream(messages, stop=stop, run_manager=run_manager, **kwargs),
+                aiter_in_context(
+                    model_context,
+                    self._astream,
+                    messages,
+                    stop=stop,
+                    run_manager=run_manager,
+                    **kwargs,
+                ),
                 message_id=stream.message_id,
                 generation_info=stream._generation_info,  # noqa: SLF001
             )
@@ -925,7 +958,13 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 yielded = False
                 index = -1
                 index_type = ""
-                for chunk in self._stream(input_messages, stop=stop, **kwargs):
+                for chunk in iter_in_context(
+                    model_run_context(run_manager),
+                    self._stream,
+                    input_messages,
+                    stop=stop,
+                    **kwargs,
+                ):
                     provider_id = provider_id or _provider_message_id(chunk.message.id)
                     if _needs_reply_id(chunk.message.id):
                         chunk.message.id = provider_id or run_id
@@ -1064,7 +1103,9 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
             yielded = False
             index = -1
             index_type = ""
-            async for chunk in self._astream(
+            async for chunk in aiter_in_context(
+                model_run_context(run_manager),
+                self._astream,
                 input_messages,
                 stop=stop,
                 **kwargs,
@@ -2211,7 +2252,13 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
             yielded = False
             index = -1
             index_type = ""
-            for chunk in self._stream(messages, stop=stop, **kwargs):
+            for chunk in iter_in_context(
+                model_run_context(run_manager),
+                self._stream,
+                messages,
+                stop=stop,
+                **kwargs,
+            ):
                 chunk.message.response_metadata = _gen_info_and_msg_metadata(chunk)
                 if self.output_version == "v1":
                     # Overwrite .content with .content_blocks
@@ -2257,11 +2304,22 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 chunks.append(chunk)
             result = generate_from_stream(iter(chunks))
         elif _signature_parameters(self._generate).get("run_manager"):
-            result = self._generate(
-                messages, stop=stop, run_manager=run_manager, **kwargs
+            result = call_in_context(
+                model_run_context(run_manager),
+                self._generate,
+                messages,
+                stop=stop,
+                run_manager=run_manager,
+                **kwargs,
             )
         else:
-            result = self._generate(messages, stop=stop, **kwargs)
+            result = call_in_context(
+                model_run_context(run_manager),
+                self._generate,
+                messages,
+                stop=stop,
+                **kwargs,
+            )
 
         if self.output_version == "v1":
             # Overwrite .content with .content_blocks
@@ -2378,7 +2436,13 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
             yielded = False
             index = -1
             index_type = ""
-            async for chunk in self._astream(messages, stop=stop, **kwargs):
+            async for chunk in aiter_in_context(
+                model_run_context(run_manager),
+                self._astream,
+                messages,
+                stop=stop,
+                **kwargs,
+            ):
                 chunk.message.response_metadata = _gen_info_and_msg_metadata(chunk)
                 if self.output_version == "v1":
                     # Overwrite .content with .content_blocks
@@ -2426,11 +2490,15 @@ class BaseChatModel(BaseLanguageModel[AIMessage], ABC):
                 chunks.append(chunk)
             result = generate_from_stream(iter(chunks))
         elif _signature_parameters(self._agenerate).get("run_manager"):
-            result = await self._agenerate(
-                messages, stop=stop, run_manager=run_manager, **kwargs
+            result = await acall_in_context(
+                model_run_context(run_manager),
+                self._agenerate(messages, stop=stop, run_manager=run_manager, **kwargs),
             )
         else:
-            result = await self._agenerate(messages, stop=stop, **kwargs)
+            result = await acall_in_context(
+                model_run_context(run_manager),
+                self._agenerate(messages, stop=stop, **kwargs),
+            )
 
         if self.output_version == "v1":
             # Overwrite .content with .content_blocks
