@@ -1,7 +1,9 @@
 from typing import Any, cast
 
+import pytest
+
 from langchain_core.load import dumpd, load
-from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.messages import AIMessage, AIMessageChunk, get_cache_token_details
 from langchain_core.messages import content as types
 from langchain_core.messages.ai import (
     InputTokenDetails,
@@ -14,6 +16,46 @@ from langchain_core.messages.ai import (
 from langchain_core.messages.tool import invalid_tool_call as create_invalid_tool_call
 from langchain_core.messages.tool import tool_call as create_tool_call
 from langchain_core.messages.tool import tool_call_chunk as create_tool_call_chunk
+
+
+@pytest.mark.parametrize(
+    ("details", "expected"),
+    [
+        (None, {}),
+        ({"audio": 4, "cache_read": 12}, {"cache_read": 12}),
+        (
+            {"cache_read": 12, "cache_creation": 0},
+            {"cache_read": 12, "cache_creation": 0},
+        ),
+        (
+            {
+                "cache_read": 12,
+                "cache_creation": 0,
+                "ephemeral_5m_input_tokens": 3,
+                "ephemeral_1h_input_tokens": 5,
+            },
+            {"cache_read": 12, "cache_creation": 8},
+        ),
+        (
+            {
+                "cache_read": 12,
+                "cache_creation": 4,
+                "priority_cache_read": 6,
+                "priority_cache_creation": 5,
+                "flex_cache_read": 3,
+                "flex_cache_creation": 2,
+                "priority": 20,
+            },
+            {"cache_read": 21, "cache_creation": 11},
+        ),
+    ],
+)
+def test_get_cache_token_details(
+    details: dict[str, int] | None, expected: InputTokenDetails
+) -> None:
+    original = None if details is None else details.copy()
+    assert get_cache_token_details(details) == expected
+    assert details == original
 
 
 def test_serdes_message() -> None:

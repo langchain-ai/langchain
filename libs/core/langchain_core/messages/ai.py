@@ -4,7 +4,7 @@ import itertools
 import json
 import logging
 import operator
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal, NotRequired, Self, cast, overload
 
 from pydantic import Field, model_validator
@@ -732,6 +732,46 @@ def add_ai_message_chunks(
         id=chunk_id,
         chunk_position=chunk_position,
     )
+
+
+def get_cache_token_details(details: Mapping[str, object] | None) -> InputTokenDetails:
+    """Roll up cache reads and writes without changing the original token details.
+
+    Sums disjoint standard, OpenAI Priority/Flex, and Anthropic cache lifetime
+    buckets, including when usage has been combined across calls.
+
+    Args:
+        details: The `input_token_details` from usage metadata, if reported.
+
+    Returns:
+        Cache totals under `cache_read` and `cache_creation`. A total is omitted
+            if none of its recognized buckets was reported, distinct from zero.
+    """
+    result = InputTokenDetails()
+    if not details:
+        return result
+
+    reads = _sum_token_details(
+        details, "cache_read", "priority_cache_read", "flex_cache_read"
+    )
+    writes = _sum_token_details(
+        details,
+        "cache_creation",
+        "priority_cache_creation",
+        "flex_cache_creation",
+        "ephemeral_5m_input_tokens",
+        "ephemeral_1h_input_tokens",
+    )
+    if reads is not None:
+        result["cache_read"] = reads
+    if writes is not None:
+        result["cache_creation"] = writes
+    return result
+
+
+def _sum_token_details(details: Mapping[str, object], *keys: str) -> int | None:
+    counts = [value for key in keys if type(value := details.get(key)) is int]
+    return sum(counts) if counts else None
 
 
 def add_usage(left: UsageMetadata | None, right: UsageMetadata | None) -> UsageMetadata:
