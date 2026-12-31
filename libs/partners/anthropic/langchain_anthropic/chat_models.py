@@ -1203,6 +1203,52 @@ def _supports_forced_tool_choice(model: str) -> bool:
     )
 
 
+def _supports_auto_json_schema(schema: dict[str, Any]) -> bool:
+    """Recognize a conservative subset that native output can encode."""
+    if schema.keys() - {
+        "type",
+        "properties",
+        "required",
+        "additionalProperties",
+        "items",
+        "title",
+        "description",
+        "enum",
+        "const",
+        "anyOf",
+    }:
+        return False
+    if schema.get("type") not in (
+        None,
+        "object",
+        "array",
+        "string",
+        "integer",
+        "number",
+        "boolean",
+        "null",
+    ):
+        return False
+    properties = schema.get("properties", {})
+    additional = schema.get("additionalProperties")
+    any_of = schema.get("anyOf", [])
+    if not isinstance(properties, dict) or not isinstance(any_of, list):
+        return False
+    if (
+        schema.get("type") == "object"
+        and additional is not False
+        and (additional is not None or not properties)
+    ):
+        return False
+    children = [*properties.values(), *any_of]
+    if "items" in schema:
+        children.append(schema["items"])
+    return all(
+        isinstance(child, dict) and _supports_auto_json_schema(child)
+        for child in children
+    )
+
+
 def _has_always_on_thinking(model: str) -> bool:
     """Return whether the model always thinks and rejects sampling parameters.
 
@@ -3261,7 +3307,7 @@ class ChatAnthropic(BaseChatModel):
         schema: dict | type,
         *,
         include_raw: bool = False,
-        method: Literal["function_calling", "json_schema"] = "function_calling",
+        method: Literal["function_calling", "json_schema", "auto"] = "function_calling",
         **kwargs: Any,
     ) -> Runnable[LanguageModelInput, dict | BaseModel]:
         """Model wrapper that returns outputs formatted to match the given schema.
@@ -3325,6 +3371,9 @@ class ChatAnthropic(BaseChatModel):
                 - `'json_schema'`: Use Claude's dedicated
                     [structured output](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
                     feature.
+                - `"auto"`: Prefer native JSON for compatible schemas when the model
+                    supports native output but cannot force a tool call. Otherwise
+                    use function calling.
 
             kwargs: Additional keyword arguments are ignored.
 
@@ -3371,16 +3420,31 @@ class ChatAnthropic(BaseChatModel):
             warnings.warn(warning_message, stacklevel=2)
             method = "json_schema"
 
-        # TODO: make `method="json_schema"` the default in a future release.
+        can_force_tool = (self.thinking or {}).get("type") not in (
+            "enabled",
+            "adaptive",
+        ) and _supports_forced_tool_choice(self.model)
+        if method == "auto":
+            method = "function_calling"
+            if not can_force_tool and (self.profile or {}).get("structured_output"):
+                native_schema = (
+                    schema.model_json_schema()
+                    if isinstance(schema, type) and issubclass(schema, BaseModel)
+                    else schema
+                )
+                if (
+                    isinstance(native_schema, dict)
+                    and native_schema.get("type") == "object"
+                    and _supports_auto_json_schema(native_schema)
+                ):
+                    method = "json_schema"
+
         if method == "function_calling":
             formatted_tool = cast(AnthropicTool, convert_to_anthropic_tool(schema))
             # The result of convert_to_anthropic_tool for 'method=function_calling' will
             # always be an AnthropicTool
             tool_name = formatted_tool["name"]
-            if (
-                self.thinking is not None
-                and self.thinking.get("type") in ("enabled", "adaptive")
-            ) or not _supports_forced_tool_choice(self.model):
+            if not can_force_tool:
                 llm = self._get_llm_for_structured_output_when_thinking_is_enabled(
                     schema,
                     formatted_tool,
