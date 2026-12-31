@@ -1,6 +1,6 @@
 from langchain_xai import __all__
 
-EXPECTED_ALL = ["__version__", "ChatXAI"]
+EXPECTED_ALL = ["__version__", "ChatGrok", "ChatXAI"]
 
 
 def test_all_imports() -> None:

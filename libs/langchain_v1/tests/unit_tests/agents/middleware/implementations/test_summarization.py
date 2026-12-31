@@ -2248,6 +2248,7 @@ def test_provider_matches() -> None:
     # ChatOpenAIMantle tags messages with model_provider="openai" but traces
     # under ls_provider="openai-mantle".
     assert _provider_matches("openai", "openai-mantle")
+    assert _provider_matches("openai", "xai")
     # Non-matches
     assert not _provider_matches("openai", "anthropic")
     assert not _provider_matches("bedrock", "anthropic")
@@ -2290,6 +2291,7 @@ class _MockAliasedProviderChatModel(BaseChatModel):
         ("amazon_bedrock", "bedrock_converse"),
         ("openai-mantle", "openai"),
         ("anthropic-mantle", "anthropic"),
+        ("xai", "openai"),
     ],
 )
 def test_reported_tokens_trigger_for_aliased_provider(

@@ -15,6 +15,7 @@
       ]),
       'stream_usage': True,
       'temperature': 0.0,
+      'use_responses_api': True,
       'xai_api_base': 'https://api.x.ai/v1/',
       'xai_api_key': dict({
         'id': list([

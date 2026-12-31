@@ -28,12 +28,14 @@ def test_reasoning(output_version: Literal["", "v1"]) -> None:
             reasoning_effort="low",
             temperature=0,
             output_version=output_version,
+            use_responses_api=False,
         )
     else:
         chat_model = ChatXAI(
             model="grok-3-mini",
             reasoning_effort="low",
             temperature=0,
+            use_responses_api=False,
         )
     input_message = "What is 3^3?"
     response = chat_model.invoke(input_message)
@@ -99,7 +101,7 @@ def test_reasoning(output_version: Literal["", "v1"]) -> None:
 
 def test_reasoning_effort_call_time_kwarg() -> None:
     """Test that `reasoning_effort` is accepted as a call-time kwarg."""
-    chat_model = ChatXAI(model="grok-3-mini", temperature=0)
+    chat_model = ChatXAI(model="grok-3-mini", temperature=0, use_responses_api=False)
 
     response = chat_model.invoke("What is 3^3?", reasoning_effort="low")
 

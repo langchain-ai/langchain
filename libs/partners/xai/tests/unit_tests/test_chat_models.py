@@ -1,7 +1,10 @@
 import json
+import warnings
 from contextlib import nullcontext
+from typing import Any
 
 import pytest  # type: ignore[import-not-found]
+from langchain_core._api import LangChainDeprecationWarning
 from langchain_core.load import dumpd
 from langchain_core.messages import (
     AIMessage,
@@ -25,14 +28,84 @@ from openai.types.completion_usage import (
 )
 from pydantic import BaseModel, SecretStr
 
-from langchain_xai import ChatXAI
+from langchain_xai import ChatGrok, ChatXAI
 
 MODEL_NAME = "grok-4"
+
+
+def _chat_completions_model(**kwargs: Any) -> ChatXAI:
+    with pytest.warns(LangChainDeprecationWarning, match="use_responses_api=False"):
+        return ChatXAI(use_responses_api=False, **kwargs)
 
 
 def test_initialization() -> None:
     """Test chat model initialization."""
     ChatXAI(model=MODEL_NAME)
+
+
+def test_chat_grok_is_chat_xai_alias() -> None:
+    assert ChatGrok is ChatXAI
+    llm = ChatGrok(model=MODEL_NAME)
+    assert llm._llm_type == "xai-chat"
+    assert dumpd(llm)["id"] == ["langchain_xai", "chat_models", "ChatXAI"]
+
+
+def _api_key(llm: ChatXAI) -> str:
+    assert llm.xai_api_key is not None
+    return llm.xai_api_key.get_secret_value()
+
+
+def test_explicit_api_key_overrides_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XAI_API_KEY", "xai_env_key")
+    monkeypatch.setenv("GROK_API_KEY", "grok_env_key")
+    llm = ChatXAI(model=MODEL_NAME, api_key=SecretStr("explicit"))
+    assert _api_key(llm) == "explicit"
+    llm = ChatXAI(model=MODEL_NAME, xai_api_key="explicit")  # type: ignore[call-arg]
+    assert _api_key(llm) == "explicit"
+
+
+def test_xai_api_key_env_wins_over_grok_api_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("XAI_API_KEY", "xai_env_key")
+    monkeypatch.setenv("GROK_API_KEY", "grok_env_key")
+    assert _api_key(ChatXAI(model=MODEL_NAME)) == "xai_env_key"
+
+
+def test_grok_api_key_env_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("XAI_API_KEY")
+    monkeypatch.setenv("GROK_API_KEY", "grok_env_key")
+    llm = ChatGrok(model=MODEL_NAME)
+    assert _api_key(llm) == "grok_env_key"
+    assert llm.lc_secrets == {"xai_api_key": "XAI_API_KEY"}
+    assert "grok_env_key" not in json.dumps(dumpd(llm))
+
+
+@pytest.mark.parametrize("model_cls", [ChatXAI, ChatGrok], ids=["ChatXAI", "ChatGrok"])
+def test_empty_xai_api_key_falls_back_to_grok_api_key(
+    model_cls: type[ChatXAI], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("XAI_API_KEY", "")
+    monkeypatch.setenv("GROK_API_KEY", "test")
+    field = model_cls.model_fields["xai_api_key"]
+    assert field.get_default(call_default_factory=True) == SecretStr("test")
+    assert _api_key(model_cls(model=MODEL_NAME)) == "test"
+
+
+def test_empty_api_key_env_vars_are_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XAI_API_KEY", "")
+    monkeypatch.setenv("GROK_API_KEY", "")
+    field = ChatXAI.model_fields["xai_api_key"]
+    assert field.get_default(call_default_factory=True) is None
+    with pytest.raises(ValueError, match="xAI API key is not set"):
+        ChatXAI(model=MODEL_NAME)
+
+
+def test_api_key_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("XAI_API_KEY")
+    monkeypatch.delenv("GROK_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="xAI API key is not set"):
+        ChatXAI(model=MODEL_NAME)
 
 
 def test_xai_model_param() -> None:
@@ -72,6 +145,38 @@ def test_chat_xai_extra_kwargs() -> None:
     # Test that if provided twice it errors
     with pytest.raises(ValueError):
         ChatXAI(model=MODEL_NAME, foo=3, model_kwargs={"foo": 2})  # type: ignore[call-arg]
+
+
+def test_responses_api_is_default() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        llm = ChatXAI(model=MODEL_NAME)
+    assert llm.use_responses_api is True
+
+    payload = llm._get_request_payload("hello")
+
+    assert "input" in payload
+    assert "messages" not in payload
+
+
+def test_use_responses_api_none_uses_responses_api() -> None:
+    llm = ChatXAI(model=MODEL_NAME, use_responses_api=None)
+    assert llm.use_responses_api is True
+
+    payload = llm._get_request_payload("hello")
+
+    assert "input" in payload
+    assert "messages" not in payload
+
+
+def test_chat_completions_deprecation_warning() -> None:
+    llm = _chat_completions_model(model=MODEL_NAME)
+    assert llm.use_responses_api is False
+
+    payload = llm._get_request_payload("hello")
+
+    assert "messages" in payload
+    assert "input" not in payload
 
 
 def test_chat_xai_base_url_alias() -> None:
@@ -114,7 +219,7 @@ def test_chat_xai_api_base_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     ],
 )
 def test_reasoning_model_payload_drops_stop(model: str) -> None:
-    llm = ChatXAI(
+    llm = _chat_completions_model(
         model=model,
         api_key=SecretStr("test-api-key"),
         stop_sequences=["END"],
@@ -130,7 +235,7 @@ def test_non_reasoning_model_payload_keeps_stop() -> None:
     # and the live API accepts `stop` for it, even though its name contains
     # "non-reasoning" like the unprofiled `grok-4-fast-non-reasoning` that does
     # not. The profile must take precedence over the name-based fallback.
-    llm = ChatXAI(
+    llm = _chat_completions_model(
         model="grok-4.20-0309-non-reasoning",
         api_key=SecretStr("test-api-key"),
         stop_sequences=["END"],
@@ -143,9 +248,10 @@ def test_non_reasoning_model_payload_keeps_stop() -> None:
 
 def test_reasoning_effort_moved_to_extra_body() -> None:
     """`reasoning_effort` (inherited from `BaseChatOpenAI`) must reach xAI's
-    API via `extra_body`, since xAI does not accept it as a top-level field.
+    Chat Completions API via `extra_body`, since xAI does not accept it as a
+    top-level field.
     """
-    llm = ChatXAI(
+    llm = _chat_completions_model(
         model="grok-3-mini",
         api_key=SecretStr("test-api-key"),
         reasoning_effort="high",
@@ -164,7 +270,9 @@ def test_reasoning_effort_as_call_time_kwarg() -> None:
     integrations, so it must work via `model.invoke(..., reasoning_effort=...)`
     without requiring it to be set on the model instance.
     """
-    llm = ChatXAI(model="grok-3-mini", api_key=SecretStr("test-api-key"))
+    llm = _chat_completions_model(
+        model="grok-3-mini", api_key=SecretStr("test-api-key")
+    )
 
     payload = llm._get_request_payload("hello", reasoning_effort="low")
 
@@ -174,7 +282,7 @@ def test_reasoning_effort_as_call_time_kwarg() -> None:
 
 def test_reasoning_effort_preserves_existing_extra_body() -> None:
     """Moving `reasoning_effort` into `extra_body` must not drop sibling keys."""
-    llm = ChatXAI(
+    llm = _chat_completions_model(
         model="grok-3-mini",
         api_key=SecretStr("test-api-key"),
         reasoning_effort="high",
@@ -189,6 +297,28 @@ def test_reasoning_effort_preserves_existing_extra_body() -> None:
     }
 
 
+def test_reasoning_effort_responses_api() -> None:
+    """On the Responses API `reasoning_effort` is sent as `reasoning.effort`."""
+    llm = ChatXAI(
+        model="grok-4.3",
+        api_key=SecretStr("test-api-key"),
+        reasoning_effort="high",
+    )
+
+    payload = llm._get_request_payload("hello")
+
+    assert payload["reasoning"] == {"effort": "high"}
+    assert "reasoning_effort" not in payload
+    assert "extra_body" not in payload
+
+    llm = ChatXAI(model="grok-4.3", api_key=SecretStr("test-api-key"))
+
+    payload = llm._get_request_payload("hello", reasoning_effort="low")
+
+    assert payload["reasoning"] == {"effort": "low"}
+    assert "reasoning_effort" not in payload
+
+
 def test_no_reasoning_effort_leaves_extra_body_untouched() -> None:
     llm = ChatXAI(
         model="grok-3-mini",
@@ -200,6 +330,36 @@ def test_no_reasoning_effort_leaves_extra_body_untouched() -> None:
 
     assert payload["extra_body"] == {"some_other_field": "value"}
     assert "reasoning_effort" not in payload
+
+
+def test_use_previous_response_id() -> None:
+    """xAI response IDs are bare UUIDs, without OpenAI's `resp_` prefix."""
+    response_id = "00000000-0000-4000-8000-000000000001"
+    messages = [
+        HumanMessage("Hello"),
+        AIMessage(
+            "Hi there!",
+            response_metadata={"id": response_id, "object": "response"},
+        ),
+        HumanMessage("How are you?"),
+    ]
+    llm = ChatXAI(model=MODEL_NAME, use_previous_response_id=True)
+    payload = llm._get_request_payload(messages)
+    assert payload["previous_response_id"] == response_id
+    assert len(payload["input"]) == 1
+
+    messages[1] = AIMessage("Hi there!", response_metadata={"id": response_id})
+    payload = llm._get_request_payload(messages)
+    assert "previous_response_id" not in payload
+    assert len(payload["input"]) == 3
+
+    llm = ChatXAI(model=MODEL_NAME, use_responses_api=True)
+    messages[1] = AIMessage(
+        "Hi there!", response_metadata={"id": response_id, "object": "response"}
+    )
+    payload = llm._get_request_payload(messages)
+    assert "previous_response_id" not in payload
+    assert len(payload["input"]) == 3
 
 
 def test_function_dict_to_message_function_message() -> None:
@@ -299,7 +459,7 @@ def test_create_chat_result_recomputes_total_tokens_for_reasoning() -> None:
     preserve the UsageMetadata invariant total_tokens == input + output
     (gh #39634).
     """
-    llm = ChatXAI(model=MODEL_NAME)
+    llm = _chat_completions_model(model=MODEL_NAME)
     response = ChatCompletion(
         id="chatcmpl-1",
         object="chat.completion",
@@ -337,7 +497,7 @@ def test_create_chat_result_recomputes_total_tokens_for_reasoning() -> None:
 
 def test_convert_chunk_recomputes_total_tokens_for_reasoning() -> None:
     """Streaming chunks must keep the total_tokens invariant as well (gh #39634)."""
-    llm = ChatXAI(model=MODEL_NAME)
+    llm = _chat_completions_model(model=MODEL_NAME)
     chunk = {
         "id": "chatcmpl-1",
         "object": "chat.completion.chunk",
@@ -384,6 +544,7 @@ def _gateway_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "LANGSMITH_API_KEY",
         "XAI_API_BASE",
         "XAI_API_KEY",
+        "GROK_API_KEY",
     ):
         monkeypatch.delenv(var, raising=False)
 
