@@ -513,6 +513,44 @@ def test_trim_messages_include_system_strategy_last_empty_messages() -> None:
     assert actual == expected
 
 
+@pytest.mark.parametrize(
+    ("messages", "max_tokens", "expected"),
+    [
+        # Only the system message fits
+        (
+            [SystemMessage("s"), HumanMessage("h"), AIMessage("a")],
+            1,
+            [SystemMessage("s")],
+        ),
+        # No message of the end_on type after the system message
+        ([SystemMessage("s"), AIMessage("a")], 3, [SystemMessage("s")]),
+        (
+            [SystemMessage("s"), HumanMessage("h"), AIMessage("a")],
+            3,
+            [SystemMessage("s"), HumanMessage("h")],
+        ),
+    ],
+)
+def test_trim_messages_last_include_system_end_on_keeps_system(
+    messages: list[BaseMessage], max_tokens: int, expected: list[BaseMessage]
+) -> None:
+    def count_messages(msgs: list[BaseMessage]) -> int:
+        return len(msgs)
+
+    trim = trim_messages(
+        max_tokens=max_tokens,
+        token_counter=count_messages,
+        strategy="last",
+        include_system=True,
+        end_on="human",
+    )
+
+    first = trim.invoke(messages)
+    assert first == expected
+    # Trimming again changes nothing
+    assert trim.invoke(first) == expected
+
+
 def test_trim_messages_invoke() -> None:
     actual = trim_messages(max_tokens=10, token_counter=dummy_token_counter).invoke(
         _MESSAGES_TO_TRIM
