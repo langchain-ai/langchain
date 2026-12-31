@@ -764,9 +764,9 @@ class AzureChatOpenAI(BaseChatOpenAI):
         if profile is None and self.deployment_name is not None:
             profile = _get_default_model_profile(self.deployment_name) or None
         if profile is not None:
-            # The data describes OpenAI's API; `additional_tools` is unverified
-            # on Azure's, so make no claim either way.
+            # The data describes OpenAI's API; these items are unverified on Azure.
             profile.pop("mid_conversation_tools", None)
+            profile.pop("mid_conversation_reasoning_effort", None)
         return profile
 
     @property

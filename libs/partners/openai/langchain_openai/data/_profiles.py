@@ -874,6 +874,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "mid_conversation_reasoning_effort": True,
         "cache": {
             "implicit": {
                 "min_tokens": 1024,
@@ -972,6 +973,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "medium",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "mid_conversation_reasoning_effort": True,
         "cache": {
             "implicit": {
                 "min_tokens": 1024,
@@ -1071,6 +1073,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "medium",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "mid_conversation_reasoning_effort": True,
         "cache": {
             "implicit": {
                 "min_tokens": 1024,
@@ -1121,6 +1124,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "reasoning_effort_default": "medium",
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "mid_conversation_reasoning_effort": True,
         "cache": {
             "implicit": {
                 "min_tokens": 1024,
@@ -1216,6 +1220,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "image_tool_message": True,
         "tool_choice": True,
         "tool_call_streaming": True,
+        "mid_conversation_reasoning_effort": True,
         "cache": {
             "implicit": {
                 "min_tokens": 1024,
@@ -1313,6 +1318,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "mid_conversation_reasoning_effort": True,
         "cache": {
             "implicit": {
                 "min_tokens": 1024,
@@ -1409,6 +1415,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_call_streaming": True,
         "mid_conversation_system_messages": True,
         "mid_conversation_tools": True,
+        "mid_conversation_reasoning_effort": True,
         "cache": {
             "implicit": {
                 "min_tokens": 1024,
@@ -1504,6 +1511,7 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "tool_choice": True,
         "tool_call_streaming": True,
         "reasoning_effort_default": "medium",
+        "mid_conversation_reasoning_effort": True,
         "cache": {
             "implicit": {
                 "min_tokens": 1024,

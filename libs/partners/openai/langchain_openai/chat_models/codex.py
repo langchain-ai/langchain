@@ -552,6 +552,7 @@ class _ChatOpenAICodex(ChatOpenAI):
             # it can neither stay in place nor carry a tool definition.
             profile["mid_conversation_system_messages"] = False
             profile["mid_conversation_tools"] = False
+            profile.pop("mid_conversation_reasoning_effort", None)
         return profile
 
     @property

@@ -189,6 +189,13 @@ class ModelProfile(TypedDict, total=False):
     already in the request, or can remove a tool.
     """
 
+    mid_conversation_reasoning_effort: bool
+    """Whether the model can change reasoning effort inline without changing the prefix.
+
+    This describes model support, not whether the current request can use it.
+    The message format, eligible endpoints, and settings are provider-specific.
+    """
+
     # --- Structured output ---
     structured_output: bool
     """Whether the model supports native [structured output](https://docs.langchain.com/oss/python/langchain/models#structured-outputs)."""

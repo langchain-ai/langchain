@@ -203,10 +203,10 @@ def test_profile_resolves_from_model_name() -> None:
     assert llm.profile["max_input_tokens"] == AZURE_PROFILE_TEST_MAX_INPUT_TOKENS
 
 
-def test_profile_does_not_claim_mid_conversation_tools() -> None:
-    """OpenAI's data doesn't cover Azure's Responses API, so no claim is made."""
+def test_profile_does_not_claim_mid_conversation_tools_or_effort() -> None:
+    """OpenAI's data doesn't cover Azure's Responses API."""
     llm = AzureChatOpenAI(
-        model=AZURE_PROFILE_TEST_MODEL,
+        model="gpt-6.2-sol",
         azure_endpoint="my-base-url",
         api_key=SecretStr("test"),
         api_version="2023-05-15",
@@ -215,6 +215,7 @@ def test_profile_does_not_claim_mid_conversation_tools() -> None:
 
     assert llm.profile
     assert "mid_conversation_tools" not in llm.profile
+    assert "mid_conversation_reasoning_effort" not in llm.profile
 
 
 def test_profile_resolves_from_model_name_with_custom_deployment_alias() -> None:
