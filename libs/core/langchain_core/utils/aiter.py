@@ -15,6 +15,7 @@ from collections.abc import (
     Iterator,
 )
 from contextlib import AbstractAsyncContextManager
+from numbers import Integral
 from types import TracebackType
 from typing import (
     Any,
@@ -82,6 +83,11 @@ def py_anext(
             return default
 
     return anext_impl()
+
+
+def _is_int(value: object) -> bool:
+    """Return whether `value` is an integer (numpy ones included) but not a `bool`."""
+    return isinstance(value, Integral) and not isinstance(value, bool)
 
 
 class NoLock:
@@ -213,7 +219,12 @@ class Tee(Generic[T]):
             n: The number of iterators to create.
             lock: The lock to synchronise access to the shared buffers.
 
+        Raises:
+            ValueError: If `n` is not a non-negative integer.
         """
+        if not _is_int(n) or n < 0:
+            msg = f"n must be a non-negative integer, got {n!r}."
+            raise ValueError(msg)
         self._iterator = aiter(iterable)
         self._buffers: list[deque[T]] = [deque() for _ in range(n)]
         self._children = tuple(
@@ -344,8 +355,8 @@ async def abatch_iterate(
         if single_batch:
             yield single_batch
         return
-    if size <= 0:
-        msg = f"Batch size must be a positive integer, got {size}."
+    if not _is_int(size) or size <= 0:
+        msg = f"Batch size must be a positive integer, got {size!r}."
         raise ValueError(msg)
     batch: list[T] = []
     async for element in iterable:

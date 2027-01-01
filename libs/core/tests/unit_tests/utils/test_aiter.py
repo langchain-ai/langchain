@@ -1,8 +1,9 @@
 from collections.abc import AsyncIterator
+from typing import Any
 
 import pytest
 
-from langchain_core.utils.aiter import abatch_iterate
+from langchain_core.utils.aiter import Tee, abatch_iterate
 
 
 @pytest.mark.parametrize(
@@ -35,9 +36,9 @@ async def test_abatch_iterate(
     assert output == expected_output
 
 
-@pytest.mark.parametrize("input_size", [0, -1])
-async def test_abatch_iterate_invalid_size(input_size: int) -> None:
-    """Non-positive sizes should raise instead of silently discarding data."""
+@pytest.mark.parametrize("input_size", [0, -1, 2.5, True, "3"])
+async def test_abatch_iterate_invalid_size(input_size: Any) -> None:
+    """Sizes that are not positive integers should raise a `ValueError`."""
 
     async def _to_async_iterable(iterable: list[int]) -> AsyncIterator[int]:
         for item in iterable:
@@ -45,3 +46,22 @@ async def test_abatch_iterate_invalid_size(input_size: int) -> None:
 
     with pytest.raises(ValueError, match="positive integer"):
         _ = [el async for el in abatch_iterate(input_size, _to_async_iterable([1, 2]))]
+
+
+async def _numbers() -> AsyncIterator[int]:
+    for number in (1, 2):
+        yield number
+
+
+@pytest.mark.parametrize("n", [0, 1, 3])
+async def test_tee_creates_n_children(n: int) -> None:
+    tee = Tee(_numbers(), n)
+    assert len(tee) == n
+    for child in tee:
+        assert [el async for el in child] == [1, 2]
+
+
+@pytest.mark.parametrize("n", [-1, 2.5, True, "2"])
+def test_tee_invalid_n(n: Any) -> None:
+    with pytest.raises(ValueError, match="non-negative integer"):
+        Tee(_numbers(), n)

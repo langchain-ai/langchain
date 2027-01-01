@@ -4,6 +4,7 @@ from collections import deque
 from collections.abc import Generator, Iterable, Iterator
 from contextlib import AbstractContextManager
 from itertools import islice
+from numbers import Integral
 from types import TracebackType
 from typing import (
     Any,
@@ -14,6 +15,11 @@ from typing import (
 )
 
 T = TypeVar("T")
+
+
+def _is_int(value: object) -> bool:
+    """Return whether `value` is an integer (numpy ones included) but not a `bool`."""
+    return isinstance(value, Integral) and not isinstance(value, bool)
 
 
 class NoLock:
@@ -140,7 +146,12 @@ class Tee(Generic[T]):
             n: The number of iterators to create.
             lock: The lock to synchronise access to the shared buffers.
 
+        Raises:
+            ValueError: If `n` is not a non-negative integer.
         """
+        if not _is_int(n) or n < 0:
+            msg = f"n must be a non-negative integer, got {n!r}."
+            raise ValueError(msg)
         self._iterator = iter(iterable)
         self._buffers: list[deque[T]] = [deque() for _ in range(n)]
         self._children = tuple(
@@ -218,8 +229,8 @@ def batch_iterate(size: int | None, iterable: Iterable[T]) -> Iterator[list[T]]:
     Raises:
         ValueError: If `size` is not `None` and is not a positive integer.
     """
-    if size is not None and size <= 0:
-        msg = f"Batch size must be a positive integer, got {size}."
+    if size is not None and (not _is_int(size) or size <= 0):
+        msg = f"Batch size must be a positive integer, got {size!r}."
         raise ValueError(msg)
     it = iter(iterable)
     while True:

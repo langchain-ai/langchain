@@ -1,6 +1,8 @@
+from typing import Any
+
 import pytest
 
-from langchain_core.utils.iter import batch_iterate
+from langchain_core.utils.iter import Tee, batch_iterate
 
 
 @pytest.mark.parametrize(
@@ -23,8 +25,21 @@ def test_batch_iterate(
     assert list(batch_iterate(input_size, input_iterable)) == expected_output
 
 
-@pytest.mark.parametrize("input_size", [0, -1])
-def test_batch_iterate_invalid_size(input_size: int) -> None:
-    """Non-positive sizes should raise instead of silently discarding data."""
+@pytest.mark.parametrize("input_size", [0, -1, 2.5, True, "3"])
+def test_batch_iterate_invalid_size(input_size: Any) -> None:
+    """Sizes that are not positive integers should raise a `ValueError`."""
     with pytest.raises(ValueError, match="positive integer"):
         list(batch_iterate(input_size, [1, 2, 3]))
+
+
+@pytest.mark.parametrize("n", [0, 1, 3])
+def test_tee_creates_n_children(n: int) -> None:
+    tee = Tee(iter([1, 2]), n)
+    assert len(tee) == n
+    assert all(list(child) == [1, 2] for child in tee)
+
+
+@pytest.mark.parametrize("n", [-1, 2.5, True, "2"])
+def test_tee_invalid_n(n: Any) -> None:
+    with pytest.raises(ValueError, match="non-negative integer"):
+        Tee(iter([1, 2]), n)
