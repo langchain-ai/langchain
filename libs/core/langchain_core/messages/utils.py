@@ -1017,31 +1017,37 @@ def filter_messages(
 
         new_msg = msg
         if isinstance(exclude_tool_calls, (list, tuple, set)):
-            if isinstance(msg, AIMessage) and msg.tool_calls:
+            if isinstance(msg, AIMessage) and (
+                msg.tool_calls or isinstance(msg.content, list)
+            ):
                 tool_calls = [
                     tool_call
                     for tool_call in msg.tool_calls
                     if tool_call["id"] not in exclude_tool_calls
                 ]
-                if not tool_calls:
+                if msg.tool_calls and not tool_calls:
                     continue
 
                 content = msg.content
-                # handle Anthropic content blocks
+                # handle Anthropic and standard tool_call content blocks
                 if isinstance(msg.content, list):
                     content = [
                         content_block
                         for content_block in msg.content
                         if (
                             not isinstance(content_block, dict)
-                            or content_block.get("type") != "tool_use"
+                            or content_block.get("type")
+                            not in ("tool_use", "tool_call")
                             or content_block.get("id") not in exclude_tool_calls
                         )
                     ]
+                    if not msg.tool_calls and not content:
+                        continue
 
-                new_msg = msg.model_copy(
-                    update={"tool_calls": tool_calls, "content": content}
-                )
+                if tool_calls != msg.tool_calls or content != msg.content:
+                    new_msg = msg.model_copy(
+                        update={"tool_calls": tool_calls, "content": content}
+                    )
             elif (
                 isinstance(msg, ToolMessage) and msg.tool_call_id in exclude_tool_calls
             ):

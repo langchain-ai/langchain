@@ -272,6 +272,46 @@ def test_filter_message_exclude_tool_calls_content_blocks() -> None:
     assert messages == messages_model_copy
 
 
+def test_filter_message_exclude_standard_tool_call_content_blocks() -> None:
+    tool_calls = [
+        {"name": "foo", "id": "1", "args": {}, "type": "tool_call"},
+        {"name": "bar", "id": "2", "args": {}, "type": "tool_call"},
+    ]
+    msg_with_tool_calls = AIMessage(
+        [
+            {"text": "bar-response", "type": "text"},
+            {"name": "foo", "type": "tool_call", "id": "1", "args": {}},
+            {"name": "bar", "type": "tool_call", "id": "2", "args": {}},
+        ],
+        tool_calls=tool_calls,
+        id="4",
+    )
+    filtered = filter_messages(
+        [HumanMessage("hi", id="0"), msg_with_tool_calls],
+        exclude_tool_calls=["1"],
+    )
+    assert len(filtered) == 2
+    assert filtered[1].tool_calls == [tool_calls[1]]
+    assert filtered[1].content == [
+        {"text": "bar-response", "type": "text"},
+        {"name": "bar", "type": "tool_call", "id": "2", "args": {}},
+    ]
+
+    msg_content_only = AIMessage(
+        [
+            {"text": "hi", "type": "text"},
+            {"name": "foo", "type": "tool_call", "id": "1", "args": {}},
+        ],
+        id="5",
+    )
+    filtered_content_only = filter_messages(
+        [HumanMessage("q", id="0"), msg_content_only],
+        exclude_tool_calls=["1"],
+    )
+    assert len(filtered_content_only) == 2
+    assert filtered_content_only[1].content == [{"text": "hi", "type": "text"}]
+
+
 _MESSAGES_TO_TRIM = [
     SystemMessage("This is a 4 token text."),
     HumanMessage("This is a 4 token text.", id="first"),
