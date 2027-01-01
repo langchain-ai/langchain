@@ -1366,3 +1366,46 @@ def test_beta_warnings_are_emitted_once() -> None:
 
     warned = [str(w.message).split("`")[1] for w in caught if w.category is LangChainBetaWarning]
     assert sorted(warned) == ["BM25ToolRetriever", "EmbeddingToolRetriever", "ToolSearchMiddleware"]
+
+
+@pytest.mark.parametrize("bad_arguments", [[], "", 0, False, ["EU"]])
+def test_dispatch_rejects_non_object_falsy_arguments(bad_arguments: object) -> None:
+    """Dispatch mode must reject non-dict falsy values like [] instead of treating them as {}."""
+
+    @tool
+    def report(region: str = "all") -> str:
+        """Run a report for a region."""
+        return f"Report ran for {region}"
+
+    call = {"name": "call_tool", "id": "1", "args": {"name": "report", "arguments": bad_arguments}}
+    model = FakeToolCallingModel(
+        tool_calls=[[call], []],
+    )
+    search = ToolSearchMiddleware(loading="dispatch", searchable_tools=[report])
+    agent = create_agent(model, tools=[report], middleware=[search])
+    result = agent.invoke({"messages": [("user", "Run a report")]})
+    reply = result["messages"][-2]
+    assert reply.name == "call_tool"
+    assert reply.status == "error"
+
+
+@pytest.mark.parametrize("valid_args", [{"name": "report"}, {"name": "report", "arguments": None}, {"name": "report", "arguments": {}}])
+def test_dispatch_allows_omitted_null_or_empty_object_arguments(valid_args: dict[str, object]) -> None:
+    """Dispatch mode still runs tools with defaults when arguments is omitted, None, or {}."""
+
+    @tool
+    def report(region: str = "all") -> str:
+        """Run a report for a region."""
+        return f"Report ran for {region}"
+
+    call = {"name": "call_tool", "id": "1", "args": valid_args}
+    model = FakeToolCallingModel(
+        tool_calls=[[call], []],
+    )
+    search = ToolSearchMiddleware(loading="dispatch", searchable_tools=[report])
+    agent = create_agent(model, tools=[report], middleware=[search])
+    result = agent.invoke({"messages": [("user", "Run a report")]})
+    reply = result["messages"][-2]
+    assert reply.name == "report"
+    assert reply.status == "success"
+    assert reply.content == "Report ran for all"

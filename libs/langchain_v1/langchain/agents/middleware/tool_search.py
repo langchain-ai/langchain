@@ -640,7 +640,9 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
         ) -> str:
             errors = _calling_message_metadata(runtime).get(_DISPATCH_ERRORS_KEY, {})
             problem = errors.get(runtime.tool_call_id) or self._dispatch_problem(
-                name, _as_object(arguments or {}), self._tool_catalog(runtime, supplied)
+                name,
+                {} if arguments is None else _as_object(arguments),
+                self._tool_catalog(runtime, supplied),
             )
             msg = problem or "The call could not be dispatched."
             raise ToolException(msg)
@@ -688,7 +690,8 @@ class ToolSearchMiddleware(AgentMiddleware[ToolSearchState[ResponseT], ContextT,
                 if call["name"] != DISPATCH_TOOL_NAME or not call_id:
                     return call
                 name = call["args"].get("name")
-                arguments = _as_object(call["args"].get("arguments") or {})
+                raw_arguments = call["args"].get("arguments")
+                arguments = {} if raw_arguments is None else _as_object(raw_arguments)
                 if problem := self._dispatch_problem(name, arguments, catalog):
                     errors[call_id] = problem
                     return call
