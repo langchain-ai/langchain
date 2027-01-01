@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
-      - uses: astral-sh/setup-uv@8d293aae84cfe34ff8371dcea170a3c80e239e35 # v7
+      - uses: astral-sh/setup-uv@7de2e473a0ea5c3b2a3b86fc1e446248e4d499fb # v7
         with:
           python-version: "3.12"
 
