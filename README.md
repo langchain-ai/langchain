@@ -1,10 +1,7 @@
 <div align="center">
   <a href="https://docs.langchain.com/oss/python/langchain/overview">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/images/logo-dark.svg">
-      <source media="(prefers-color-scheme: light)" srcset=".github/images/logo-light.svg">
-      <img alt="LangChain Logo" src=".github/images/logo-dark.svg" width="50%">
-    </picture>
+    <img alt="LangChain Logo" src=".github/images/logo-light.svg#gh-light-mode-only" width="50%">
+    <img alt="LangChain Logo" src=".github/images/logo-dark.svg#gh-dark-mode-only" width="50%">
   </a>
 </div>
 
