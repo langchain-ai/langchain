@@ -172,6 +172,19 @@ class TestIPDetection:
     def test_reject_invalid_ips(self, text: str) -> None:
         assert detect_ip(f"Value: {text}.") == []
 
+    @pytest.mark.parametrize(
+        ("content", "expected"),
+        [
+            ("Connection to 2001:db8::1: timed out", ["2001:db8::1"]),
+            ("IP:2001:db8::1", ["2001:db8::1"]),
+            ("log 12:01:02:10.0.0.1", ["10.0.0.1"]),
+        ],
+    )
+    def test_detect_ip_next_to_colon(self, content: str, expected: list[str]) -> None:
+        matches = detect_ip(content)
+        assert [match["value"] for match in matches] == expected
+        assert all(content[match["start"] : match["end"]] == match["value"] for match in matches)
+
     def test_detect_multiple_ips(self) -> None:
         content = "Connect to 10.0.0.1 or 8.8.8.8"
         matches = detect_ip(content)
