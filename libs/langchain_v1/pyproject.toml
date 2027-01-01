@@ -73,7 +73,7 @@ test = [
     "pytest-xdist<4.0.0,>=3.6.1",
     "pytest-mock",
     "pytest-benchmark>=5.1.0,<6.0.0",
-    "syrupy>=5.0.0,<6.0.0",
+    "syrupy>=5.0.0,<9.0.0",
     "toml>=0.10.2,<1.0.0",
     "blockbuster>=1.5.26,<1.6.0",
     "langchain-tests>=1.1.9,<2.0.0",
@@ -90,7 +90,7 @@ typing = [
 ]
 
 test_integration = [
-    "vcrpy>=8.2.0,<9.0.0",
+    "vcrpy>=8.2.0,<11.0.0",
     "wrapt>=1.15.0,<3.0.0",
     "python-dotenv>=1.0.0,<2.0.0",
     "langchainhub>=0.1.16,<1.0.0",
