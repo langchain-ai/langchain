@@ -570,7 +570,7 @@ wheels = [
 
 [[package]]
 name = "langchain"
-version = "1.7.0"
+version = "1.7.1"
 source = { editable = "../langchain_v1" }
 dependencies = [
     { name = "langchain-core" },
@@ -643,7 +643,7 @@ typing = [
 
 [[package]]
 name = "langchain-core"
-version = "1.9.5"
+version = "1.9.8"
 source = { editable = "../core" }
 dependencies = [
     { name = "certifi" },
@@ -704,7 +704,7 @@ test = [
 test-integration = []
 typing = [
     { name = "langchain-text-splitters", directory = "../text-splitters" },
-    { name = "mypy", specifier = ">=2.4.1,<2.5.0" },
+    { name = "mypy", specifier = ">=2.5.0,<2.6.0" },
     { name = "types-pyyaml", specifier = ">=6.0.12.2,<7.0.0.0" },
     { name = "types-requests", specifier = ">=2.28.11.5,<3.0.0.0" },
 ]
@@ -777,7 +777,7 @@ typing = [
 
 [[package]]
 name = "langchain-openai"
-version = "1.8.10"
+version = "1.8.11"
 source = { editable = "../partners/openai" }
 dependencies = [
     { name = "certifi" },
@@ -799,7 +799,7 @@ provides-extras = ["azure-identity"]
 
 [package.metadata.requires-dev]
 dev = []
-lint = [{ name = "ruff", specifier = ">=0.13.1,<0.17.0" }]
+lint = [{ name = "ruff", specifier = ">=0.17.8,<0.18.0" }]
 test = [
     { name = "freezegun", specifier = ">=1.2.2,<2.0.0" },
     { name = "langchain", editable = "../langchain_v1" },
@@ -824,7 +824,7 @@ test-integration = [
     { name = "pillow", specifier = ">=13.0.0,<14.0.0" },
 ]
 typing = [
-    { name = "mypy", specifier = ">=2.1.0,<2.2.0" },
+    { name = "mypy", specifier = ">=2.5.0,<2.6.0" },
     { name = "types-tqdm", specifier = ">=4.66.0.5,<5.0.0.0" },
 ]
 
@@ -1713,11 +1713,11 @@ wheels = [
 
 [[package]]
 name = "types-toml"
-version = "0.10.8.20260518"
+version = "0.10.8.20261226"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/4b/11/6ece999e91f2ccb848ab4420f3f4816e78ac0541f739e6864affdaaa5737/types_toml-0.10.8.20260518.tar.gz", hash = "sha256:80e10facd24fdeda9d5c672187d72be3ac284843788d67f5aae59e3e016db6fe", size = 9419, upload-time = "2026-05-18T06:02:16.719Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/88/7896befb69849c6f6b646f59736a4757ab9fd9a4dbe3aae6de2eaaeb7f01/types_toml-0.10.8.20261226.tar.gz", hash = "sha256:8e99b32c46e8aef57376fb3354562b3be2f03d08364e4ed61a2f1d501541d42a", size = 9615, upload-time = "2026-12-26T07:55:52.533Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/91/25/489751806bf5c95e4007f8e17409199c54d31e49ffbea07c5729b1286c8e/types_toml-0.10.8.20260518-py3-none-any.whl", hash = "sha256:0e564ab05f6fde62a315b3b5a9b6624fda569399795d30a37e64705a70459303", size = 9669, upload-time = "2026-05-18T06:02:15.86Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/9c/e90ebc7411d04ea5b04308052efbe6bc1167996073018569b86b17047767/types_toml-0.10.8.20261226-py3-none-any.whl", hash = "sha256:d31fa0d116b89a998c7e22b52dfeb02882f64b67c1913e5e2dacdc45346c4410", size = 9752, upload-time = "2026-12-26T07:55:51.591Z" },
 ]
 
 [[package]]
