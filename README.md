@@ -1,7 +1,9 @@
 <div align="center">
-  <a href="https://docs.langchain.com/oss/python/langchain/overview">
-    <img alt="LangChain Logo" src=".github/images/logo-light.svg#gh-light-mode-only" width="50%">
-    <img alt="LangChain Logo" src=".github/images/logo-dark.svg#gh-dark-mode-only" width="50%">
+  <a href="https://docs.langchain.com/oss/python/langchain/overview#gh-light-mode-only">
+    <img alt="LangChain Logo" src=".github/images/logo-light.svg" width="50%">
+  </a>
+  <a href="https://docs.langchain.com/oss/python/langchain/overview#gh-dark-mode-only">
+    <img alt="LangChain Logo" src=".github/images/logo-dark.svg" width="50%">
   </a>
 </div>
 
