@@ -110,9 +110,15 @@ def detect_ip(content: str) -> list[PIIMatch]:
     """
     matches: list[PIIMatch] = []
     ipv4_pattern = r"\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b"
+    # A colon directly before an address (as in "IP:2001:db8::1") is a label
+    # separator, so only a word character blocks the match from starting.
+    # The match itself must not start with a single colon, and must not end
+    # with one either: a trailing colon (as in "2001:db8::1: timed out") is
+    # punctuation, while a trailing "::" is part of the address.
     ipv6_pattern = (
-        r"(?<![\w:])[0-9A-Fa-f]*:[0-9A-Fa-f]*:[0-9A-Fa-f:]*"
-        r"(?:\.[0-9]{1,3}){0,3}(?![\w:]|\.\w)"
+        r"(?<!\w)(?!:[0-9A-Fa-f])[0-9A-Fa-f]*:[0-9A-Fa-f]*:"
+        r"(?:[0-9A-Fa-f:]*[0-9A-Fa-f]|:)?(?:\.[0-9]{1,3}){0,3}"
+        r"(?!\w|\.\w|:[0-9A-Fa-f:])"
     )
 
     for match in re.finditer(f"{ipv6_pattern}|{ipv4_pattern}", content):
@@ -120,6 +126,23 @@ def detect_ip(content: str) -> list[PIIMatch]:
         try:
             ipaddress.ip_address(ip_candidate)
         except ValueError:
+            # A rejected IPv6 candidate may still contain an IPv4 address,
+            # as in "12:01:02:10.0.0.1", which the IPv6 pattern consumed.
+            if ":" in ip_candidate:
+                for ipv4_match in re.finditer(ipv4_pattern, ip_candidate):
+                    ipv4_candidate = ipv4_match.group()
+                    try:
+                        ipaddress.ip_address(ipv4_candidate)
+                    except ValueError:
+                        continue
+                    matches.append(
+                        PIIMatch(
+                            type="ip",
+                            value=ipv4_candidate,
+                            start=match.start() + ipv4_match.start(),
+                            end=match.start() + ipv4_match.end(),
+                        )
+                    )
             continue
         matches.append(
             PIIMatch(
