@@ -272,6 +272,92 @@ def test_filter_message_exclude_tool_calls_content_blocks() -> None:
     assert messages == messages_model_copy
 
 
+def test_filter_message_exclude_standard_tool_call_blocks() -> None:
+    tool_calls = [
+        {"name": "foo", "id": "1", "args": {}, "type": "tool_call"},
+        {"name": "bar", "id": "2", "args": {}, "type": "tool_call"},
+    ]
+    messages = [
+        HumanMessage("foo", id="h1"),
+        AIMessage(
+            [
+                {"type": "text", "text": "bar-response"},
+                {"type": "tool_call", "id": "1", "name": "foo", "args": {}},
+                {"type": "tool_call", "id": "2", "name": "bar", "args": {}},
+            ],
+            tool_calls=tool_calls,
+            id="a1",
+        ),
+        ToolMessage("baz", tool_call_id="1", id="t1"),
+        ToolMessage("qux", tool_call_id="2", id="t2"),
+    ]
+
+    assert filter_messages(messages, exclude_tool_calls=True) == messages[:1]
+    assert filter_messages(messages, exclude_tool_calls=["1", "2"]) == messages[:1]
+
+    expected = [
+        messages[0],
+        messages[1].model_copy(
+            update={
+                "tool_calls": [tool_calls[1]],
+                "content": [
+                    {"type": "text", "text": "bar-response"},
+                    {"type": "tool_call", "id": "2", "name": "bar", "args": {}},
+                ],
+            }
+        ),
+        messages[3],
+    ]
+    assert filter_messages(messages, exclude_tool_calls=["1"]) == expected
+
+    # Also handle AIMessage with standard tool_call blocks when tool_calls=[]
+    content_only_msg = AIMessage(
+        [
+            {"type": "text", "text": "hi"},
+            {"type": "tool_call", "id": "1", "name": "foo", "args": {}},
+            {"type": "tool_call", "id": "2", "name": "bar", "args": {}},
+        ],
+        id="a2",
+    )
+    assert filter_messages(
+        [messages[0], content_only_msg], exclude_tool_calls=True
+    ) == [messages[0]]
+    assert filter_messages(
+        [messages[0], content_only_msg], exclude_tool_calls=["1", "2"]
+    ) == [messages[0]]
+    partial = filter_messages([messages[0], content_only_msg], exclude_tool_calls=["1"])
+    assert len(partial) == 2
+    assert partial[1].content == [
+        {"type": "text", "text": "hi"},
+        {"type": "tool_call", "id": "2", "name": "bar", "args": {}},
+    ]
+
+    # Mixed tool_use + tool_call blocks, tuple/set exclude_tool_calls,
+    # non-dict string block preservation, and include_types combination
+    mixed_msg = AIMessage(
+        [
+            "prefix",
+            {"type": "tool_use", "id": "1", "name": "foo"},
+            {"type": "tool_call", "id": "2", "name": "bar", "args": {}},
+            {"type": "tool_call", "id": "3", "name": "baz", "args": {}},
+        ],
+        id="a3",
+    )
+    mixed_copy = mixed_msg.model_copy(deep=True)
+    mixed_filtered = filter_messages(
+        [messages[0], mixed_msg, messages[2], messages[3]],
+        include_types=[AIMessage],
+        exclude_tool_calls=("1", "3"),
+    )
+    assert len(mixed_filtered) == 1
+    assert mixed_filtered[0].content == [
+        "prefix",
+        {"type": "tool_call", "id": "2", "name": "bar", "args": {}},
+    ]
+    assert filter_messages([mixed_msg], exclude_tool_calls={"1", "2", "3"}) == []
+    assert mixed_msg == mixed_copy
+
+
 _MESSAGES_TO_TRIM = [
     SystemMessage("This is a 4 token text."),
     HumanMessage("This is a 4 token text.", id="first"),

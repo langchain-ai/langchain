@@ -1009,35 +1009,61 @@ def filter_messages(
         ):
             continue
 
+        def _is_excluded_tool_block(block: Any) -> bool:
+            return (
+                isinstance(block, dict)
+                and block.get("type") in ("tool_use", "tool_call")
+                and (
+                    exclude_tool_calls is True
+                    or (
+                        isinstance(exclude_tool_calls, (list, tuple, set))
+                        and block.get("id") in exclude_tool_calls
+                    )
+                )
+            )
+
+        def _has_tool_call_blocks(message: AIMessage) -> bool:
+            return isinstance(message.content, list) and any(
+                isinstance(block, dict)
+                and block.get("type") in ("tool_use", "tool_call")
+                for block in message.content
+            )
+
         if exclude_tool_calls is True and (
-            (isinstance(msg, AIMessage) and msg.tool_calls)
+            (
+                isinstance(msg, AIMessage)
+                and (msg.tool_calls or _has_tool_call_blocks(msg))
+            )
             or isinstance(msg, ToolMessage)
         ):
             continue
 
         new_msg = msg
         if isinstance(exclude_tool_calls, (list, tuple, set)):
-            if isinstance(msg, AIMessage) and msg.tool_calls:
+            if isinstance(msg, AIMessage) and (
+                msg.tool_calls or _has_tool_call_blocks(msg)
+            ):
                 tool_calls = [
                     tool_call
                     for tool_call in msg.tool_calls
                     if tool_call["id"] not in exclude_tool_calls
                 ]
-                if not tool_calls:
-                    continue
-
                 content = msg.content
-                # handle Anthropic content blocks
+                # handle Anthropic tool_use and standard tool_call content blocks
                 if isinstance(msg.content, list):
                     content = [
                         content_block
                         for content_block in msg.content
-                        if (
-                            not isinstance(content_block, dict)
-                            or content_block.get("type") != "tool_use"
-                            or content_block.get("id") not in exclude_tool_calls
-                        )
+                        if not _is_excluded_tool_block(content_block)
                     ]
+
+                has_remaining_tool_blocks = isinstance(content, list) and any(
+                    isinstance(block, dict)
+                    and block.get("type") in ("tool_use", "tool_call")
+                    for block in content
+                )
+                if not tool_calls and not has_remaining_tool_blocks:
+                    continue
 
                 new_msg = msg.model_copy(
                     update={"tool_calls": tool_calls, "content": content}
